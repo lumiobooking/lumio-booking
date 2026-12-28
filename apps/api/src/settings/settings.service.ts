@@ -1478,9 +1478,9 @@ export class SettingsService implements OnApplicationBootstrap {
 
   /** rt727: the reasons somebody nearby stays (settings/nearby-perks.ts). */
   async getNearbyPerks(tenantId: string): Promise<NearbyPerks> { return cleanPerks(await this.readKey<unknown>(tenantId, NEARBY_PERKS_KEY, {})); }
-  async updateNearbyPerks(user: AuthenticatedUser, patch: { fix?: Partial<NearbyPerks['fix']>; prebook?: Partial<NearbyPerks['prebook']>; wait?: Partial<NearbyPerks['wait']> }): Promise<NearbyPerks> {
+  async updateNearbyPerks(user: AuthenticatedUser, patch: { hood?: Partial<NearbyPerks['hood']>; fix?: Partial<NearbyPerks['fix']>; prebook?: Partial<NearbyPerks['prebook']>; wait?: Partial<NearbyPerks['wait']> }): Promise<NearbyPerks> {
     const tenantId = this.tenantId(user); const cur = await this.getNearbyPerks(tenantId);
-    const next = cleanPerks({ fix: { ...cur.fix, ...patch.fix }, prebook: { ...cur.prebook, ...patch.prebook }, wait: { ...cur.wait, ...patch.wait } });
+    const next = cleanPerks({ hood: { ...cur.hood, ...patch.hood }, fix: { ...cur.fix, ...patch.fix }, prebook: { ...cur.prebook, ...patch.prebook }, wait: { ...cur.wait, ...patch.wait } });
     await this.writeKey(tenantId, NEARBY_PERKS_KEY, next);
     await this.audit.log({ tenantId, userId: user.userId, action: 'settings.nearby_perks_updated', resourceType: 'tenant', resourceId: tenantId, metadata: JSON.parse(JSON.stringify(next)) });
     return next;

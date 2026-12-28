@@ -43,7 +43,7 @@ interface CustomerDetail {
   stats: { bookings: number; completed: number; noShows?: number; visits?: number; walkInSales?: number; totalSpentCents: number; lastVisit: string | null };
   industryFields?: Record<string, string | number>;
   past?: Past;
-  smsConsent?: boolean;
+  smsConsent?: boolean; neighborAt?: string | null; neighborZip?: string | null;
   profile?: { visits: number; favourites: { name: string; count: number }[]; preferredStaff: { name: string; count: number } | null; usualWeekday: number | null; usualPart: 'morning' | 'afternoon' | 'evening' | null; avgSpendCents: number | null; lastServices: string[]; lastStaff: string | null };
 }
 type Tab = 'tq' | 'ls' | 'vi' | 'hs';
@@ -270,7 +270,9 @@ function Inner() {
                 )}
                 {Object.entries(c.industryFields ?? {}).filter(([k, v]) => !/allerg|health|medical|contra/i.test(k) && String(v).trim()).slice(0, 3).map(([k, v]) => <Chip key={k} k={fieldLabel(k, vi)} v={String(v)} />)}
                 <Chip k={L('Sinh nhật', 'Birthday')} v={c.birthDate ? fmtD(c.birthDate) : '—'} />
+                {c.neighborAt && <Chip k={L('Hạng', 'Tier')} v={`${L('Khách hàng xóm', 'Neighbor')}${c.neighborZip ? ` · ${c.neighborZip}` : ''}`} />}
               </div>
+              <button type="button" style={{ ...linkBtn, marginTop: 8, minHeight: 32 }} onClick={async () => { try { await apiFetch(`/customers/${id}`, { method: 'PATCH', token, body: { neighbor: !c.neighborAt } }); await load(); } catch (e) { setError(e instanceof Error ? e.message : 'Failed'); } }}>{c.neighborAt ? L('Bỏ khỏi khách hàng xóm', 'Remove from neighbors') : L('Thêm vào khách hàng xóm', 'Mark as a neighbor')}</button>
               {warn.length > 0
                 ? warn.map(([k, v]) => <div key={k} style={{ marginTop: 10, padding: '8px 10px', borderRadius: 10, background: 'rgba(234,179,8,.12)', border: '1px solid rgba(234,179,8,.35)', fontSize: 13, color: 'var(--ink-warn)' }}>⚠ {fieldLabel(k, vi)}: {String(v)}</div>)
                 : <div style={{ marginTop: 10, fontSize: 13, ...muted }}>⚠ {L('Dị ứng: chưa ghi', 'Allergies: not noted')}</div>}

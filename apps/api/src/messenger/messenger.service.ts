@@ -7780,8 +7780,8 @@ ${aiInstruction || '(no facts loaded yet — capture the lead and let the team a
       firstVisit: (by.get('first_visit_discount') ?? null) as PromoInputs['firstVisit'],
       group: (by.get('group_discount') ?? null) as PromoInputs['group'],
     };
-    const fix = cleanPerks(by.get(NEARBY_PERKS_KEY)).fix; // rt727
-    return [...run, ...promoKnowledge(inputs, { today, categoryName: (id) => names.get(id) }, 'online'), ...(fix.enabled ? [`- Free repair: one broken nail is fixed free within ${fix.days} days after a visit here (nail art and stones not included)`] : [])];
+    const perks = cleanPerks(by.get(NEARBY_PERKS_KEY)); const fix = perks.fix; // rt727, rt728
+    return [...run, ...promoKnowledge(inputs, { today, categoryName: (id) => names.get(id) }, 'online'), ...(perks.hood.enabled ? [`- Neighbor program: clients who live or work nearby${perks.hood.zips.length ? ` (postal codes ${perks.hood.zips.join(', ')})` : ''} join free, by ${perks.hood.zips.length ? 'entering their postal code' : 'ticking the box'} when they book online or in their account.${perks.hood.double ? ' They earn double points.' : ''}${perks.wait.enabled ? ' They hear first when a time opens up.' : ''}`] : []), ...(fix.enabled ? [`- Free repair${fix.only ? ' (neighbors only)' : ''}: one broken nail is fixed free within ${fix.days} days after a visit here (nail art and stones not included)`] : [])];
   }
 
   /**

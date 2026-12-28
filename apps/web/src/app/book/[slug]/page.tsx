@@ -18,6 +18,7 @@ import { DesignPhotoCard } from '@/components/DesignPhotoCard';
 import { staffPickView, type StaffPickView } from '../../../lib/booking-party';
 import { buttonVars, type SocialLink } from '../../../lib/booking-buttons';
 import { salePrice, shownPercent } from '../../../lib/discount';
+import { isNear, neighborPerks, type NeighborDeal } from '../../../lib/neighbor';
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useParams } from 'next/navigation';
@@ -133,6 +134,8 @@ interface Salon {
   promoGift?: PromoGift | null;
   /** rt727: a broken nail is fixed free for this many days after a visit (0 = not offered). */
   freeFixDays?: number;
+  /** rt728: people who live or work nearby join once and come first. */
+  neighbor?: NeighborDeal | null;
   /** rt546: the salon sells gift cards online. */
   giftShop?: boolean;
   rating?: { value: number; count: number } | null;
@@ -443,6 +446,7 @@ export default function PublicBookingPage() {
   const [staffId, setStaffId] = useState('');
   const [slot, setSlot] = useState<Slot | null>(null);
   const [avail, setAvail] = useState<Availability | null>(null);
+  const [nearZip, setNearZip] = useState(''); // rt728
   const [form, setForm] = useState({ firstName: '', lastName: '', email: '', phone: '', birthDate: '', partySize: '1' });
   // Home services (industry SERVICE): where to come. Sent as the booking's location.
   const [address, setAddress] = useState('');
@@ -904,7 +908,7 @@ export default function PublicBookingPage() {
             customerBirthDate: form.birthDate || undefined,
           location: askAddress ? address.trim() || undefined : undefined,
             partySize: parseInt(form.partySize, 10) || 1,
-            smsConsent,
+            smsConsent, neighborZip: nearZip.trim() || undefined,
             paymentType: 'PAY_LATER',
           }),
         });
@@ -946,6 +950,7 @@ export default function PublicBookingPage() {
           // and a separate public booking without one is refused).
           ...(isGroup ? { guests: extraGuests.map((g, gi) => ({ firstName: g.name.trim() || `Guest ${gi + 2}`, serviceIds: g.serviceIds, ...(guestPicked(g).length ? { addonIds: guestPicked(g).map((a) => a.id) } : {}) })) } : {}),
           smsConsent,
+          neighborZip: forFriend ? undefined : nearZip.trim() || undefined,
           referralCode: (forFriend && acct?.referral?.code) || (typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('ref') : null) || undefined,
           // Campaign attribution: capture UTM from THIS page's URL. For plugin
           // embeds the plugin forwards the parent page's UTM into the iframe src,
@@ -1567,7 +1572,7 @@ export default function PublicBookingPage() {
                       </span>
                     </div>
                   )}
-                  <ProgramBanner fixDays={salon?.freeFixDays} pg={salon?.promoGift} fv={salon?.firstVisit} gr={salon?.groupDiscount} today={dayKey(todayInZone(salon?.timezone))} />
+                  <ProgramBanner near={salon?.neighbor} fixDays={salon?.freeFixDays} pg={salon?.promoGift} fv={salon?.firstVisit} gr={salon?.groupDiscount} today={dayKey(todayInZone(salon?.timezone))} />
                   {salon?.giftShop && (
                     <a href={`/gift-shop/${encodeURIComponent(slug)}`} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, marginTop: 10, fontSize: 13, fontWeight: 600, color: 'var(--c7c5c22)', textDecoration: 'underline', textUnderlineOffset: 3 }}>
                       🎁 {bt('Buy a gift card')}
@@ -1697,7 +1702,7 @@ export default function PublicBookingPage() {
                   canPayFull={canPayFull} payFull={payFull} setPayFull={setPayFull}
                   form={form} setForm={setForm} smsConsent={smsConsent} setSmsConsent={setSmsConsent}
                   accent={accent} error={error} infoOk={infoOk} isMobile={isMobile}
-                  address={askAddress ? address : undefined} setAddress={setAddress}
+                  address={askAddress ? address : undefined} setAddress={setAddress} nearZip={nearZip} setNearZip={forFriend ? undefined : setNearZip}
                   who={acct && !isGroup ? { name: [acct.firstName, acct.lastName].filter(Boolean).join(' '), forFriend, pick: pickWho, signOut: signOutAcct, referral: acct.referral } : undefined}
                 />
                 {/* The escape hatch for "I also want another day/time" — offered
@@ -3059,7 +3064,7 @@ function TimePicker({ rules, salon, selectedDate, slot, avail, dealOn, staffId, 
 // ---------------------------------------------------------------------------
 // Step 4 · Confirm — appointment card, services, your details, payment.
 // ---------------------------------------------------------------------------
-function ConfirmStep({ promoGift, onRepick, unpriced, salon, slot, employee, lines, fmt, totalCents, depositCents, cardFee, rules, paymentType, setPaymentType, canPayFull, payFull, setPayFull, form, setForm, smsConsent, setSmsConsent, accent, error, infoOk, isMobile, party, address, setAddress, who }: {
+function ConfirmStep({ promoGift, onRepick, unpriced, salon, slot, employee, lines, fmt, totalCents, depositCents, cardFee, rules, paymentType, setPaymentType, canPayFull, payFull, setPayFull, form, setForm, smsConsent, setSmsConsent, accent, error, infoOk, isMobile, party, address, setAddress, nearZip, setNearZip, who }: {
   /** rt711: what this very visit is given by the running promotion ('' = nothing). */
   promoGift?: string;
   /** rt444 — signed in: book as me, or for a friend (credits my invite). */
@@ -3079,6 +3084,8 @@ function ConfirmStep({ promoGift, onRepick, unpriced, salon, slot, employee, lin
   smsConsent: boolean; setSmsConsent: (v: boolean) => void; accent: string; error: string | null; infoOk: boolean; isMobile: boolean;
   /** Home services: the client's address (undefined = not asked). */
   address?: string; setAddress?: (v: string) => void;
+  /** rt728: the client's postal code, for the neighbours' programme (undefined = not asked). */
+  nearZip?: string; setNearZip?: (v: string) => void;
 }) {
   // rt280: own phone → the browser's saved contact card; salon device → nothing remembered.
   const [shared, setShared] = useState(true);
@@ -3199,6 +3206,21 @@ function ConfirmStep({ promoGift, onRepick, unpriced, salon, slot, employee, lin
           )}
           <Field label={bt("🎂 Birthday (optional)")}><BirthdayInput value={form.birthDate} onChange={(iso) => setForm((f) => ({ ...f, birthDate: iso }))} /></Field>
         </div>
+
+        {salon?.neighbor && setNearZip && (() => {
+          // rt728: optional, and never a reason the booking cannot go through
+          const n = salon.neighbor; const typed = (nearZip ?? '').trim(); const tick = n.ask === 'tick'; const yes = tick ? typed === 'near' : isNear(n.zips, typed);
+          return (
+            <div style={{ marginTop: 8, marginBottom: 8, padding: '12px 14px', background: yes ? tint(accent, 0.07) : SOFT, border: `1px solid ${yes ? accent : '#e6eaf2'}`, borderRadius: 12 }}>
+              <div style={{ fontSize: 14, fontWeight: 600, color: INK }}>{bt('Live or work nearby?')}</div>
+              <div style={{ fontSize: 13, lineHeight: 1.5, color: '#475569', margin: '2px 0 8px' }}>{neighborPerks(n, fmt, bookLang() === 'vi').join(' · ')}</div>
+              {tick
+                ? <label style={{ display: 'flex', gap: 9, alignItems: 'center', minHeight: 44, cursor: 'pointer', fontSize: 14, color: INK }}><input type="checkbox" checked={yes} onChange={(e) => setNearZip(e.target.checked ? 'near' : '')} style={{ width: 18, height: 18, accentColor: accent, flexShrink: 0 }} />{bt('Yes, count me as a neighbor')}</label>
+                : <input style={{ ...inputStyle, maxWidth: 220 }} value={typed} maxLength={10} inputMode={/^\d/.test(n.zips?.[0] ?? '0') ? 'numeric' : 'text'} autoComplete={ac('postal-code')} placeholder={bt('Your ZIP or postal code (optional)')} aria-label={bt('Your ZIP or postal code (optional)')} onChange={(e) => setNearZip(e.target.value)} />}
+              {!tick && typed.length >= 4 && <div role="status" style={{ fontSize: 13, marginTop: 6, color: yes ? accent : '#64748b', fontWeight: yes ? 600 : 400 }}>{yes ? bt('You are our neighbor. We remember it from this booking on.') : bt('This code is outside our neighborhood. You can still book as usual.')}</div>}
+            </div>
+          );
+        })()}
 
         <div style={{ marginTop: 8, padding: '12px 14px', background: SOFT, border: '1px solid #e6eaf2', borderRadius: 12 }}>
           <div style={{ fontSize: 13, fontWeight: 700, color: INK, marginBottom: 4 }}>{bt('📱 Appointment text updates')}</div>
@@ -3855,7 +3877,8 @@ function windowSpan(w: PromoWindow | undefined, today: string): string {
   return '';
 }
 
-function ProgramBanner({ pg, fv, gr, today, fixDays = 0 }: {
+function ProgramBanner({ pg, fv, gr, today, fixDays = 0, near }: {
+  near?: NeighborDeal | null;
   fixDays?: number;
   pg?: PromoGift | null;
   fv?: { enabled: boolean; percent: number; message: string; rules?: { visit: number; percent: number }[]; gift?: string; oneGift?: boolean } & PromoWindow;
@@ -3882,6 +3905,7 @@ function ProgramBanner({ pg, fv, gr, today, fixDays = 0 }: {
     lines.push(`👯 ${gr.message || bt('Bring your friends and save!')} — ${tiers}${span(gr)}`);
   }
   if (fixDays > 0) lines.push(`💅 ${btf('One broken nail fixed free within {n} days of your visit', { n: fixDays })}`);
+  if (near) { const p = neighborPerks({ ...near, welcome: 0 }, () => '', bookLang() === 'vi'); lines.push(`🏠 ${bt('Live or work nearby? Join as a neighbor when you book')}${p.length ? `: ${p.join(' · ')}` : ''}`); }
   if (lines.length === 0) return null;
   return (
     <div style={{ background: '#fdf7ee', border: '1px solid #f0e2cc', borderRadius: 12, padding: '10px 14px', margin: '10px 0 0', display: 'flex', flexDirection: 'column', gap: 4 }}>

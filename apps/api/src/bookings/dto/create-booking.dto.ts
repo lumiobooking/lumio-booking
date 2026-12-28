@@ -69,6 +69,12 @@ export class CreateBookingDto {
   @Type(() => BookingGuestDto)
   guests?: BookingGuestDto[];
 
+  // rt728: the postal code of a client who lives or works nearby ("near" where the salon asks for a tick).
+  @IsOptional()
+  @IsString()
+  @MaxLength(12)
+  neighborZip?: string;
+
   // Optional: book several services in ONE visit. The first is the primary
   // (kept in serviceId); the rest are stored as service line items. When omitted
   // or length ≤ 1, the booking behaves exactly like a single-service booking.

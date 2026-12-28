@@ -34,20 +34,20 @@ export interface BoardMeta {
   span: { from: string; to: string } | null;
 }
 /** What the levels start at; the team lowers them for a shop with a thin margin. `back` is in minor units. */
-export interface BoardLevels { quiet: number; two: number; visit: number; tenth: number; back: number; card: number; /** rt723: the weekdays the online discount is for (JS weekday) */ days: number[]; /** days without a visit before the invitation */ away: number; /** days after a visit before "time for a refill" */ refill: number; /** rt727: days a broken nail is fixed free; what booking ahead earns, in minor units */ fix: number; pre: number; /** a person saved these; until then they follow the shop's own numbers */ own: boolean }
-export const startLevels = (vn: boolean): BoardLevels => ({ quiet: 10, two: 10, visit: 15, tenth: 25, back: vn ? 50_000 : 1000, card: 15, days: [1, 2, 3], away: 45, refill: 18, fix: 14, pre: vn ? 20_000 : 500, own: false });
+export interface BoardLevels { quiet: number; two: number; visit: number; tenth: number; back: number; card: number; /** rt723: the weekdays the online discount is for (JS weekday) */ days: number[]; /** days without a visit before the invitation */ away: number; /** days after a visit before "time for a refill" */ refill: number; /** rt728: a new neighbour's welcome, in minor units */ hood: number; /** rt727: days a broken nail is fixed free; what booking ahead earns, in minor units */ fix: number; pre: number; /** a person saved these; until then they follow the shop's own numbers */ own: boolean }
+export const startLevels = (vn: boolean): BoardLevels => ({ quiet: 10, two: 10, visit: 15, tenth: 25, back: vn ? 50_000 : 1000, card: 15, days: [1, 2, 3], away: 45, refill: 18, fix: 14, pre: vn ? 20_000 : 500, hood: vn ? 20_000 : 500, own: false });
 export function cleanLevels(raw: unknown, vn: boolean): BoardLevels {
   const o = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>; const s = startLevels(vn);
   const n = (v: unknown, lo: number, hi: number, or: number) => { const x = Math.round(Number(v)); return v !== null && v !== undefined && v !== '' && Number.isFinite(x) ? Math.min(hi, Math.max(lo, x)) : or; };
   return { quiet: n(o.quiet, 1, 40, s.quiet), two: n(o.two, 1, 40, s.two), visit: n(o.visit, 1, 40, s.visit), tenth: n(o.tenth, 1, 50, s.tenth), back: n(o.back, 1, vn ? 1_000_000 : 10_000, s.back), card: n(o.card, 1, 50, s.card),
     days: (() => { const d = Array.isArray(o.days) ? [...new Set(o.days.map(Number))].filter((x) => Number.isInteger(x) && x >= 0 && x <= 6) : []; return d.length && d.length < 7 ? d.sort((a, b) => ((a + 6) % 7) - ((b + 6) % 7)) : s.days; })(),
-    away: n(o.away, 30, 120, s.away), refill: n(o.refill, 7, 60, s.refill), fix: n(o.fix, 3, 30, s.fix), pre: n(o.pre, 1, vn ? 200_000 : 5000, s.pre), own: o.own === true };
+    away: n(o.away, 30, 120, s.away), refill: n(o.refill, 7, 60, s.refill), fix: n(o.fix, 3, 30, s.fix), pre: n(o.pre, 1, vn ? 200_000 : 5000, s.pre), hood: n(o.hood, 1, vn ? 200_000 : 5000, s.hood), own: o.own === true };
 }
 
 export const EVENT_KEYS = ['evChrome', 'evHeart', 'evMom', 'evToes', 'evGlow', 'evWomen', 'evVnWomen', 'evXmas'] as const;
-export const BOARD_KEYS = ['ans', 'price', 'quiet', 'rev', 'off', 'photo', 'two', 'invite', 'gc', 'visits', 'same', 'pts', 'birth', 'back', ...EVENT_KEYS, 'thanks', 'fix', 'pre', 'wait', 'asked', 'remind', 'refill', 'long', 'look', 'hold', 'app'] as const;
+export const BOARD_KEYS = ['ans', 'price', 'quiet', 'rev', 'off', 'photo', 'two', 'invite', 'gc', 'visits', 'same', 'pts', 'birth', 'back', ...EVENT_KEYS, 'hood', 'dbl', 'hqr', 'thanks', 'fix', 'pre', 'wait', 'asked', 'remind', 'refill', 'long', 'look', 'hold', 'app'] as const;
 /** Lines a person has to start; the rest are there already, or come with their season. */
-const HANDS = new Set<string>(['ans', 'quiet', 'rev', 'off', 'photo', 'two', 'invite', 'gc', 'visits', 'pts', 'birth', 'back', 'thanks', 'fix', 'pre', 'wait', 'asked', 'remind', 'refill', 'long', 'app']);
+const HANDS = new Set<string>(['ans', 'quiet', 'rev', 'off', 'photo', 'two', 'invite', 'gc', 'visits', 'pts', 'birth', 'back', 'hood', 'dbl', 'hqr', 'thanks', 'fix', 'pre', 'wait', 'asked', 'remind', 'refill', 'long', 'app']);
 export const needsHand = (key: string): boolean => HANDS.has(key);
 /** Said yes to, and nobody has started them yet. */
 export const boardWaiting = (picks: string[], run: Record<string, unknown> | null | undefined): string[] => picks.filter((k) => HANDS.has(k) && !run?.[k]);
@@ -70,7 +70,7 @@ export function nextSpan(span: Span, today: string): { from: string; to: string 
 // ------------------------------------------------------------------ the lines
 
 interface Kit {
-  vn: boolean; P: number; pay: number; levels: BoardLevels; today: string;
+  vn: boolean; usd: boolean; P: number; pay: number; levels: BoardLevels; today: string;
   /** Australia: sandals come out in December */
   south: boolean;
   m: (minor: number) => string; ab: (minor: number) => string; trial: (minutes: number) => string;
@@ -88,36 +88,46 @@ export function buildBoard(k: Kit): Play[] {
   const add = (key: (typeof BOARD_KEYS)[number], part: BoardPart, how: BoardHow, href: string | null, p: { title: string; sub: string; head: string; worst: string; rules: string; en: BoardMeta['en']; why?: string; say?: string; loss?: string | null; span?: BoardMeta['span'] }) =>
     out.push({ key, type: part === 3 || part === 5 ? 2 : 1, kind: 'item', big: '', cta: '', why: p.why ?? p.sub, say: p.say ?? '', tasks: [], loss: p.loss ?? null, title: p.title, head: p.head, sub: p.sub, worst: p.worst, rules: p.rules, board: { part, how, href, en: p.en, span: p.span ?? null } });
 
-  // 1 — near the shop (rt727): what brings them in, and what they would lose by going elsewhere
-  add('fix', 1, 'switch', '/salon/content', { title: `Gãy móng trong ${v.fix} ngày, ghé sửa miễn phí`, sub: 'Khách ở gần chỉ cần ghé lại', head: L(`A broken nail? Fixed free for ${v.fix} days`, `Gãy móng trong ${v.fix} ngày, sửa miễn phí`),
-    worst: `Khoảng 10 phút công thợ, tương đương ${k.trial(10)}, chỉ khi khách bị gãy móng.`, rules: 'Một móng, sau khi làm bộ móng tại tiệm. Không gồm vẽ và đính đá. Khách thấy quyền lợi này trên trang đặt lịch, trong thư cảm ơn và trong tài khoản.', say: 'Khách gãy móng là lúc dễ ghé đại một tiệm khác nhất. Mình sửa miễn phí thì họ quay lại mình.',
-    en: { title: `A broken nail is fixed free for ${v.fix} days`, sub: 'Easy when you live nearby', worst: `About 10 minutes of the technician’s time, ${k.trial(10)}, only when a nail breaks.`, rules: 'One nail, after a set done here. Nail art and stones not included. Shown on the booking page, in the thank-you email and in the client’s account.' } });
-  add('pre', 1, 'switch', '/salon/content', { title: `Đặt sẵn lần tới, được ${m(v.pre)}`, sub: 'Đặt trước khi về, hoặc trong hai ngày sau', head: L(`Book your next visit now, get ${m(v.pre)}`, `Đặt sẵn lần tới, được ${m(v.pre)}`),
+  // 1 — "khách hàng xóm" (rt728): who lives or works around the shop joins once, and comes first from then on
+  const zip = k.usd ? 'mã ZIP' : 'mã bưu chính';
+  add('hood', 1, 'switch', '/salon/content', { title: `Đăng ký hàng xóm, tặng ${m(v.hood)}`, sub: vn ? 'Khách chọn một ô khi đặt lịch, hệ thống tự nhớ' : `Khách nhập ${zip} một lần, hệ thống tự nhớ`, head: L(`Live or work nearby? Join as a neighbor, get ${m(v.hood)}`, `Bạn ở gần tiệm? Đăng ký hàng xóm, nhận ${m(v.hood)}`),
+    worst: `${m(v.hood)} bằng điểm, mỗi khách một lần, sau khi khách làm xong lần đầu kể từ lúc đăng ký.`, rules: `Dành cho khách sống hoặc làm việc quanh tiệm. ${vn ? 'Khách tự khai' : `Khách tự nhập ${zip}, hệ thống so với các mã quanh tiệm`}. Tiệm có thể thêm hoặc bỏ trong hồ sơ khách. Cần bật tích điểm trước.`, say: 'Người ở quanh tiệm là khách dễ thành khách quen nhất. Mình cho họ một hạng riêng để họ thấy được ưu tiên.',
+    en: { title: `Neighbors join free and get ${m(v.hood)}`, sub: vn ? 'One tick when they book' : 'They enter their postal code once', worst: `${m(v.hood)} in points, once per client, after the first visit since joining.`, rules: 'For people who live or work around the salon. They say so themselves; you can add or remove anyone in the client profile. Points have to be on first.' } });
+  add('dbl', 1, 'switch', '/salon/content', { title: 'Hàng xóm được điểm gấp đôi', sub: vn ? 'Tự nhân hai mỗi lần tính tiền' : 'Mỗi $1 được 2 điểm, 100 điểm là $5', head: L('Neighbors earn double points', 'Hàng xóm được điểm gấp đôi'),
+    worst: vn ? 'Thêm một phần điểm bằng mức tiệm đang tích.' : 'Với mức 100 điểm là $5, tương đương bớt thêm 5% cho lần sau.', rules: 'Áp dụng cho khách đã đăng ký hàng xóm, mọi ngày trong tuần.', say: 'Làm ở tiệm mình họ được gấp đôi, sang tiệm khác thì bắt đầu lại từ đầu.',
+    en: { title: 'Neighbors earn double points', sub: vn ? 'Doubled on every bill' : '2 points for every $1', worst: vn ? 'As many points again as you give today.' : 'With 100 points worth $5, about 5% more off a later visit.', rules: 'For clients who joined as neighbors, every day of the week.' } });
+  add('fix', 1, 'switch', '/salon/content', { title: 'Hàng xóm gãy móng, ghé sửa miễn phí', sub: `Trong ${v.fix} ngày sau khi làm`, head: L(`Neighbors: a broken nail fixed free for ${v.fix} days`, `Hàng xóm gãy móng trong ${v.fix} ngày, sửa miễn phí`),
+    worst: `Khoảng 10 phút công thợ, tương đương ${k.trial(10)}, chỉ khi khách bị gãy móng.`, rules: 'Một móng, sau khi làm bộ móng tại tiệm. Không gồm vẽ và đính đá. Hồ sơ khách có ghi "Khách hàng xóm" để quầy nhận ra.', say: 'Khách gãy móng là lúc dễ ghé tiệm khác nhất. Ở gần thì họ quay lại mình ngay.',
+    en: { title: 'Neighbors get a broken nail fixed free', sub: `For ${v.fix} days after a visit`, worst: `About 10 minutes of the technician’s time, ${k.trial(10)}, only when a nail breaks.`, rules: 'One nail, after a set done here. Nail art and stones not included. The client profile shows who is a neighbor.' } });
+  add('wait', 1, 'switch', '/salon/waitlist', { title: 'Có giờ trống, hàng xóm được báo trước', sub: 'Khi có khách hủy lịch', head: L('Neighbors hear first when a time opens up', 'Có giờ trống, hàng xóm được báo trước'),
+    worst: 'Không giảm giá. Tin nhắn tính vào gói của tiệm.', rules: 'Khách ghi tên vào danh sách chờ trên trang đặt lịch. Mỗi giờ hủy báo tối đa ba khách, hàng xóm trước, rồi đến khách chờ lâu nhất.', say: 'Tiệm đỡ trống ghế vì khách ở gần ghé kịp, còn khách thấy mình được ưu tiên.',
+    en: { title: 'Neighbors hear first about a freed time', sub: 'When someone cancels', worst: 'No discount. Texts count toward your plan.', rules: 'Clients add their name to the waiting list on the booking page. Up to three hear about each freed time: neighbors first, then whoever has waited longest.' } });
+  add('hqr', 1, 'open', '/salon/client-app', { title: 'Mã QR hàng xóm dán trước tiệm', sub: 'Người đi ngang quét là đặt lịch và đăng ký', head: L('Neighbors, scan to join', 'Hàng xóm quét để đăng ký'),
+    worst: 'Tiền in một tờ giấy.', rules: 'Hệ thống có sẵn mẫu để in. Tiệm có thể gửi thêm cho văn phòng, chung cư, cửa hàng bên cạnh.', say: 'In một tờ, dán ở cửa kính. Lịch đặt từ mã này được ghi nguồn riêng.',
+    en: { title: 'A neighbor QR code for your window', sub: 'Passers-by scan to book and join', worst: 'Printing one sheet.', rules: 'A ready sheet to print. Share it with offices, apartments and shops next door too.' } });
+  add('pre', 3, 'switch', '/salon/content', { title: `Đặt sẵn lần tới, được ${m(v.pre)}`, sub: 'Đặt trước khi về, hoặc trong hai ngày sau', head: L(`Book your next visit now, get ${m(v.pre)}`, `Đặt sẵn lần tới, được ${m(v.pre)}`),
     worst: `${m(v.pre)} bằng điểm, chỉ khi khách đã đến và làm xong lần đặt sẵn đó.`, rules: 'Hệ thống tự cộng điểm khi hoàn tất lần hẹn. Tiệm cần bật tích điểm trước.', say: 'Khách đã có lịch với mình rồi thì không còn lý do tìm tiệm khác.',
     en: { title: `Book the next visit early, get ${m(v.pre)}`, sub: 'Before leaving, or within two days', worst: `${m(v.pre)} in points, only once they have come for that visit.`, rules: 'Points are added when the visit is completed. Points have to be switched on first.' } });
-  add('wait', 1, 'switch', '/salon/waitlist', { title: 'Có khách hủy, báo ngay cho khách đang chờ', sub: 'Khách ở gần ghé kịp trong ngày', head: L('Fully booked? Be the first to hear', 'Hết giờ trống? Có chỗ là báo bạn ngay'),
-    worst: 'Không giảm giá. Tin nhắn tính vào gói của tiệm.', rules: 'Khách tự ghi tên vào danh sách chờ trên trang đặt lịch. Mỗi giờ hủy được báo cho tối đa ba khách, ai đặt trước thì có chỗ.', say: 'Khách hỏi mà hết giờ thì họ sang tiệm bên cạnh. Có danh sách chờ thì họ chờ mình.',
-    en: { title: 'A cancelled time goes to the waiting list', sub: 'Someone nearby can still make it', worst: 'No discount. Texts count toward your plan.', rules: 'Clients add their own name on the booking page. Up to three hear about each freed time; the first to book gets it.' } });
   add('ans', 2, 'open', '/salon/voice', { title: 'Gọi, nhắn lúc nào cũng có trả lời', sub: 'Hỏi giá, đặt lịch được cả buổi tối và ngày nghỉ', head: L('Call or text anytime. We answer', 'Gọi hoặc nhắn lúc nào cũng có trả lời'),
     worst: 'Không giảm giá. Tính theo gói dịch vụ tiệm đang dùng.', rules: 'Cần bật tổng đài tự động và kết nối Facebook hoặc Instagram của tiệm.', say: 'Khách gọi mà không ai nghe thì họ gọi tiệm khác. Mình trả lời thay lúc tiệm bận hoặc đã đóng cửa.',
     en: { title: 'Every call and message gets an answer', sub: 'Prices and bookings, evenings and days off included', worst: 'No discount. It is part of the plan you are on.', rules: 'Needs the phone assistant switched on and your Facebook or Instagram connected.' } });
   add('price', 2, 'ready', '/salon/services', { title: 'Giá rõ ngay trên trang đặt lịch', sub: 'Khách biết giá trước khi đến', head: L('See the price before you come', 'Biết giá trước khi đến'),
     worst: 'Không tốn chi phí.', rules: 'Tiệm giữ giá trong menu đúng với giá tại quầy.', say: 'Khách mới ngại nhất là không biết sẽ trả bao nhiêu. Giá hiện sẵn thì họ yên tâm đặt.',
     en: { title: 'Clear prices on the booking page', sub: 'Clients know the price before they come', worst: 'No cost.', rules: 'Keep the prices in your menu the same as at the desk.' } });
-  add('quiet', 1, 'switch', '/salon/services', { title: `${when.vi}, đặt online giảm ${v.quiet}%`, sub: 'Ngày tiệm thoáng, khách ít phải chờ', head: L(`${when.en}, ${v.quiet}% off online`, `${when.vi}, đặt online giảm ${v.quiet}%`),
+  add('quiet', 4, 'switch', '/salon/services', { title: `${when.vi}, đặt online giảm ${v.quiet}%`, sub: 'Ngày tiệm thoáng, khách ít phải chờ', head: L(`${when.en}, ${v.quiet}% off online`, `${when.vi}, đặt online giảm ${v.quiet}%`),
     worst: `Mỗi khách tiệm ${k.left(off(v.quiet), cost)}.`, loss: k.lossOf(off(v.quiet), cost, 'Ưu đãi ngày vắng đang lỗ', lower), rules: `Chỉ áp dụng khi đặt lịch online, cho ngày hẹn vào ${mid}.`, say: `${when.vi} thợ thường ngồi chờ. Giảm nhẹ đúng những ngày đó, các ngày khác vẫn giữ nguyên giá.`,
     en: { title: `${when.en}, ${v.quiet}% off online bookings`, sub: 'Quieter days, less waiting', worst: `Per client, ${keeps(off(v.quiet))}.`, rules: `Online bookings only, for appointments on ${when.en}.` } });
-  add('rev', 2, 'open', '/salon/reviews-replies', { title: 'Đánh giá mới, câu nào cũng được trả lời', sub: 'Hỏi cảm nhận khách sau mỗi lần làm', head: L('Tell us how it went', 'Kể cho tiệm nghe cảm nhận của bạn'),
+  add('rev', 3, 'open', '/salon/reviews-replies', { title: 'Đánh giá mới, câu nào cũng được trả lời', sub: 'Hỏi cảm nhận khách sau mỗi lần làm', head: L('Tell us how it went', 'Kể cho tiệm nghe cảm nhận của bạn'),
     worst: 'Không tốn chi phí.', rules: 'Khách tự nguyện viết. Câu trả lời cho nhận xét chưa tốt chờ chủ tiệm duyệt.', say: 'Trước khi đến, khách hay đọc nhận xét mới nhất. Tiệm nào trả lời tử tế thì họ tin hơn.',
     en: { title: 'Fresh reviews, and every one answered', sub: 'We ask how it went after each visit', worst: 'No cost.', rules: 'Clients write only if they want to. Replies to poor reviews wait for your approval.' } });
   // 2 — the first visit
-  add('off', 1, 'switch', '/salon/services', { title: 'Tháo bộ cũ miễn phí khi làm bộ mới', sub: 'Khách của tiệm khác đổi sang mình, không mất tiền tháo', head: L('Free removal of your old set', 'Tháo bộ cũ miễn phí'),
+  add('off', 2, 'switch', '/salon/services', { title: 'Tháo bộ cũ miễn phí khi làm bộ mới', sub: 'Khách của tiệm khác đổi sang mình, không mất tiền tháo', head: L('Free removal of your old set', 'Tháo bộ cũ miễn phí'),
     worst: `Khoảng 15 phút công thợ, tương đương ${k.trial(15)} mỗi khách mới.`, rules: 'Dành cho khách chưa từng đến tiệm, khi làm bộ mới. Mỗi khách một lần.', say: 'Khách đang làm ở tiệm khác ngại đổi vì phải trả thêm tiền tháo. Mình bỏ khoản đó thì họ dễ thử tiệm mình.',
     en: { title: 'Free removal with a new set', sub: 'Switching from another salon costs nothing extra', worst: `About 15 minutes of the technician’s time, ${k.trial(15)} per new client.`, rules: 'For clients who have never been here, with a new set. Once per client.' } });
   add('photo', 2, 'open', '/salon/settings', { title: 'Gửi ảnh mẫu, biết phí vẽ trước ngày làm', sub: 'Thợ chọn mức, hệ thống nhắn giá cho khách', head: L('Send your design. Know the price first', 'Gửi ảnh mẫu, biết phí vẽ trước'),
     worst: 'Không giảm giá.', rules: 'Khách gửi ảnh sau khi đặt lịch. Tiệm kiểm tra các mức phí vẽ trước khi bật.', say: 'Khách mang ảnh đến rồi mới nghe báo giá thì dễ mất lòng. Báo trước một ngày thì hai bên đều thoải mái.',
     en: { title: 'Send a design, know the art price first', sub: 'The technician picks the level, the client gets the price', worst: 'No discount.', rules: 'Clients send the photo after booking. Check your design price levels first.' } });
-  add('two', 1, 'switch', '/salon/services', { title: `Đi hai người, cả hai giảm ${v.two}%`, sub: `Từ ba người, cả nhóm giảm ${three}%`, head: L(`Come together, both save ${v.two}%`, `Đi hai người, cả hai giảm ${v.two}%`),
+  add('two', 2, 'switch', '/salon/services', { title: `Đi hai người, cả hai giảm ${v.two}%`, sub: `Từ ba người, cả nhóm giảm ${three}%`, head: L(`Come together, both save ${v.two}%`, `Đi hai người, cả hai giảm ${v.two}%`),
     worst: `Mỗi người tiệm ${k.left(off(v.two), cost)}.`, loss: k.lossOf(off(three), cost, 'Ưu đãi đi nhóm đang lỗ', lower), rules: 'Cả nhóm đặt chung một lịch hẹn.', say: 'Một khách rủ thêm một người là có hai ghế được lấp, mà người đi cùng thường là khách mới.',
     en: { title: `Two people, both save ${v.two}%`, sub: `Three or more save ${three}%`, worst: `Per person, ${keeps(off(v.two))}.`, rules: 'The group books together, in one booking.' } });
   add('invite', 2, vn ? 'open' : 'switch', '/salon/marketing', { title: `Rủ bạn, mỗi người được ${m(v.back)}`, sub: 'Có thưởng sau khi bạn đến lần đầu', head: L(`Invite a friend. You both get ${m(v.back)}`, `Rủ bạn, mỗi người được ${m(v.back)}`),
@@ -202,11 +212,11 @@ export function buildBoard(k: Kit): Play[] {
   return ([1, 2, 3, 4, 5] as BoardPart[]).flatMap((n) => { const xs = out.filter((p) => p.board!.part === n); return n < 4 ? xs.sort((a, b) => at(a) - at(b)) : xs; });
 }
 /**
- * Cards 1 to 3 as the owner reads them. 1: what brings a neighbour in, then what
- * keeps them. 2: the gift, then what makes a stranger feel safe.
+ * Cards 1 to 3 as the owner reads them. 1: join as a neighbour, then what being one
+ * gives. 2: the gift, then what makes a stranger feel safe.
  * 3: what they collect, what they hear after a visit, when they stay away.
  */
-const ORDER = ['off', 'quiet', 'two', 'fix', 'pre', 'wait', 'photo', 'price', 'ans', 'rev', 'invite', 'gc', 'asked', 'pts', 'visits', 'thanks', 'refill', 'back', 'long', 'birth', 'remind'];
+const ORDER = ['hood', 'dbl', 'fix', 'wait', 'hqr', 'off', 'photo', 'price', 'ans', 'two', 'invite', 'gc', 'asked', 'pts', 'visits', 'thanks', 'rev', 'pre', 'refill', 'back', 'long', 'birth', 'remind'];
 /** A dated line as the promotion window takes it. The category it goes with is looked for in the shop's own menu. */
 export function eventAsk(p: Play, today: string): { body: { kind: 'gift' | 'card'; gift: string; percent: number; startDate: string; endDate: string }; goes: RegExp } | null {
   const s = p.board?.span; if (!s || s.to < today) return null;
@@ -241,7 +251,8 @@ export function boardStates(plays: Play[], values: Map<string, V>, v: BoardLevel
   const reviews = values.get('googleReviews'); const np = cleanPerks(values.get(NEARBY_PERKS_KEY));
   return {
     price: 'on', same: 'on', ans: null, 
-    fix: np.fix.enabled && np.fix.days === v.fix ? 'on' : 'off', wait: np.wait.enabled ? 'on' : 'off',
+    fix: np.fix.enabled && np.fix.only && np.fix.days === v.fix ? 'on' : 'off',
+    hood: np.hood.enabled && np.hood.welcome === pointsFor(v.hood, cents) ? 'on' : 'off', dbl: ly?.enabled === true && np.hood.double ? 'on' : 'off', hqr: null, wait: np.wait.enabled ? 'on' : 'off',
     pre: ly?.enabled === true && np.prebook.enabled && np.prebook.points === pointsFor(v.pre, cents) ? 'on' : 'off',
     rev: values.get('feedback_settings')?.enabled === true && reviews?.enabled === true ? 'on' : 'off',
     photo: values.get('design_photos') === undefined ? 'on' : values.get('design_photos')?.enabled === true ? 'on' : 'off',

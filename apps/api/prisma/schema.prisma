@@ -1171,6 +1171,10 @@ model Customer {
   smsConsent   Boolean   @default(false)
   smsConsentAt DateTime?
 
+  // rt728: joined as a neighbour (lives or works near the salon), and with which postal code.
+  neighborAt  DateTime?
+  neighborZip String?
+
   // rt300: when the check-in kiosk last asked this client for an email (she
   // gave none or skipped). The kiosk asks a returning client only once.
   emailAskedAt DateTime?

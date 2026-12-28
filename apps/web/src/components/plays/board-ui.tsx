@@ -8,15 +8,12 @@ import { useState, type CSSProperties, type ReactNode } from 'react';
 import type { Peek, PlayFace, Road } from './play-ui';
 
 export const PARTS: { n: 1 | 2 | 3 | 4 | 5; bg: string; vi: [string, string]; en: [string, string] }[] = [
-  { n: 1, bg: '#1e4d8c', vi: ['Khách gần tiệm', 'Có lý do ghé tiệm mình, và không đổi sang tiệm khác'], en: ['People near you', 'A reason to come in, and a reason to stay'] },
+  { n: 1, bg: '#1e4d8c', vi: ['Khách hàng xóm', 'Hạng ưu tiên cho người sống hoặc làm gần tiệm'], en: ['Neighbors', 'A priority tier for people who live or work nearby'] },
   { n: 2, bg: '#8f2a56', vi: ['Khách mới', 'Để khách yên tâm đến lần đầu'], en: ['New clients', 'So the first visit feels easy'] },
   { n: 3, bg: '#1f4d3a', vi: ['Tự động giữ chân khách', 'Hệ thống tự làm đúng lúc, nhân viên không phải nhớ'], en: ['Keeping clients, automatically', 'Each step on time, nothing for your staff to remember'] },
-  { n: 4, bg: '#b4532a', vi: ['Sự kiện theo mùa', 'Thêm một món quà vào lúc tiệm vắng hoặc dịp lễ'], en: ['Seasonal events', 'A small gift in quiet weeks and on holidays'] },
+  { n: 4, bg: '#b4532a', vi: ['Ngày vắng và sự kiện', 'Thêm một món quà vào lúc tiệm vắng hoặc dịp lễ'], en: ['Quiet days and events', 'A small gift in quiet weeks and on holidays'] },
   { n: 5, bg: '#5b3a75', vi: ['Tài khoản của khách', 'Khách mở trên điện thoại, xem ưu đãi và điểm của mình'], en: ['Your client’s own account', 'On their phone: their rewards and points'] },
 ];
-/** rt727: card 1 says two things: why a neighbour comes in, and why they do not leave */
-const COME = ['Kéo khách đến', 'To bring them in']; const STAY = ['Giữ khách ở lại', 'To keep them'];
-const nearLead = (key: string) => (['fix', 'pre', 'wait'].includes(key) ? STAY : COME);
 const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const day = (d: string, vi: boolean) => { const m = Number(d.slice(5, 7)); const n = Number(d.slice(8, 10)); return vi ? `${n}/${m}` : `${MON[m - 1]} ${n}`; };
 export const spanWords = (s: { from: string; to: string }, vi: boolean) => (vi ? `${day(s.from, true)} – ${day(s.to, true)}` : s.from.slice(0, 7) === s.to.slice(0, 7) ? `${day(s.from, false)} – ${Number(s.to.slice(8, 10))}` : `${day(s.from, false)} – ${day(s.to, false)}`);
@@ -106,11 +103,9 @@ export function BoardCards({ plays, vi, phone, flat = false, start, end, more, d
             {part.n === 5 && account}
             <div style={wide ? { borderLeft: `1px solid ${line}` } : undefined}>
             {rows.map((p, i) => {
-              const lead = part.n === 1 ? nearLead(p.key) : null; const says = lead && (!i || nearLead(rows[i - 1].key) !== lead) ? lead[vi ? 0 : 1] : null;
               const w = lineWords(p, vi); const isOpen = open === p.key; const left = start?.(p); const right = end?.(p);
               return (
                 <div key={p.key} style={{ borderTop: i ? `1px solid ${line}` : 0, padding: phone ? '0 14px' : '0 18px' }}>
-                  {says && <div style={{ fontSize: 13, fontWeight: 600, color: flat ? 'var(--ink-link)' : part.bg, paddingTop: 11 }}>{says}</div>}
                   <div style={{ display: 'flex', alignItems: 'center', gap: 12, minHeight: 64 }}>
                     {left}
                     <button type="button" aria-expanded={isOpen} onClick={() => setOpen(isOpen ? null : p.key)} style={{ font: 'inherit', color: 'inherit', background: 'none', border: 0, padding: '10px 0', cursor: 'pointer', textAlign: 'left', flex: 1, minWidth: 0, display: 'flex', gap: 12, alignItems: 'center', opacity: dim?.(p) ? 0.55 : 1 }}>

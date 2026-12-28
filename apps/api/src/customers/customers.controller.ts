@@ -22,6 +22,8 @@ class UpdateCustomerDto {
   @IsOptional() @IsInt() @Min(0) @Max(2_000_000_000) pastSpentCents?: number;
   @IsOptional() @IsInt() @Min(0) @Max(100_000) pastVisits?: number;
   @IsOptional() @ValidateIf((_o, v) => v !== null) @IsISO8601() lastVisitAt?: string | null;
+  // rt728: a neighbour of the salon, added or removed by the desk.
+  @IsOptional() @IsBoolean() neighbor?: boolean;
 }
 
 class ImportCustomersDto {

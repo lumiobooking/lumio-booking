@@ -13,6 +13,7 @@ import { useCallback, useEffect, useMemo, useState, type CSSProperties, type Rea
 import { useParams } from 'next/navigation';
 import { bookLangForCountry } from '../../../lib/i18n-book';
 import { isZeroDecimalCurrency } from '../../../lib/money';
+import { neighborPerks, type NeighborDeal } from '../../../lib/neighbor';
 import { seasonCountry, seasonFor, seasonLine } from '../../../lib/season';
 import { SantaHat, SeasonDecor, SeasonMark } from '../../../components/SeasonDecor';
 
@@ -32,7 +33,7 @@ type Me = {
 };
 type Deal = { kind: 'first' | 'birthday'; gift: string } | { kind: 'fix'; days: number; until: string | null } | { kind: 'ahead'; points: number; worthCents: number; by: string | null } | { kind: 'event'; gift: string; what: string | null; until: string } | { kind: 'eventCard'; percent: number; until: string } | { kind: 'weekday'; days: number[]; percent: number; online: boolean } | { kind: 'group'; tiers: { minSize: number; percent: number }[] };
 /** rt725: this client's way to the next reward, and what the salon runs today */
-type Deals = { visits: { made: number; tiers: { visit: number; percent: number }[]; next: { visit: number; percent: number; left: number } | null } | null; now: Deal[] };
+type Deals = { visits: { made: number; tiers: { visit: number; percent: number }[]; next: { visit: number; percent: number; left: number } | null } | null; now: Deal[]; neighbor?: NeighborDeal | null };
 type Tab = 'appts' | 'deals' | 'points' | 'wallet' | 'invite';
 
 function tint(hex: string, a: number): string {
@@ -257,6 +258,7 @@ export default function CustomerAccountPage() {
         </>
       )}
 
+      {tab === 'deals' && me.deals?.neighbor && <NeighborCard n={me.deals.neighbor} slug={slug} token={token} accent={accent} L={L} vi={vi} money={money} onJoined={() => void loadMe(token)} />}
       {tab === 'deals' && <Offers deals={me.deals ?? null} accent={accent} L={L} vi={vi} bookUrl={bookUrl} money={money} />}
 
       {tab === 'points' && (
@@ -317,6 +319,35 @@ export default function CustomerAccountPage() {
   );
 }
 
+/** rt728 — "Khách hàng xóm": what a neighbour gets here; not one yet → join with a postal code, or one tap where nobody knows theirs. */
+function NeighborCard({ n, slug, token, accent, L, vi, money, onJoined }: { n: NeighborDeal; slug: string; token: string; accent: string; L: (v: string, e: string) => string; vi: boolean; money: (c: number) => string; onJoined: () => void }) {
+  const [zip, setZip] = useState(''); const [busy, setBusy] = useState(false); const [note, setNote] = useState('');
+  const join = async () => {
+    setBusy(true); setNote('');
+    try {
+      const r = await fetch(`${API_URL}/public/account/${encodeURIComponent(slug)}/neighbor`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-lumio-customer': token }, body: JSON.stringify({ zip: n.ask === 'tick' ? 'near' : zip }) });
+      const d = (await r.json().catch(() => null)) as { joined?: boolean } | null;
+      if (r.ok && d?.joined) onJoined(); else setNote(r.ok ? L('Mã này ngoài khu vực quanh tiệm.', 'This code is outside our neighborhood.') : L('Chưa lưu được. Bạn thử lại nhé.', 'That did not go through. Please try again.'));
+    } catch { setNote(L('Chưa lưu được. Bạn thử lại nhé.', 'That did not go through. Please try again.')); }
+    finally { setBusy(false); }
+  };
+  return (
+    <Section title={L('Khách hàng xóm', 'Neighbors')}>
+      <div style={{ ...card, padding: '16px 18px', display: 'grid', gap: 10, border: `1px solid ${n.member ? accent : LINE}` }}>
+        <div style={{ color: INK, fontSize: 18, fontWeight: 600, lineHeight: 1.35 }}>{n.member ? L('Bạn là khách hàng xóm của tiệm', 'You are our neighbor') : L('Bạn sống hoặc làm gần tiệm?', 'Live or work nearby?')}</div>
+        <div style={{ display: 'grid', gap: 4 }}>{neighborPerks(n, money, vi).map((x) => <div key={x} style={{ display: 'flex', gap: 8, color: INK, fontSize: 15, lineHeight: 1.45 }}><span aria-hidden style={{ color: accent, fontWeight: 600 }}>✓</span><span>{x}</span></div>)}</div>
+        {!n.member && (
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+            {n.ask === 'zip' && <input value={zip} maxLength={10} autoComplete="postal-code" aria-label={L('Mã bưu chính', 'ZIP or postal code')} placeholder={L('Mã bưu chính', 'ZIP or postal code')} onChange={(e) => setZip(e.target.value)} style={{ flex: '1 1 150px', minWidth: 0, minHeight: 46, boxSizing: 'border-box', borderRadius: 11, border: `1px solid ${LINE}`, padding: '0 13px', font: 'inherit', fontSize: 16, color: INK, background: '#fff' }} />}
+            <button type="button" disabled={busy || (n.ask === 'zip' && zip.trim().length < 3)} onClick={() => void join()} style={{ ...primary(accent, busy || (n.ask === 'zip' && zip.trim().length < 3)), flex: '1 1 130px' }}>{n.ask === 'zip' ? L('Đăng ký', 'Join') : L('Đúng, đăng ký cho tôi', 'Yes, sign me up')}</button>
+          </div>
+        )}
+        {note && <div role="status" style={{ color: MUTE, fontSize: 14 }}>{note}</div>}
+      </div>
+    </Section>
+  );
+}
+
 const DAY_VI = ['Chủ nhật', 'thứ Hai', 'thứ Ba', 'thứ Tư', 'thứ Năm', 'thứ Sáu', 'thứ Bảy'];
 const DAY_EN = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 const listOf = (xs: string[], and: string) => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} ${and} ${xs[xs.length - 1]}`);
@@ -335,6 +366,7 @@ function Offers({ deals, accent, L, vi, bookUrl, money }: { money: (c: number) =
     if (d.kind === 'group') return [L('Đi cùng bạn bè', 'Come with friends'), d.tiers.map((t) => L(`Từ ${t.minSize} người giảm ${t.percent}%`, `${t.minSize}+ people: ${t.percent}% off`)).join(L('. ', '. ')) + '.'];
     return [L(`Sinh nhật: ${d.gift}`, `Birthday: ${d.gift}`), L('Tiệm gửi mã vào ngày sinh nhật của bạn.', 'We send it on your birthday.')];
   };
+  if (!v && !now.length && deals?.neighbor) return null;
   if (!v && !now.length) return <Section title={L('Ưu đãi', 'Offers')}><Empty>{L('Tiệm chưa có chương trình nào lúc này.', 'No offers right now.')}</Empty></Section>;
   const goal = v?.next?.visit ?? 0;
   return (

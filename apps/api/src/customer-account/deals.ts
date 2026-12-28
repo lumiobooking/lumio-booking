@@ -10,6 +10,8 @@ import { inPromoWindow, type PromoWindow } from '../settings/promo-window';
 import { visitRulesOf } from '../settings/settings.constants';
 
 type Win<T> = (T & PromoWindow & { enabled?: boolean; appliesTo?: string }) | null | undefined;
+/** What a neighbour of the salon gets, and whether this client is one. `ask`: how they join. */
+export interface NeighborDeal { member: boolean; ask: 'zip' | 'tick'; welcome: number; worthCents: number; double: boolean; fixDays: number; first: boolean }
 export interface DealsInput {
   today: string;
   /** visits already made here, counted as a booking counts them */
@@ -20,6 +22,8 @@ export interface DealsInput {
   /** the dated promotion running today (promo-run) */
   promo: { kind: 'gift' | 'percent' | 'card'; gift: string; percent: number; categoryName: string | null; endDate: string } | null;
   birthday: string | null;
+  /** rt728 */
+  neighbor?: NeighborDeal | null;
   /** rt727: a nail fixed free (`until` for a client just in), points for booking ahead (`by`) */
   fix?: { days: number; until: string | null } | null; ahead?: { points: number; worthCents: number; by: string | null } | null;
 }
@@ -32,7 +36,7 @@ export type Deal =
   | { kind: 'birthday'; gift: string }
   | { kind: 'fix'; days: number; until: string | null }
   | { kind: 'ahead'; points: number; worthCents: number; by: string | null };
-export interface Deals { visits: { made: number; tiers: { visit: number; percent: number }[]; next: { visit: number; percent: number; left: number } | null } | null; now: Deal[] }
+export interface Deals { visits: { made: number; tiers: { visit: number; percent: number }[]; next: { visit: number; percent: number; left: number } | null } | null; neighbor?: NeighborDeal | null; now: Deal[] }
 
 export function dealsFor(x: DealsInput): Deals {
   const live = <T,>(w: Win<T>): w is T & PromoWindow & { enabled?: boolean; appliesTo?: string } => !!w && w.enabled === true && inPromoWindow(w, x.today);
@@ -56,5 +60,5 @@ export function dealsFor(x: DealsInput): Deals {
   }
   if (live(x.group) && x.group.tiers?.length) now.push({ kind: 'group', tiers: [...x.group.tiers].sort((a, b) => a.minSize - b.minSize) });
   if (x.birthday?.trim()) now.push({ kind: 'birthday', gift: x.birthday.trim() });
-  return { visits, now };
+  return { visits, now, ...(x.neighbor ? { neighbor: x.neighbor } : {}) };
 }

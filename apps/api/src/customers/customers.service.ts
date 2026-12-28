@@ -588,6 +588,7 @@ export class CustomersService {
         notes: true,
         birthDate: true,
         createdAt: true,
+        ...({ neighborAt: true, neighborZip: true } as object),
         loyaltyPoints: true,
         loyaltyTransactions: {
           select: { id: true, points: true, balanceAfter: true, reason: true, createdAt: true },
@@ -696,7 +697,7 @@ export class CustomersService {
   async update(
     user: AuthenticatedUser,
     id: string,
-    dto: { birthDate?: string | null; firstName?: string; lastName?: string | null; email?: string | null; phone?: string | null; notes?: string | null; industryFields?: Record<string, unknown>; pastSpentCents?: number; pastVisits?: number; lastVisitAt?: string | null },
+    dto: { birthDate?: string | null; firstName?: string; lastName?: string | null; email?: string | null; phone?: string | null; notes?: string | null; industryFields?: Record<string, unknown>; pastSpentCents?: number; pastVisits?: number; lastVisitAt?: string | null; neighbor?: boolean },
   ) {
     const tenantId = this.tenantId(user);
     const existing = await this.prisma.customer.findFirst({ where: { id, tenantId }, select: { id: true, industryFields: true } as never }) as { id: string; industryFields?: unknown } | null;
@@ -715,6 +716,7 @@ export class CustomersService {
     if (dto.pastSpentCents !== undefined) data.importedSpentCents = Math.max(0, Math.round(Number(dto.pastSpentCents) || 0));
     if (dto.pastVisits !== undefined) data.importedVisits = Math.max(0, Math.round(Number(dto.pastVisits) || 0));
     if ('lastVisitAt' in dto) { const v = dto.lastVisitAt ? new Date(dto.lastVisitAt) : null; data.lastVisitAt = v && !isNaN(v.getTime()) ? v : null; }
+    if (dto.neighbor !== undefined) { data.neighborAt = dto.neighbor ? new Date() : null; if (!dto.neighbor) data.neighborZip = null; }
     // The line-of-business record: only THIS salon's industry's own fields.
     if (dto.industryFields !== undefined) {
       data.industryFields = cleanIndustryFields(await this.industryOf(tenantId), dto.industryFields, existing.industryFields);
@@ -742,8 +744,8 @@ export class CustomersService {
   async merge(user: AuthenticatedUser, intoId: string, fromId: string) {
     const tenantId = this.tenantId(user);
     if (!fromId || fromId === intoId) throw new BadRequestException('Chọn hai hồ sơ khác nhau.');
-    type C = { id: string; firstName: string; lastName: string | null; email: string | null; phone: string | null; otherContacts?: string[] | null; notes: string | null; birthDate: Date | null; loyaltyPoints: number; importedSpentCents: number; importedVisits: number; lastVisitAt: Date | null; referredById: string | null; smsConsent: boolean; smsConsentAt: Date | null };
-    const sel = { id: true, firstName: true, lastName: true, email: true, phone: true, otherContacts: true, notes: true, birthDate: true, loyaltyPoints: true, importedSpentCents: true, importedVisits: true, lastVisitAt: true, referredById: true, smsConsent: true, smsConsentAt: true } as never;
+    type C = { id: string; firstName: string; lastName: string | null; email: string | null; phone: string | null; otherContacts?: string[] | null; notes: string | null; birthDate: Date | null; loyaltyPoints: number; importedSpentCents: number; importedVisits: number; lastVisitAt: Date | null; referredById: string | null; smsConsent: boolean; smsConsentAt: Date | null; neighborAt?: Date | null; neighborZip?: string | null };
+    const sel = { neighborAt: true, neighborZip: true, id: true, firstName: true, lastName: true, email: true, phone: true, otherContacts: true, notes: true, birthDate: true, loyaltyPoints: true, importedSpentCents: true, importedVisits: true, lastVisitAt: true, referredById: true, smsConsent: true, smsConsentAt: true } as never;
     const [into, from] = await Promise.all([
       this.prisma.customer.findFirst({ where: { id: intoId, tenantId }, select: sel }) as unknown as Promise<C | null>,
       this.prisma.customer.findFirst({ where: { id: fromId, tenantId }, select: sel }) as unknown as Promise<C | null>,
@@ -783,6 +785,8 @@ export class CustomersService {
           importedVisits: (into.importedVisits ?? 0) + (from.importedVisits ?? 0),
           lastVisitAt: [into.lastVisitAt, from.lastVisitAt].filter(Boolean).sort((a, b) => +b! - +a!)[0] ?? null,
           referredById: into.referredById ?? (from.referredById !== intoId ? from.referredById : null),
+          neighborAt: into.neighborAt ?? from.neighborAt ?? null,
+          neighborZip: into.neighborZip ?? from.neighborZip ?? null,
           smsConsent: into.smsConsent || from.smsConsent,
           smsConsentAt: into.smsConsentAt ?? from.smsConsentAt,
           // rt486: the removed profile's phone and email stay with the person.

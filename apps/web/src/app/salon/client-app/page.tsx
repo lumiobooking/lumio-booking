@@ -9,8 +9,9 @@ import { SalonShell } from '../../../components/SalonShell';
 import { useAuth } from '../../../lib/auth';
 import { apiFetch } from '../../../lib/api';
 import { useLang } from '../../../lib/i18n';
+import { neighborPerks, type NeighborDeal } from '../../../lib/neighbor';
 
-type View = { name: string; url: string; installs: number; last30: number };
+type View = { name: string; url: string; installs: number; last30: number; neighbor?: (NeighborDeal & { url: string; count: number }) | null };
 const qrImg = (data: string, px: number) => `https://api.qrserver.com/v1/create-qr-code/?size=${px}x${px}&margin=1&data=${encodeURIComponent(data)}`;
 
 export default function ClientAppPage() {
@@ -71,6 +72,37 @@ function ClientApp() {
           </div>
         </div>
       )}
+      {v?.neighbor && <NeighborSheet v={{ ...v.neighbor, name: v.name }} L={L} card={card} />}
+    </div>
+  );
+}
+
+/** rt728 — the sheet for the window: in the clients' language, with only what this salon has switched on. */
+function NeighborSheet({ v, L, card }: { v: NonNullable<View['neighbor']> & { name: string }; L: (v: string, e: string) => string; card: CSSProperties }) {
+  const cvi = v.ask === 'tick'; const T = (a: string, b: string) => (cvi ? a : b);
+  const perks = neighborPerks({ ...v, worthCents: 0 }, () => '', cvi); const head = T('Bạn sống hoặc làm gần đây?', 'Live or work nearby?'); const call = T('Quét mã, đặt lịch và đăng ký khách hàng xóm', 'Scan to book and join as a neighbor');
+  const print = () => {
+    const esc = (x: string) => x.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c] as string));
+    const w = window.open('', '_blank'); if (!w) return;
+    w.document.write(`<!doctype html><html lang="${cvi ? 'vi' : 'en'}"><head><meta charset="utf-8"><title>${esc(v.name)}</title><style>@page{margin:14mm}body{font-family:'Be Vietnam Pro',system-ui,sans-serif;color:#1c2b3a;text-align:center;margin:0;padding:24px}h1{font-size:46px;line-height:1.15;font-weight:600;margin:18px 0 22px}p{font-size:22px;line-height:1.5;margin:6px 0}img{width:330px;height:330px;margin:26px auto 14px;display:block}b{font-weight:600}</style></head><body><p><b>${esc(v.name)}</b></p><h1>${esc(head)}</h1>${perks.map((x) => `<p>${esc(x)}</p>`).join('')}<img alt="QR" src="${qrImg(v.url, 900)}" onload="setTimeout(function(){window.print()},200)"><p><b>${esc(call)}</b></p></body></html>`);
+    w.document.close();
+  };
+  return (
+    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: 16 }}>
+      <div style={{ ...card, justifyItems: 'center', textAlign: 'center' }}>
+        <div style={{ fontSize: 14, color: 'var(--c94a3b8)' }}>{v.name}</div>
+        <div style={{ fontSize: 20, fontWeight: 600 }}>{head}</div>
+        <div style={{ display: 'grid', gap: 4, fontSize: 14, lineHeight: 1.45 }}>{perks.map((x) => <span key={x}>{x}</span>)}</div>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={qrImg(v.url, 440)} width={200} height={200} alt="QR" style={{ background: '#fff', padding: 8, borderRadius: 12 }} />
+        <div style={{ fontSize: 14, fontWeight: 600 }}>{call}</div>
+        <button type="button" style={btn} onClick={print}>{L('In tờ dán cửa', 'Print the window sheet')}</button>
+      </div>
+      <div style={{ ...card, alignContent: 'start' }}>
+        <div style={{ fontSize: 16, fontWeight: 600 }}>{L('Khách hàng xóm', 'Neighbors')}</div>
+        <div><div style={{ fontSize: 32, fontWeight: 600 }}>{v.count}</div><div style={{ fontSize: 13, color: 'var(--c94a3b8)' }}>{L('khách đã đăng ký', 'clients have joined')}</div></div>
+        <div style={{ fontSize: 14, lineHeight: 1.5 }}>{L('Dán ở cửa kính và quầy. Có thể gửi thêm cho văn phòng, chung cư, cửa hàng bên cạnh. Lịch đặt từ mã này được ghi nguồn “neighbor”.', 'Put it on the window and at the counter, and share it with offices, apartments and shops next door. Bookings from this code are marked “neighbor”.')}</div>
+      </div>
     </div>
   );
 }

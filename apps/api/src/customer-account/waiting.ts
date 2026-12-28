@@ -30,7 +30,7 @@ export async function loadWaiting(prisma: unknown, tenantId: string, customerId:
     const [rows, tenant, me, made, person, cards, last] = await Promise.all([
       db.setting.findMany({ where: { tenantId, key: { in: ['first_visit_discount', 'loyalty_settings', 'booking_rules', NEARBY_PERKS_KEY] } }, select: { key: true, value: true } }),
       db.tenant.findUnique({ where: { id: tenantId }, select: { timezone: true } }),
-      db.customer.findFirst({ where: { id: customerId, tenantId }, select: { importedVisits: true } }),
+      db.customer.findFirst({ where: { id: customerId, tenantId }, select: { importedVisits: true, neighborAt: true } }),
       db.appointment.count({ where: { tenantId, customerId, status: { in: ['ARRIVED', 'COMPLETED'] } } }),
       samePersonOf(db, tenantId, customerId),
       db.giftCard.findMany({ where: { tenantId, status: 'ACTIVE', balanceCents: { gt: 0 }, recipientContact: { not: null } }, select: { balanceCents: true, expiresAt: true, recipientContact: true }, take: 2000 }),
@@ -45,7 +45,7 @@ export async function loadWaiting(prisma: unknown, tenantId: string, customerId:
     const mine = (cards as any[]).filter((g) => (!g.expiresAt || new Date(g.expiresAt) > now) && (person?.contacts ?? []).some((c) => cardIsTheirs(g.recipientContact, c, c)));
     const perks = cleanPerks(by.get(NEARBY_PERKS_KEY)); const still = perksAfter(perks, last?.endTime ? new Date(last.endTime) : null, now);
     return {
-      fixUntil: still.fixUntil, tz: tenant?.timezone ?? null,
+      fixUntil: perks.fix.only && !me.neighborAt ? null : still.fixUntil, tz: tenant?.timezone ?? null,
       ahead: still.bookBy && loyalty.enabled ? { points: perks.prebook.points, worthCents: perks.prebook.points * loyalty.redeemCentsPerPoint, by: still.bookBy } : null,
       next: next ? { percent: next.percent, left: next.left, online: fv?.appliesTo === 'online' } : null,
       points: p.enabled && p.points > 0 ? { points: p.points, worthCents: p.worthCents, toNext: p.toNext } : null,

@@ -165,7 +165,7 @@ export class PaymentsService {
     // rt465: points for the visit itself (on top of points per dollar), once.
     await this.loyalty.creditVisit(this.prisma, tenantId, appt.customerId, appt.id).catch(() => 0);
     // rt727: and for having booked it before leaving the visit before.
-    await Promise.resolve(this.loyalty.creditPrebook?.(this.prisma, tenantId, appt.customerId, appt.id)).catch(() => 0);
+    await Promise.resolve(this.loyalty.creditExtras?.(this.prisma, tenantId, appt.customerId, appt.id)).catch(() => 0);
     // Paid at the till already: the ticket is the money; touching the booking's
     // pay-at-salon rows here would count the visit twice.
     const coveredByTicket = await this.prisma.order.count({ where: { tenantId, status: 'PAID', OR: [{ appointmentId }, { appointmentIds: { has: appointmentId } }] } as never });

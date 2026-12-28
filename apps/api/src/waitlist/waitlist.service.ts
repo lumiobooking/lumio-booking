@@ -9,6 +9,7 @@ import { bookingUrl } from '../common/public-url.util';
 import { localeForCountry } from '../common/money';
 import { cleanPerks, NEARBY_PERKS_KEY } from '../settings/nearby-perks';
 import { salonYmd } from '../settings/promo-window';
+import { samePhone } from '../customers/record-alerts';
 import { whoHears } from './freed-slots';
 
 /** Per salon: up to when cancelled times were looked at. */
@@ -123,6 +124,13 @@ export class WaitlistService {
     for (const r of rows) if (cleanPerks(r.value).wait.enabled) told += await this.offerFor(r.tenantId, now).catch(() => 0);
     return told;
   }
+  /** rt728: which of them are the salon's neighbours, by the phone or email they left. */
+  private async markNear<T extends { phone: string | null; email: string | null }>(tenantId: string, rows: T[]): Promise<(T & { near: boolean })[]> {
+    const none = rows.map((r) => ({ ...r, near: false }));
+    if (!(await this.settings.getNearbyPerks(tenantId)).hood.enabled) return none;
+    const mine = await this.prisma.customer.findMany({ where: { tenantId, neighborAt: { not: null } } as never, select: { phone: true, email: true }, take: 5000 }).catch(() => []) as { phone: string | null; email: string | null }[];
+    return rows.map((r) => ({ ...r, near: mine.some((c) => (!!r.email && !!c.email && r.email.toLowerCase() === c.email.toLowerCase()) || (!!r.phone && !!c.phone && samePhone(r.phone, c.phone))) }));
+  }
   private async offerFor(tenantId: string, now: Date): Promise<number> {
     const at = { tenantId_key: { tenantId, key: FREED_AT_KEY } };
     const last = Date.parse(String(((await this.prisma.setting.findUnique({ where: at, select: { value: true } }))?.value as { at?: string } | null)?.at ?? ''));
@@ -131,11 +139,12 @@ export class WaitlistService {
     await this.prisma.setting.upsert({ where: at, update: { value: { at: now.toISOString() } }, create: { tenantId, key: FREED_AT_KEY, value: { at: now.toISOString() } } });
     const freed = await this.prisma.appointment.findMany({ where: { tenantId, status: 'CANCELLED', cancelledAt: { gt: from, lte: now }, startTime: { gt: now } }, select: { startTime: true, serviceId: true }, orderBy: { startTime: 'asc' }, take: 20 });
     if (!freed.length) return 0;
-    const [tenant, waiting] = await Promise.all([
+    const [tenant, rows] = await Promise.all([
       this.prisma.tenant.findFirst({ where: { id: tenantId, deletedAt: null, status: TenantStatus.ACTIVE }, select: { timezone: true } }),
-      this.prisma.waitlistEntry.findMany({ where: { tenantId, status: WaitlistStatus.WAITING, createdAt: { gte: new Date(now.getTime() - 60 * 86_400_000) } }, select: { id: true, serviceId: true, preferredDate: true, createdAt: true }, take: 300 }),
+      this.prisma.waitlistEntry.findMany({ where: { tenantId, status: WaitlistStatus.WAITING, createdAt: { gte: new Date(now.getTime() - 60 * 86_400_000) } }, select: { id: true, serviceId: true, preferredDate: true, createdAt: true, phone: true, email: true }, take: 300 }),
     ]);
-    if (!tenant) return 0;
+    if (!tenant || !rows.length) return 0;
+    const waiting = await this.markNear(tenantId, rows);
     const heard = new Set<string>();
     for (const f of freed) for (const id of whoHears({ day: salonYmd(f.startTime, tenant.timezone), startTime: f.startTime, serviceId: f.serviceId }, waiting.filter((w) => !heard.has(w.id)), now)) { heard.add(id); await this.tell(tenantId, id, null, f.startTime).catch(() => undefined); }
     return heard.size;

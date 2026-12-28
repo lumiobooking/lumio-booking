@@ -3,6 +3,7 @@ import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { SettingsService } from '../settings/settings.service';
 import { samePersonOf, splitSpend } from '../common/same-person';
+import { perksOf } from '../customers/neighbors';
 import { bookedAhead, cleanPerks, NEARBY_PERKS_KEY } from '../settings/nearby-perks';
 
 // Accepts either the base client or a transaction client so callers can run
@@ -21,10 +22,13 @@ export class LoyaltyService {
     if (!customerId) return 0;
     const s = await this.settings.getLoyaltySettings(tenantId);
     if (!s.enabled) return 0;
-    const points = Math.floor((amountCents / 100) * s.earnPointsPerDollar);
+    let points = Math.floor((amountCents / 100) * s.earnPointsPerDollar);
     if (points <= 0) return 0;
-    const c = await db.customer.findFirst({ where: { id: customerId, tenantId }, select: { loyaltyPoints: true } });
+    // rt728: a neighbour earns twice, where the salon gives that
+    const twice = await this.settings.getNearbyPerks?.(tenantId).then((p) => p.hood.double).catch(() => false);
+    const c = await db.customer.findFirst({ where: { id: customerId, tenantId }, select: { loyaltyPoints: true, ...(twice ? { neighborAt: true } : {}) } as { loyaltyPoints: true } }) as { loyaltyPoints: number; neighborAt?: Date | null } | null;
     if (!c) return 0;
+    if (twice && c.neighborAt) points *= 2;
     const balanceAfter = c.loyaltyPoints + points;
     await db.customer.update({ where: { id: customerId }, data: { loyaltyPoints: balanceAfter } });
     await db.loyaltyTransaction.create({
@@ -101,6 +105,23 @@ export class LoyaltyService {
     const done = await db.loyaltyTransaction.findMany({ where: { tenantId, refId: appointmentId, refType: { in: ['visit', 'visit-reversal'] } }, select: { points: true } });
     if (done.reduce((a, t) => a + t.points, 0) > 0) return 0;
     return this.credit(db, tenantId, customerId, per, 'Visit', 'visit', appointmentId);
+  }
+
+  /** rt727, rt728: what a finished visit earns besides its price. Every caller that completes a visit uses this one. */
+  async creditExtras(db: Db, tenantId: string, who: string | null | undefined, appointmentId: string): Promise<number> {
+    return await this.creditPrebook(db, tenantId, who, appointmentId) + await this.creditWelcome(db, tenantId, who, appointmentId);
+  }
+  /** rt728: a new neighbour's points, once per person, with the first visit finished after joining. */
+  async creditWelcome(db: Db, tenantId: string, who: string | null | undefined, appointmentId: string): Promise<number> {
+    const { hood } = await perksOf(db, tenantId);
+    if (!hood.enabled || hood.welcome <= 0 || !(await this.settings.getLoyaltySettings(tenantId)).enabled) return 0;
+    const customerId = who || (await db.appointment.findFirst({ where: { id: appointmentId, tenantId }, select: { customerId: true } }))?.customerId;
+    if (!customerId) return 0;
+    const c = await db.customer.findFirst({ where: { id: customerId, tenantId }, select: { neighborAt: true } as never }) as { neighborAt?: Date | null } | null;
+    if (!c?.neighborAt) return 0;
+    const ids = (await samePersonOf(db as never, tenantId, customerId))?.ids ?? [customerId];
+    if ((await db.loyaltyTransaction.findMany({ where: { tenantId, customerId: { in: ids }, refType: 'neighbor' }, select: { points: true }, take: 1 })).length) return 0;
+    return this.credit(db, tenantId, customerId, hood.welcome, 'Neighbor welcome', 'neighbor', customerId);
   }
 
   /**

@@ -1,3 +1,5 @@
+import { samePersonOf } from '../common/same-person';
+import { joinNeighbors, neighborDeal } from '../customers/neighbors';
 import { cleanPerks, NEARBY_PERKS_KEY, perksAfter } from '../settings/nearby-perks';
 import { dealsFor, type Deals } from './deals';
 import { loadPromos } from '../promotions/promo-read';
@@ -301,8 +303,13 @@ export class CustomerAccountService {
     const row: Row = await this.db.setting.findUnique({ where: { tenantId_key: { tenantId, key: CLIENT_APP_KEY } } }).catch(() => null);
     const installs = Object.values(((row?.value ?? {}) as { installs?: Record<string, string> }).installs ?? {});
     const since = Date.now() - 30 * 86400_000;
+    const perks = await this.settings.getNearbyPerks?.(tenantId).catch(() => null);
+    const loyalty = perks?.hood.enabled ? await this.settings.getLoyaltySettings(tenantId).catch(() => null) : null;
+    const neighbors = perks?.hood.enabled ? await this.db.customer.count({ where: { tenantId, neighborAt: { not: null } } }).catch(() => 0) : 0;
     return {
       name: t.name,
+      // rt728: the code for the window and the shops around: it opens the booking page, where a neighbour joins
+      neighbor: perks?.hood.enabled ? { url: `${publicWebBase()}/book/${t.slug}?utm_source=neighbor&utm_medium=qr`, count: neighbors, ...neighborDeal(perks, false, loyalty?.enabled === true, Number(loyalty?.redeemCentsPerPoint) || 0) } : null,
       url: `${publicWebBase()}/c/${t.slug}?src=qr`,
       installs: installs.length,
       last30: installs.filter((x) => new Date(x).getTime() >= since).length,
@@ -484,23 +491,34 @@ export class CustomerAccountService {
   private async dealsOf(tenantId: string, tz: string | null | undefined, customerId: string, now: Date): Promise<Deals> {
     const [rows, person, visits, promos, last, loyalty] = await Promise.all([
       this.db.setting.findMany({ where: { tenantId, key: { in: ['first_visit_discount', 'weekday_discounts', 'group_discount', 'campaign_settings', NEARBY_PERKS_KEY] } }, select: { key: true, value: true } }) as Promise<Row[]>,
-      this.db.customer.findFirst({ where: { id: customerId, tenantId }, select: { importedVisits: true } }) as Promise<Row>,
+      this.db.customer.findFirst({ where: { id: customerId, tenantId }, select: { importedVisits: true, neighborAt: true } }) as Promise<Row>,
       this.db.appointment.count({ where: { tenantId, customerId, status: { in: ['ARRIVED', 'COMPLETED'] } } }) as Promise<number>,
       loadPromos(this.prisma, tenantId),
       Promise.resolve(this.db.appointment.findFirst?.({ where: { tenantId, customerId, status: 'COMPLETED' }, orderBy: { endTime: 'desc' }, select: { endTime: true } })).catch(() => null) as Promise<Row>,
       Promise.resolve(this.settings.getLoyaltySettings?.(tenantId)).catch(() => null) as Promise<Row>,
     ]);
     const perks = cleanPerks(rows.find((r) => r.key === NEARBY_PERKS_KEY)?.value); const still = perksAfter(perks, last?.endTime ? new Date(last.endTime) : null, now);
+    // the welcome is given once: who has had it is not promised it again
+    const greeted = perks.hood.enabled && person?.neighborAt ? !!(await Promise.resolve(this.db.loyaltyTransaction.findFirst({ where: { tenantId, refType: 'neighbor', customerId: { in: (await samePersonOf(this.db, tenantId, customerId))?.ids ?? [customerId] } }, select: { id: true } })).catch(() => null)) : false;
     const by = new Map<string, Row>(rows.map((r) => [String(r.key), r.value])); const today = salonYmd(now, tz);
     const b = by.get('campaign_settings')?.birthday; const run = runningOn(promos, today);
     return dealsFor({
       today, made: Math.max(0, Number(person?.importedVisits) || 0) + (Number(visits) || 0),
       visits: by.get('first_visit_discount'), weekday: by.get('weekday_discounts'), group: by.get('group_discount'),
       promo: run ? { kind: run.kind, gift: run.gift, percent: run.percent, categoryName: run.categoryName, endDate: run.endDate } : null,
-      fix: perks.fix.enabled ? { days: perks.fix.days, until: still.fixUntil ? salonYmd(still.fixUntil, tz) : null } : null,
+      neighbor: neighborDeal(greeted ? { ...perks, hood: { ...perks.hood, welcome: 0 } } : perks, !!person?.neighborAt, loyalty?.enabled === true, Number(loyalty?.redeemCentsPerPoint) || 0),
+      fix: perks.fix.enabled && (!perks.fix.only || person?.neighborAt) ? { days: perks.fix.days, until: still.fixUntil ? salonYmd(still.fixUntil, tz) : null } : null,
       ahead: perks.prebook.enabled && loyalty?.enabled ? { points: perks.prebook.points, worthCents: perks.prebook.points * Number(loyalty.redeemCentsPerPoint || 0), by: still.bookBy ? salonYmd(still.bookBy, tz) : null } : null,
       birthday: b?.enabled === true && b.offer?.enabled === true && b.offer.kind === 'gift' ? String(b.offer.gift ?? '') : null,
     });
+  }
+
+  /** rt728: "Tôi sống hoặc làm gần tiệm". Only for the client who is signed in, at the salon they signed in to. */
+  async joinNeighbor(slug: string, token: unknown, zip: unknown): Promise<{ joined: boolean }> {
+    const { t, c } = await this.session(slug, token);
+    const joined = await joinNeighbors(this.db, t.id, c.id, zip);
+    if (joined) await this.audit.log({ tenantId: t.id, userId: null, action: 'customer.neighbor_joined', resourceType: 'customer', resourceId: c.id, metadata: { by: 'client' } }).catch(() => undefined);
+    return { joined };
   }
 
   /**

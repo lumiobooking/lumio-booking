@@ -172,7 +172,7 @@ export function buildPlays(trade: string, currency: string, nums: PlayNums, text
   const worded = (list: Play[]) => list.map((p) => ({ ...p, ...Object.fromEntries(Object.entries(text[p.key] ?? {}).filter(([, v]) => v)) }));
   if (g === 'NAIL' && opts.board) {
     // A line the team reworded is read in those words in English too: the owner says yes to what is written.
-    return worded(buildBoard({ vn, P, pay, levels: nums.lv, today: opts.today ?? new Date().toISOString().slice(0, 10), south: opts.south === true, m, ab, trial, left, lossOf }))
+    return worded(buildBoard({ vn, usd: currency.toUpperCase() === 'USD', P, pay, levels: nums.lv, today: opts.today ?? new Date().toISOString().slice(0, 10), south: opts.south === true, m, ab, trial, left, lossOf }))
       .map((p) => { const e = text[p.key]; return e && p.board ? { ...p, board: { ...p.board, en: { ...p.board.en, ...(e.title ? { title: e.title } : {}), ...(e.sub ? { sub: e.sub } : {}), ...(e.rules ? { rules: e.rules } : {}) } } } : p; });
   }
   const add = (p: Omit<Play, 'loss'> & { loss?: string | null }) => out.push({ loss: null, ...p });

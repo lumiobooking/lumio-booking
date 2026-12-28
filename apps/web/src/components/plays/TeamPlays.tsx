@@ -14,7 +14,7 @@ import { apiFetch } from '../../lib/api';
 import { useIsMobile } from '../../lib/responsive';
 import { PlanLinkButton } from '../PlanLinkButton';
 import { OwnerPlays } from './OwnerPlays';
-import { LevelFields, TeamBoardDo, TeamBoardRead, type BoardInfo, type Levels, type ReadInfo } from './TeamBoard';
+import { HoodZips, LevelFields, TeamBoardDo, TeamBoardRead, type BoardInfo, type Levels, type ReadInfo } from './TeamBoard';
 import { HeadCard, PlayFacts, Poster, Tag, daysOf, playColor, type OwnerPlaysView, type PlayFace, type PlayGroup, type Road } from './play-ui';
 
 interface Priced { name: string; cents: number; min: number }
@@ -31,6 +31,7 @@ export interface TeamPlaysData {
   /** a nail shop still on the set it agreed to before */
   older?: boolean;
   salon: string; trade: string; group: PlayGroup | null; currency: string; help: { main: string; side: string | null; pct: boolean; gift: boolean };
+  /** rt728: the postal codes of the neighbours' programme */ hood?: { zips: string[]; tick: boolean; saved: boolean } | null;
   sent: boolean; sentAt: string | null; ready: boolean; nums: Nums; off: string[]; text: Texts; plays: Play[]; locked: { title: string; needs: string }[];
   auto: { key: string; type: 1 | 2; when: string; does: string; href: string; on: boolean | null }[]; menu: Priced[]; blockers: string[];
   decision: { picks?: string[]; rush: string[]; first: string | null; keep: string | null; card: boolean; auto: boolean; by: string; at: string; note: string } | null; ask: { note: string; by: string; at: string } | null;
@@ -138,13 +139,13 @@ export function TeamPlays() {
   useEffect(() => { void call('', 'GET'); }, [call]);
   if (!d) return <div style={{ padding: 20, ...mute }}>{err || 'Đang mở…'}</div>;
   return <TeamPlaysView d={d} err={err} busy={busy} shareLink={<PlanLinkButton token={token} vi salonName={d.salon} label="Lấy link gửi khách" />}
-    onSave={(b) => call('', 'PATCH', b, 'save')} onSend={(on) => call('/send', 'POST', { on }, 'send')} onTrade={(trade) => call('/trade', 'POST', { trade }, 'trade')} onTick={(play, task, done) => call('/tick', 'POST', { play, task, done }, `${play}:${task}`)} onRun={(play, on) => call('/run', 'POST', { play, on }, `run:${play}`)}
+    onSave={(b) => call('', 'PATCH', b, 'save')} onZips={(zips) => call('/neighbors', 'POST', { zips }, 'save')} onSend={(on) => call('/send', 'POST', { on }, 'send')} onTrade={(trade) => call('/trade', 'POST', { trade }, 'trade')} onTick={(play, task, done) => call('/tick', 'POST', { play, task, done }, `${play}:${task}`)} onRun={(play, on) => call('/run', 'POST', { play, on }, `run:${play}`)}
     onLine={(key, on) => call('/line', 'POST', { key, on }, `line:${key}`)} onEvent={async (key) => { const ok = await call('/event', 'POST', { key }, `event:${key}`); if (ok) window.location.assign('/salon/content?tab=queue&promo=1'); return ok; }} onBoard={() => call('/board', 'POST', {}, 'board')} />;
 }
 
-export function TeamPlaysView({ d, err, busy, shareLink, onSave, onSend, onTrade, onTick, onRun, onLine, onEvent, onBoard, startTab }: {
+export function TeamPlaysView({ d, err, busy, shareLink, onSave, onZips, onSend, onTrade, onTick, onRun, onLine, onEvent, onBoard, startTab }: {
   d: TeamPlaysData; err: string; busy: string; shareLink?: ReactNode; startTab?: Tab;
-  onSave: (b: { nums: Nums; off: string[]; text: Texts }) => Promise<boolean>; onSend: (on: boolean) => Promise<boolean>; onTrade: (k: string) => Promise<boolean>;
+  onZips?: (zips: string) => Promise<boolean>; onSave: (b: { nums: Nums; off: string[]; text: Texts }) => Promise<boolean>; onSend: (on: boolean) => Promise<boolean>; onTrade: (k: string) => Promise<boolean>;
   onTick: (play: string, task: string, done: boolean) => Promise<boolean>; onRun: (play: string, on: boolean) => Promise<boolean>;
   onLine?: (key: string, on: boolean) => Promise<boolean>; onEvent?: (key: string) => Promise<boolean>; onBoard?: () => Promise<boolean>;
 }) {
@@ -340,7 +341,7 @@ export function TeamPlaysView({ d, err, busy, shareLink, onSave, onSend, onTrade
                 {g !== 'DENTAL' && !d.board && <Money label="Giá trị gift card" value={nums.cardPay} vnd={vnd} onChange={(cardPay) => num({ cardPay })} />}
                 {g !== 'DENTAL' && !d.board && <Money label="Người mua được giữ" value={nums.cardKeep} vnd={vnd} onChange={(cardKeep) => num({ cardKeep })} />}
               </div>
-              {d.board && <Fold title="Mức ưu đãi"><LevelFields lv={nums.lv} vnd={vnd} read={d.read} onChange={(lv) => num({ lv })} /></Fold>}
+              {d.board && <Fold title="Mức ưu đãi"><LevelFields lv={nums.lv} vnd={vnd} read={d.read} onChange={(lv) => num({ lv })} />{d.hood && <div style={{ marginTop: 14 }}><HoodZips key={d.hood.zips.join()} hood={d.hood} onSave={async (z) => { if (dirty && !(await save())) return; await onZips?.(z); }} /></div>}</Fold>}
               {!dirty && d.blockers.length > 0 && <div role="alert" style={{ color: 'var(--ink-bad)', fontSize: 15, fontWeight: 600 }}>{d.blockers[0]}</div>}
           </section>
           {d.board ? <TeamBoardRead plays={d.plays} off={off} phone={phone} road={d.road} controls={(p) => controls(p as Play)} /> : <>

@@ -11,7 +11,7 @@ import { useState, type CSSProperties, type ReactNode } from 'react';
 import { BoardCards, RoadSteps, ShopStrip, spanWords } from './board-ui';
 import type { PlayFace, Road } from './play-ui';
 
-export interface Levels { quiet: number; two: number; visit: number; tenth: number; back: number; card: number; days: number[]; away: number; refill: number; fix: number; pre: number; own: boolean }
+export interface Levels { quiet: number; two: number; visit: number; tenth: number; back: number; card: number; days: number[]; away: number; refill: number; fix: number; pre: number; hood: number; own: boolean }
 /** What was read from the shop, for the person who checks it. */
 export interface ReadInfo { pct: { value: number; from: 'shop' | 'staff' } | null; closed: number[]; silent: number[]; perDay: (number | null)[]; word: 'visit' | 'booking' }
 const DAY = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7']; const WEEK = [1, 2, 3, 4, 5, 6, 0];
@@ -25,9 +25,25 @@ const main: CSSProperties = { font: 'inherit', fontSize: 14, fontWeight: 600, mi
 const plain: CSSProperties = { ...main, background: 'transparent', color: 'var(--ce2e8f0)', border: '1px solid var(--c334155)' };
 const link: CSSProperties = { fontSize: 14, fontWeight: 600, color: 'var(--ink-link)', minHeight: 44, display: 'inline-flex', alignItems: 'center', textDecoration: 'none' };
 
+/** rt728: the postal codes around the shop. Who types one of them when booking is a neighbour. */
+export function HoodZips({ hood, onSave }: { hood: { zips: string[]; tick: boolean; saved: boolean }; onSave: (zips: string) => Promise<unknown> }) {
+  const [v, setV] = useState(hood.zips.join(', ')); const [busy, setBusy] = useState(false);
+  if (hood.tick) return <p style={{ margin: 0, fontSize: 14, lineHeight: 1.5, color: mute }}>Khách hàng xóm: khách tự chọn ô “Tôi sống hoặc làm gần tiệm” khi đặt lịch, không cần mã.</p>;
+  return (
+    <div style={{ display: 'grid', gap: 6 }}>
+      <span style={{ fontSize: 14, fontWeight: 600 }}>Mã vùng quanh tiệm (cho khách hàng xóm)</span>
+      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+        <input style={{ ...field, flex: '1 1 220px', width: 'auto' }} value={v} aria-label="Mã vùng quanh tiệm" placeholder="77002, 77006, 77019" onChange={(e) => setV(e.target.value)} />
+        <button type="button" disabled={busy || !v.trim()} style={{ ...plain, minHeight: 44, opacity: busy || !v.trim() ? 0.6 : 1 }} onClick={async () => { setBusy(true); try { await onSave(v); } finally { setBusy(false); } }}>{busy ? 'Đang lưu…' : 'Lưu mã'}</button>
+      </div>
+      <span style={{ fontSize: 14, lineHeight: 1.45, color: mute }}>{hood.saved ? 'Cách nhau bằng dấu phẩy.' : hood.zips.length ? 'Lấy từ hồ sơ tiệm. Vui lòng kiểm tra và thêm các mã liền kề.' : 'Hồ sơ tiệm chưa có mã. Vui lòng nhập mã của tiệm và các mã liền kề.'}</span>
+    </div>
+  );
+}
+
 /** How much each line gives. Lower it for a shop with a thin margin. */
 export function LevelFields({ lv, vnd, read, onChange }: { lv: Levels; vnd: boolean; read?: ReadInfo | null; onChange: (l: Levels) => void }) {
-  const one = (k: 'quiet' | 'two' | 'visit' | 'tenth' | 'back' | 'card' | 'away' | 'refill' | 'fix' | 'pre', label: string, money = false) => {
+  const one = (k: 'quiet' | 'two' | 'visit' | 'tenth' | 'back' | 'card' | 'away' | 'refill' | 'fix' | 'pre' | 'hood', label: string, money = false) => {
     const show = money && !vnd ? lv[k] / 100 : lv[k];
     return <label key={k} style={{ display: 'grid', gap: 6, fontSize: 14, fontWeight: 600, minWidth: 0 }}>{label}<input style={field} inputMode="numeric" value={show || ''} onChange={(e) => { const n = Number(e.target.value.replace(/\D/g, '')) || 0; onChange({ ...lv, [k]: money && !vnd ? n * 100 : n }); }} /></label>;
   };
@@ -35,7 +51,7 @@ export function LevelFields({ lv, vnd, read, onChange }: { lv: Levels; vnd: bool
     <button key={d} type="button" aria-pressed={on} disabled={shut} onClick={() => { const next = on ? lv.days.filter((x) => x !== d) : [...lv.days, d]; if (next.length && next.length < 7) onChange({ ...lv, days: next }); }} style={{ ...plain, minWidth: 58, padding: '4px 8px', border: `2px solid ${on ? 'var(--ink-link)' : 'var(--c334155)'}`, color: on ? 'var(--ink-link)' : 'var(--ce2e8f0)', opacity: shut ? 0.5 : 1, lineHeight: 1.25 }}>{DAY[d]}<span style={{ display: 'block', fontSize: 13, fontWeight: 500 }}>{shut ? 'nghỉ' : n === null || n === undefined ? '—' : String(n).replace('.', ',')}</span></button>); };
   return <div style={{ display: 'grid', gap: 14 }}>
     <div style={{ display: 'grid', gap: 6 }}><span style={{ fontSize: 14, fontWeight: 600 }}>Ngày giảm giá online</span><div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>{WEEK.map(day)}</div>{read && <span style={{ fontSize: 14, lineHeight: 1.45, color: mute }}>Số dưới mỗi ngày là {read.word === 'visit' ? 'lượt khách' : 'lịch hẹn'} trung bình của tiệm.{read.silent.length ? ` ${read.silent.map((d) => DAY[d]).join(', ')} đang mở cửa nhưng không có khách nào, vui lòng kiểm tra giờ mở cửa.` : ''}</span>}</div>
-    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(130px, 100%), 1fr))', gap: 14, alignItems: 'end' }}>{[one('quiet', 'Giảm ngày vắng (%)'), one('two', 'Đi hai người (%)'), one('visit', 'Lần 2 và lần 5 (%)'), one('tenth', 'Lần 10 (%)'), one('back', `Rủ bạn, mời về (${vnd ? 'đ' : '$'})`, true), one('card', 'Gift card tặng thêm (%)'), one('fix', 'Sửa móng miễn phí (ngày)'), one('pre', 'Đặt sẵn lần tới', true), one('refill', 'Nhắc làm lại (ngày)'), one('away', 'Mời về sau (ngày)')]}</div></div>;
+    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(130px, 100%), 1fr))', gap: 14, alignItems: 'end' }}>{[one('quiet', 'Giảm ngày vắng (%)'), one('two', 'Đi hai người (%)'), one('visit', 'Lần 2 và lần 5 (%)'), one('tenth', 'Lần 10 (%)'), one('back', `Rủ bạn, mời về (${vnd ? 'đ' : '$'})`, true), one('card', 'Gift card tặng thêm (%)'), one('hood', `Quà hàng xóm (${vnd ? 'đ' : '$'})`, true), one('fix', 'Sửa móng miễn phí (ngày)'), one('pre', `Đặt sẵn lần tới (${vnd ? 'đ' : '$'})`, true), one('refill', 'Nhắc làm lại (ngày)'), one('away', 'Mời về sau (ngày)')]}</div></div>;
 }
 
 export function TeamBoardRead({ plays, off, phone, road, controls }: { plays: Line[]; off: string[]; phone: boolean; road?: Road | null; controls: (p: Line) => ReactNode }) {

@@ -711,7 +711,7 @@ export class PosService {
     // After the transaction, for the same reason: a sale that is taken stays taken.
     if (paid && order) {
       const o = order as { appointmentId?: string | null; appointmentIds?: string[] | null };
-      for (const id of new Set([...(o.appointmentId ? [o.appointmentId] : []), ...(o.appointmentIds ?? [])])) await Promise.resolve(this.loyalty.creditPrebook?.(this.prisma, tenantId, null, id)).catch(() => 0);
+      for (const id of new Set([...(o.appointmentId ? [o.appointmentId] : []), ...(o.appointmentIds ?? [])])) await Promise.resolve(this.loyalty.creditExtras?.(this.prisma, tenantId, null, id)).catch(() => 0);
     }
 
     await this.audit.log({

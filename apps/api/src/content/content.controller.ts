@@ -614,6 +614,10 @@ export class ContentController {
   switchProgramLine(@CurrentUser() user: AuthenticatedUser, @Body() body: Record<string, unknown>) { return this.playsOr().switchLine(user, body ?? {}); }
 
   @Caps('marketing')
+  @Post('programs/neighbors')
+  saveProgramNeighbors(@CurrentUser() user: AuthenticatedUser, @Body() body: { zips?: unknown }) { return this.playsOr().setHoodZips(user, body ?? {}); }
+
+  @Caps('marketing')
   @Post('programs/event')
   makeProgramEvent(@CurrentUser() user: AuthenticatedUser, @Body() body: Record<string, unknown>) { return this.playsOr().makeEvent(user, body ?? {}); }
 

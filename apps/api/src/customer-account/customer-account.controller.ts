@@ -64,6 +64,13 @@ export class CustomerAccountController {
     return this.svc.appStart(slug, body?.h);
   }
 
+  /** rt728: the signed-in client says they live or work nearby. */
+  @Post(':slug/neighbor')
+  @RateLimit(20, 15 * 60_000)
+  neighbor(@Param('slug') slug: string, @Headers('x-lumio-customer') token: string, @Body() body: { zip?: string }) {
+    return this.svc.joinNeighbor(slug, token, body?.zip);
+  }
+
   @Post(':slug/gift-card')
   @RateLimit(20, 15 * 60_000)
   giftCard(@Param('slug') slug: string, @Headers('x-lumio-customer') token: string, @Body() body: { code?: string }) {

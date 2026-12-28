@@ -18,6 +18,8 @@ import { HOLDS, buildRoad, readFacts, seedLevels, type Need, type Road, type Sho
 import { GrowthService } from '../growth/growth.service';
 import { addDaysToKey, startOfDayTz } from '../common/salon-time';
 import { salonYmd } from '../settings/promo-window';
+import { cleanZips } from '../settings/nearby-perks';
+import { parseAddress } from './region-events';
 import { bookingReady } from '../support/booking-ready';
 import { publicWebBase } from '../common/public-url.util';
 import {
@@ -217,6 +219,7 @@ export class ProgramPlaysService {
     const running = chosen.filter((k) => c.run[k] && !c.run[k].to);
     const link = await this.shown(tenantId, s, saved, mine);
     return {
+      hood: c.board ? await this.hoodOf(tenantId).catch(() => null) : null,
       board: c.board ? await this.boardOf(tenantId, s, c, plays, today) : null, older: group === 'NAIL' && !c.board, road: mine.road, read: mine.facts ? { pct: mine.facts.pct, closed: mine.facts.closed, silent: mine.facts.silent, perDay: mine.facts.perDay, word: mine.facts.word } : null,
       link: link.on, linkWhy: link.why,
       salon: s.name, trade: s.trade, tradeInfo: await this.tradeFor(tenantId, s, c), group, currency: s.currency, help: { main: help.main, side: help.side, pct: help.pct, gift: help.gift },
@@ -391,7 +394,19 @@ export class ProgramPlaysService {
     } else if (key === 'long') {
       await need(this.campaigns).updateSettings(user, { reactivation: on ? { enabled: true, email: true, sms: false, daysSince: 120, offer: { enabled: true, kind: 'amount', value: v.back, expiryDays: 21, ...await this.codeOf(tenantId, 'reactivation', 'HELLO') } } : { enabled: false } } as never);
     } else if (key === 'fix') {
-      await need(set).updateNearbyPerks(user, { fix: { enabled: on, days: v.fix } });
+      if (on) await this.needHood(tenantId);
+      await need(set).updateNearbyPerks(user, { fix: { enabled: on, days: v.fix, only: true } });
+    } else if (key === 'hood') {
+      // off = nobody can join and nothing is given; who joined stays on file for the day it comes back
+      if (!on) { await need(set).updateNearbyPerks(user, { hood: { enabled: false } }); return; }
+      const l = await need(set).getLoyaltySettings(tenantId);
+      if (!l.enabled) throw new BadRequestException('Quà hàng xóm được cộng bằng điểm. Vui lòng bật tích điểm trước.');
+      const { zips, tick } = await this.hoodOf(tenantId);
+      if (!zips.length && !tick) throw new BadRequestException('Chưa có mã vùng quanh tiệm. Vui lòng nhập ở mục "Nội dung", phần "Mức ưu đãi".');
+      await need(set).updateNearbyPerks(user, { hood: { enabled: true, zips, welcome: pointsFor(v.hood, l.redeemCentsPerPoint) } });
+    } else if (key === 'dbl') {
+      if (on) { await this.needHood(tenantId); if (!(await need(set).getLoyaltySettings(tenantId)).enabled) throw new BadRequestException('Vui lòng bật tích điểm trước.'); }
+      await need(set).updateNearbyPerks(user, { hood: { double: on } });
     } else if (key === 'wait') {
       await need(set).updateNearbyPerks(user, { wait: { enabled: on } });
     } else if (key === 'pre') {
@@ -403,6 +418,22 @@ export class ProgramPlaysService {
     } else if (key === 'thanks') {
       await need(this.campaigns).updateSettings(user, { thanks: on ? { enabled: true, email: true, sms: false, daysSince: 1 } : { enabled: false } } as never);
     } else throw new NotFoundException('Không tìm thấy chương trình này.');
+  }
+  /** rt728: the postal codes around the shop: what the team wrote, else what Lumio has on file for the shop. `tick`: people there do not go by codes. */
+  private async hoodOf(tenantId: string): Promise<{ zips: string[]; tick: boolean; saved: boolean }> {
+    const [p, t, extra] = await Promise.all([this.settings?.getNearbyPerks(tenantId), this.db.tenant.findUnique({ where: { id: tenantId }, select: { market: true, postalCode: true, nearbyZips: true } }).catch(() => null) as Promise<Row | null>, Promise.resolve(this.settings?.getCompanyExtra?.(tenantId)).catch(() => null)]);
+    if (String(t?.market ?? '').toUpperCase() === 'VN') return { zips: [], tick: true, saved: true };
+    if (p?.hood.zips.length) return { zips: p.hood.zips, tick: false, saved: true };
+    const near = String(t?.nearbyZips ?? '').split(/[\s,;]+/); const own = t?.postalCode || parseAddress(extra?.address, (t?.market ?? 'US') as never)?.postalCode;
+    return { zips: cleanZips([own ?? '', ...near]), tick: false, saved: false };
+  }
+  private async needHood(tenantId: string) { if (!(await this.settings?.getNearbyPerks(tenantId))?.hood.enabled) throw new BadRequestException('Vui lòng bật "Đăng ký hàng xóm" trước.'); }
+  /** The team writes the codes around the shop. */
+  async setHoodZips(user: AuthenticatedUser, body: { zips?: unknown }) {
+    const tenantId = this.team(user); const s = await this.shop(tenantId); this.needGroup(s); const zips = cleanZips(body?.zips);
+    if (!zips.length) throw new BadRequestException('Chưa đọc được mã nào. Ví dụ: 77002, 77006.');
+    await this.settings!.updateNearbyPerks(user, { hood: { zips } });
+    return this.page(tenantId, s);
   }
   /** rt726: an offer needs a code, or it never shows in the client's account and never reaches the booking. A code the salon already uses stays. */
   private async codeOf(tenantId: string, field: 'winBack' | 'birthday' | 'reactivation', word: string): Promise<{ code?: string }> {

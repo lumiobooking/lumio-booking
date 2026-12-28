@@ -23,6 +23,7 @@ import { createHmac, timingSafeEqual } from 'crypto';
 import { signingSecret } from '../common/secret.util';
 import { publicWebBase } from '../common/public-url.util';
 import { formatMoney, localeForCountry, salonMoneyCurrency } from '../common/money';
+import { joinNeighbors } from '../customers/neighbors';
 import { loadWaiting, waitingHtml, waitingLines, waitingText } from '../customer-account/waiting';
 import { toE164, dialCodeFor } from '../common/phone';
 import { fitsBusinessHours, describeWindows, windowsForDay } from '../settings/business-hours';
@@ -1116,6 +1117,9 @@ export class BookingsService {
       // Its own write, typed loosely: the columns are newer than some generated clients.
       await this.prisma.appointment.updateMany({ where: { id: appointment.id, tenantId }, data: { ...(preOrder.length ? { preOrder } : {}), ...(location ? { location } : {}) } as never });
     }
+
+    // rt728: joins the salon's neighbours. Never in the way of the booking itself.
+    if (dto.neighborZip) await joinNeighbors(this.prisma, tenantId, appointment.customerId, dto.neighborZip).catch(() => false);
 
     await this.audit.log({
       tenantId,

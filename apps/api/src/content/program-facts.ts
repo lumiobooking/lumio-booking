@@ -134,7 +134,7 @@ export function seedLevels(base: BoardLevels, f: ShopFacts, price: number, pct: 
   v.visit = cap(base.visit); v.tenth = cap(base.tenth);
   const card = running.get('gift_card_sale') as { enabled?: boolean; bonusPercent?: number } | undefined;
   v.card = card?.enabled && (card.bonusPercent ?? 0) > 0 ? card.bonusPercent! : cap(base.card);
-  const step = vn ? 10_000 : 500; v.back = Math.max(step, Math.min(base.back, Math.floor((price * (92 - pct)) / 100 / step) * step)); v.pre = Math.min(base.pre, v.back);
+  const step = vn ? 10_000 : 500; v.back = Math.max(step, Math.min(base.back, Math.floor((price * (92 - pct)) / 100 / step) * step)); v.pre = Math.min(base.pre, v.back); v.hood = Math.min(base.hood, v.back);
   v.away = f.reach.days; if (f.gap !== null) v.refill = Math.min(45, Math.max(10, f.gap));
   return v;
 }
@@ -169,12 +169,12 @@ export function buildRoad(plays: Play[], f: ShopFacts, on: Record<string, BoardS
 
   // what has to be there first
   const counted = ['off', 'visits', 'back'];
-  if (!f.bookable) for (const k of ['quiet', 'two', 'photo', 'invite', 'pts', 'birth', 'remind', 'asked', 'refill', 'long', 'thanks', 'fix', 'pre', 'wait', 'app', ...counted]) blocked[k] = 'services';
-  else if (f.booked60 === 0 && f.total === 0) for (const k of ['visits', 'back', 'pts', 'birth', 'refill', 'long', 'thanks', 'fix', 'pre']) blocked[k] = 'take';
+  if (!f.bookable) for (const k of ['quiet', 'two', 'photo', 'invite', 'pts', 'birth', 'remind', 'asked', 'refill', 'long', 'thanks', 'hood', 'dbl', 'hqr', 'fix', 'pre', 'wait', 'app', ...counted]) blocked[k] = 'services';
+  else if (f.booked60 === 0 && f.total === 0) for (const k of ['visits', 'back', 'pts', 'birth', 'refill', 'long', 'thanks', 'hood', 'dbl', 'fix', 'pre']) blocked[k] = 'take';
   else if (f.blind) for (const k of counted) blocked[k] = 'mark';
   // these three count from a visit marked as completed
   if (f.bookable && !blocked.back && !f.completes && f.total > 0) blocked.back = 'finish';
-  if (f.bookable && !f.completes && f.total > 0) for (const k of ['refill', 'long', 'thanks', 'fix', 'pre']) blocked[k] = 'finish';
+  if (f.bookable && !f.completes && f.total > 0) for (const k of ['refill', 'long', 'thanks', 'hood', 'fix', 'pre']) blocked[k] = 'finish';
   if (!f.google) { blocked.rev = 'google'; }
   if (!f.chat && !f.voice) blocked.ans = 'chat';
   if (!f.pay) blocked.gc = 'pay';
@@ -189,7 +189,7 @@ export function buildRoad(plays: Play[], f: ShopFacts, on: Record<string, BoardS
   };
 
   // how much each line matters here, and the number that says so
-  const score: Record<string, number> = { off: 74, visits: 72, rev: 60, ans: 62, quiet: 52, two: 46, invite: 44, photo: 42, fix: 68, pre: 63, wait: 38, pts: 34, gc: 32, back: 30, birth: 14, remind: 58, refill: 56, thanks: 66, app: 47, asked: 40, long: 26 };
+  const score: Record<string, number> = { off: 74, visits: 72, rev: 60, ans: 62, quiet: 52, two: 46, invite: 44, photo: 42, hood: 70, dbl: 67, fix: 65, pre: 63, hqr: 45, wait: 38, pts: 34, gc: 32, back: 30, birth: 14, remind: 58, refill: 56, thanks: 66, app: 47, asked: 40, long: 26 };
   const say = (k: string, s: number, vi: string, en: string) => { score[k] = s; why[k] = { vi, en }; };
   if (f.new30 !== null) {
     const all = f.new30 + (f.returning30 ?? 0);

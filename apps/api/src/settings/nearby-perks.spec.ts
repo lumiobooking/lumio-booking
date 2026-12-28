@@ -11,7 +11,7 @@ const NOW = d('2027-01-06T18:00:00Z');
 
 describe('rt727 what keeps somebody nearby', () => {
   it('everything is off until the salon says yes', () => {
-    expect(cleanPerks(null)).toEqual({ fix: { enabled: false, days: 14 }, prebook: { enabled: false, points: 0 }, wait: { enabled: false } });
+    expect(cleanPerks(null)).toEqual({ hood: { enabled: false, zips: [], welcome: 0, double: false }, fix: { enabled: false, days: 14, only: false }, prebook: { enabled: false, points: 0 }, wait: { enabled: false } });
     expect(cleanPerks({ prebook: { enabled: true } }).prebook.enabled).toBe(false);
     expect(cleanPerks({ fix: { enabled: true, days: 900 } }).fix.days).toBe(30);
   });
@@ -73,7 +73,7 @@ describe('rt727 a cancelled time goes to the waiting list', () => {
       tenant: { findFirst: async () => ({ timezone: 'America/Chicago' }), findUnique: async () => ({ name: 'Salon A', slug: 'a', timezone: 'America/Chicago' }) },
       waitlistEntry: { findMany: async ({ where }: any) => entries.filter((e) => e.tenantId === where.tenantId && e.status === where.status), findFirst: async ({ where }: any) => entries.find((e) => e.id === where.id && e.tenantId === where.tenantId) ?? null, updateMany: async ({ where, data }: any) => { const e = entries.find((x) => x.id === where.id && x.tenantId === where.tenantId); if (e) Object.assign(e, data); } },
     };
-    const svc = new WaitlistService(db, { log: async () => undefined } as any, { send: async (m: any) => { sent.push(m); } } as any, { getNotificationSettings: async () => ({ smtp: {}, brevo: {}, gmail: {} }), getCompanyExtra: async () => ({ country: 'US' }) } as any);
+    const svc = new WaitlistService(db, { log: async () => undefined } as any, { send: async (m: any) => { sent.push(m); } } as any, { getNearbyPerks: async (t: string) => cleanPerks(store.get(`${t}:nearby_perks`)), getNotificationSettings: async () => ({ smtp: {}, brevo: {}, gmail: {} }), getCompanyExtra: async () => ({ country: 'US' }) } as any);
     expect(await svc.offerFreedTimes(NOW)).toBe(1); expect(sent.map((m) => [m.tenantId, m.recipient])).toEqual([['A', 'lan@x.test']]); expect(sent[0].body).toContain('Wednesday, January 6');
     expect(await svc.offerFreedTimes(d('2027-01-06T18:05:00Z'))).toBe(0); expect(asked.every((x) => x.tenantId === 'A')).toBe(true); expect(entries[1].status).toBe('WAITING');
   });

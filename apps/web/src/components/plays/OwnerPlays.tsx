@@ -247,7 +247,7 @@ function OwnerPages({ view: v, vi, phone, preview = false, withName, onAnswer }:
               <button type="button" onClick={() => go(idx + 1)} style={{ ...btn(C.ink), minHeight: 52 }}>{T('Tiếp theo: ', 'Next: ')}{pages[idx + 1].tab}</button>
             </div>
           )}
-          {v.estimate && <p style={{ margin: 0, fontSize: 14, lineHeight: 1.5, color: C.mute }}>{v.estimate.pct
+          {v.estimate?.usual ? <p style={{ margin: 0, fontSize: 14, lineHeight: 1.5, color: C.mute }}>{T(`Các con số đang tính theo giá ví dụ ${v.estimate.usual}. Lumio sẽ nhập giá thật rồi mời anh/chị xem lại trước khi bắt đầu.`, `The numbers use an example price, ${v.estimate.usual}. We will put in your real prices and ask you to look again before anything starts.`)}</p> : v.estimate && <p style={{ margin: 0, fontSize: 14, lineHeight: 1.5, color: C.mute }}>{v.estimate.pct
             ? T(`Giá lấy từ menu của ${v.tradeWord}, phần chia cho thợ tính ví dụ ${v.estimate.pct}%. Lumio xác nhận lại với anh/chị trước khi bắt đầu.`, `Prices come from your menu; the technician share is an example, ${v.estimate.pct}%. We confirm both with you before anything starts.`)
             : T(`Các con số tính theo menu của ${v.tradeWord}. Lumio xác nhận lại với anh/chị trước khi bắt đầu.`, 'The numbers come from your menu. We confirm them with you before anything starts.')}</p>}
         </>

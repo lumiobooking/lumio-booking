@@ -39,7 +39,7 @@ export interface TeamPlaysData {
   decision: { picks?: string[]; rush: string[]; first: string | null; keep: string | null; card: boolean; auto: boolean; by: string; at: string; note: string } | null; ask: { note: string; by: string; at: string } | null;
   changed: string[]; done: Record<string, Record<string, { at: string; by: string }>>; run: Record<string, { from: string; to: string | null; day: number | null }>;
   /** what the client's link shows now; `auto` = this page in the old table's place, with menu prices nobody checked yet */
-  link?: 'sent' | 'auto' | 'old' | 'none'; linkWhy?: string | null;
+  link?: 'sent' | 'auto' | 'hold' | 'none'; linkWhy?: string | null; /** rt733: no price of its own yet, the sums use a usual one */ usual?: boolean;
   stage: 'draft' | 'sent' | 'ask' | 'setup' | 'running'; preview: OwnerPlaysView | null;
 }
 type Tab = 'read' | 'client' | 'do';
@@ -316,8 +316,9 @@ export function TeamPlaysView({ d, err, busy, shareLink, onSave, onZips, onSend,
           : <button type="button" disabled={!!busy || dirty || !d.ready || d.blockers.length > 0} style={{ ...solid, opacity: dirty || !d.ready || d.blockers.length ? 0.5 : 1 }} onClick={() => void onSend(true)}>{d.link === 'auto' ? 'Xác nhận giá' : 'Gửi cho khách xem'}</button>}
       </div>
       <TradeBox t={d.tradeInfo} salon={d.salon} busy={busy} onTrade={onTrade} />
-      {d.link === 'auto' && <div role="status" style={{ ...card, borderColor: 'var(--ink-warn)', fontSize: 16, lineHeight: 1.5 }}><b>Khách đang xem chương trình này trên link.</b> Giá do hệ thống lấy từ menu. Vui lòng kiểm tra giá, bấm Lưu, rồi bấm “Xác nhận giá”.</div>}
-      {d.link === 'old' && <div role="status" style={{ ...card, borderColor: 'var(--ink-warn)', fontSize: 16, lineHeight: 1.5 }}><b>Link của khách vẫn là bảng cũ.</b> {d.linkWhy} Bổ sung xong, chương trình mới sẽ tự hiện trên link.</div>}
+      {d.link === 'auto' && <div role="status" style={{ ...card, borderColor: 'var(--ink-warn)', fontSize: 16, lineHeight: 1.5 }}><b>Khách đang xem chương trình này trên link.</b> {d.usual ? 'Tiệm chưa có giá trên Lumio nên các con số đang tính theo giá ví dụ. Vui lòng nhập giá thật và bấm Lưu.' : 'Giá do hệ thống lấy từ menu. Vui lòng kiểm tra giá, bấm Lưu, rồi bấm “Xác nhận giá”.'}</div>}
+      {d.link !== 'auto' && d.usual && d.stage !== 'draft' && <div role="status" style={{ ...card, borderColor: 'var(--ink-warn)', fontSize: 16, lineHeight: 1.5 }}><b>Khách đã xem theo giá ví dụ.</b> Vui lòng nhập giá thật và bấm Lưu, rồi nhờ khách chốt lại.</div>}
+      {d.link === 'hold' && <div role="status" style={{ ...card, borderColor: 'var(--ink-warn)', fontSize: 16, lineHeight: 1.5 }}><b>Link của khách chưa hiện chương trình.</b> {d.linkWhy} Xong bước này, chương trình sẽ tự hiện trên link.</div>}
       <ol style={{ listStyle: 'none', margin: 0, padding: 0, display: 'grid', gridTemplateColumns: `repeat(${phone ? 2 : 4}, minmax(0, 1fr))`, gap: 8 }}>
         {STEPS.map((s, i) => {
           const past = i < at || d.stage === 'running'; const now = i === at && d.stage !== 'running';

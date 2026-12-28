@@ -148,7 +148,24 @@ export function guessFrom(g: PlayGroup, services: Priced[], currency = 'USD'): {
   // "Ombre", "Dip Pink & White" sit under a "Full Set" heading without saying it themselves.
   const underSet = g === 'NAIL' && !mains.length ? services.find((s) => /full ?set/i.test(s.cat ?? '') && s.cents >= lo && s.cents <= hi && !NOT_IT.test(`${s.cat} ${s.name}`) && !/\bfill/i.test(s.name)) : null;
   const plain = (s: Priced | null | undefined) => (s ? { name: s.name, cents: s.cents, min: s.min } : null);
-  return { main: plain((g === 'NAIL' ? mains.find((s) => /full ?set/i.test(s.name)) : null) ?? mains[0] ?? underSet), side: plain(side) };
+  // rt733: a menu that says it another way (SNS, BIAB, balayage) is still the shop's own price, and better than an example
+  const near = !mains.length && !underSet && ALSO[g] ? services.find((s) => s.cents >= lo && s.cents <= hi && ALSO[g]!.test(`${s.name} ${s.cat ?? ''}`) && !NOT_IT.test(s.name) && !/pedi|toe|foot|chân|lift|\bfill|refill|dặm|drink|beverage|đồ uống|nước/i.test(`${s.name} ${g === 'FOOD' ? s.cat ?? '' : ''}`)) : null;
+  return { main: plain((g === 'NAIL' ? mains.find((s) => /full ?set/i.test(s.name)) : null) ?? mains[0] ?? underSet ?? near), side: plain(side) };
+}
+const ALSO: Partial<Record<PlayGroup, RegExp>> = { NAIL: /\bsns\b|\bbiab\b|\bdip|builder|extension|overlay|ombre/i, HAIR: /balayage|highlight|ombre|foil|tint/i, LASH: /lash|\bmi\b/i, FOOD: /./, CAFE: /./ };
+/**
+ * rt733 — a shop with no price on Lumio yet still gets its program: the sums use a usual price of the trade, the
+ * page says so, and nothing that needs a price can be switched on before the real one is saved. Never stored.
+ */
+const USUAL: Partial<Record<PlayGroup, { us: [number, number]; vn: [number, number]; min: number }>> = {
+  NAIL: { us: [6000, 3000], vn: [350_000, 120_000], min: 60 }, HAIR: { us: [9000, 4500], vn: [700_000, 120_000], min: 90 }, LASH: { us: [12_000, 7000], vn: [400_000, 200_000], min: 90 },
+  SPA: { us: [8500, 0], vn: [450_000, 0], min: 60 }, FOOD: { us: [1600, 800], vn: [80_000, 40_000], min: 60 }, CAFE: { us: [650, 0], vn: [45_000, 0], min: 60 },
+};
+export function withUsual(c: PlaysConfig, trade: string, currency: string): { config: PlaysConfig; usual: boolean } {
+  const of = (t: string, i: 0 | 1): Priced | null => { const u = USUAL[playGroup(t) ?? 'DENTAL']; const cents = u ? (isVnd(currency) ? u.vn : u.us)[i] : 0; return cents ? { name: '', cents, min: u!.min } : null; };
+  const more = c.board ? c.extra.filter((t) => !c.nums.more[t] && of(t, 0)) : []; const main = !c.nums.main && !!of(trade, 0);
+  if (!main && !more.length) return { config: c, usual: false };
+  return { usual: true, config: { ...c, nums: { ...c.nums, main: c.nums.main ?? of(trade, 0), side: c.nums.side ?? (main && !c.board ? of(trade, 1) : null), more: { ...c.nums.more, ...Object.fromEntries(more.map((t) => [t, of(t, 0)])) } } } };
 }
 
 // ------------------------------------------------------------------ money in words
@@ -638,7 +655,13 @@ export interface TradeState { key: string; options: { key: string; vi: string }[
  * what was chosen: in both cases a person confirms first.
  */
 /** Sure enough to show without a person: chosen or confirmed, or the menu itself says so, or a type picked when the shop was opened (food, clinic). */
-export const tradeShown = (t: TradeState, names: string[]): boolean => t.sure || (!t.menuSays && (!['NAIL', 'HAIR', 'LASH', 'SPA', 'MASSAGE'].includes(t.key) || playGroup(menuTrade(names) ?? '') === playGroup(t.key)));
+export const tradeShown = (t: TradeState, salon = ''): boolean => {
+  if (t.sure || !['NAIL', 'HAIR', 'LASH', 'SPA', 'MASSAGE'].includes(t.key)) return true;
+  // rt733: "Fremantle Nail Spa" says what it is. A name or a menu that says something else waits for a person.
+  const said = NAMED.filter(([, re]) => re.test(salon)).map(([g]) => g); const mine = playGroup(t.key)!;
+  return said.includes(mine) || (!said.length && !t.menuSays);
+};
+const NAMED: [PlayGroup, RegExp][] = [['NAIL', /nail|móng/i], ['HAIR', /hair|barber|tóc/i], ['LASH', /lash|\bbrow|\bmi\b/i], ['SPA', /\bspa\b|massage|skin|facial/i]];
 export function tradeState(trade: string, picked: boolean, names: string[], tradeOk: string | null, extra: string[] = []): TradeState {
   const family = [['NAIL', 'HAIR', 'LASH', 'SPA', 'MASSAGE'], ['RESTAURANT', 'FAST_FOOD', 'CAFE'], ['DENTAL', 'SERVICE']].find((f) => f.includes(trade)) ?? [trade];
   const VI: Record<string, string> = { NAIL: 'Nail', HAIR: 'Tóc', LASH: 'Mi, chân mày', SPA: 'Spa', MASSAGE: 'Massage', RESTAURANT: 'Nhà hàng', FAST_FOOD: 'Quán ăn', CAFE: 'Cà phê, trà sữa', DENTAL: 'Nha khoa, phòng khám', SERVICE: 'Dịch vụ khác', REAL_ESTATE: 'Bất động sản' };
@@ -658,11 +681,11 @@ export interface ClientPlays {
   /** agreed plays whose words changed: ask again */
   changed: boolean; photo: string | null;
   /** prices read from the menu, not yet checked by a person; `pct` = the share used in the sums */
-  estimate: { pct: number | null; /** the split is the shop's own, not an example */ real?: boolean } | null;
+  estimate: { pct: number | null; /** the split is the shop's own, not an example */ real?: boolean; /** rt733: no price on the menu yet, the sums use this usual one */ usual?: string } | null;
   /** rt723: this shop's own plan */ road?: Road | null;
   /** rt725: the numbers shown in the picture of the client's account, in this shop's levels */ peek?: { visit: number; percent: number; points: string; card: string; friend: string } | null;
 }
-export function clientView(trade: string, currency: string, c: PlaysConfig, auto: AutoRow[], photo: string | null, today: string, south = false, own: { road: Road | null; realPct: boolean } = { road: null, realPct: false }): ClientPlays | null {
+export function clientView(trade: string, currency: string, c: PlaysConfig, auto: AutoRow[], photo: string | null, today: string, south = false, own: { road: Road | null; realPct: boolean; usual?: boolean } = { road: null, realPct: false }): ClientPlays | null {
   const g = playGroup(trade);
   if (!c.sent || !g) return null;
   const all = buildPlays(trade, currency, c.nums, c.text, { board: c.board, extra: c.extra, today, south }); const chosen = chosenKeys(c.decision);
@@ -678,7 +701,7 @@ export function clientView(trade: string, currency: string, c: PlaysConfig, auto
     // our own posting work is not something the owner has to read about (rt726)
     auto: auto.filter((a) => a.key !== 'posts').map((a) => ({ type: a.type, short: a.short, when: a.when, does: a.does, on: a.on === true })),
     ask: c.ask, decision: d ? { ...(d.picks ? { picks: d.picks } : {}), rush: d.rush, first: d.first, keep: d.keep, card: d.card, auto: d.auto, by: d.by, at: d.at, note: d.note } : null,
-    changed: changedSince(all, d).length > 0, estimate: c.ready ? null : { pct: NUM_HELP[g].pct ? c.nums.pct : null, ...(own.realPct ? { real: true } : {}) },
+    changed: changedSince(all, d).length > 0, estimate: c.ready && !own.usual ? null : { ...(own.usual && c.nums.main ? { usual: playMoney(c.nums.main.cents, currency) } : {}), pct: NUM_HELP[g].pct ? c.nums.pct : null, ...(own.realPct ? { real: true } : {}) },
     ...(c.board && isBeauty(trade) ? { peek: { visit: 5, percent: c.nums.lv.visit, points: playMoney(isVnd(currency) ? 60_000 : 1200, currency), card: playMoney(isVnd(currency) ? 500_000 : 11_500, currency), friend: playMoney(c.nums.lv.back, currency) } } : {}),
     ...(own.road ? { road: { ...own.road, hide: {}, needs: own.road.needs.map((n) => ({ ...n, href: '' })), steps: own.road.steps.map((s) => ({ ...s, lines: s.lines.filter((l) => plays.some((p) => p.key === l.key)) })).filter((s) => s.lines.length || s.note) } } : {}),
   };

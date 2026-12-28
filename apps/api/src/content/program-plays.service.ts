@@ -26,12 +26,14 @@ import { parseAddress } from './region-events';
 import { bookingReady } from '../support/booking-ready';
 import { publicWebBase } from '../common/public-url.util';
 import {
-  CLIENT_PLAYS_KEY, NUM_HELP, autoConfig, autoRows, blockers, buildPlays, changedSince, chosenKeys, cleanAnswer, cleanPlays, clientView, guessFor, guessFrom, lockedPlays, mainLabel, playGroup, runDay, seedNums, tradeShown, tradeState,
+  CLIENT_PLAYS_KEY, NUM_HELP, autoConfig, autoRows, blockers, buildPlays, changedSince, chosenKeys, cleanAnswer, cleanPlays, clientView, guessFor, withUsual, guessFrom, lockedPlays, mainLabel, playGroup, runDay, seedNums, tradeShown, tradeState,
   type AutoRow, type Play, type Priced, type PlaysConfig, type TradeState,
 } from './program-plays';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type Row = any;
+/** One shop read once: `config` holds only what is known, `view` has a usual price where none is (never stored). */
+interface ForShop { config: PlaysConfig; view: PlaysConfig; usual: boolean; facts: ShopFacts | null; road: Road | null }
 interface Shop { slug: string; trade: string; currency: string; name: string; /** Australia: the seasons are the other way round */ south: boolean; /** somebody chose the trade; false = it is only the default */ picked: boolean }
 
 /**
@@ -159,16 +161,19 @@ export class ProgramPlaysService {
     return { facts, running };
   }
   /** The saved program with this shop's own numbers where nobody has saved one, and its plan. */
-  private async forShop(tenantId: string, s: Shop, c: PlaysConfig, menu: Priced[], today: string): Promise<{ config: PlaysConfig; facts: ShopFacts | null; road: Road | null }> {
+  private async forShop(tenantId: string, s: Shop, c: PlaysConfig, menu: Priced[], today: string): Promise<ForShop> {
     const g = playGroup(s.trade)!; const all = guessFrom(g, menu, s.currency); const guess = c.extra.length ? { ...all, main: guessFor(s.trade, menu, s.currency) ?? all.main } : all; const more = Object.fromEntries(c.extra.map((t) => [t, guessFor(t, menu, s.currency)])); const read = c.board ? await this.factsOf(tenantId, s, today, c.extra) : null;
-    const config = seedNums(c, s.currency, { ...guess, more, trade: s.trade, pct: read?.facts.pct?.value ?? null, lv: read ? (price, pct) => seedLevels(c.nums.lv, read.facts, price, pct, s.currency === 'VND', read.running) : null });
-    if (!read) return { config, facts: null, road: null };
+    const fill = (x: PlaysConfig) => seedNums(x, s.currency, { ...guess, more, trade: s.trade, pct: read?.facts.pct?.value ?? null, lv: read ? (price, pct) => seedLevels(c.nums.lv, read.facts, price, pct, s.currency === 'VND', read.running) : null });
+    // `config` = what is really known; `view` = the same with a usual price where the shop has none, for reading only
+    const real = fill(c); const u = withUsual(real, s.trade, s.currency); const config = u.usual ? fill(u.config) : real; const out = { config: real, view: config, usual: u.usual };
+    if (!read) return { ...out, facts: null, road: null };
     const plays = this.playsOf(s, config, today).filter((p) => !config.off.includes(p.key) || chosenKeys(config.decision).includes(p.key));
-    return { config, facts: read.facts, road: buildRoad(plays, read.facts, boardStates(plays, read.running as Map<string, never>, config.nums.lv, today, s.trade), today, s.trade) };
+    const facts = u.usual ? { ...read.facts, unpriced: true } : read.facts;
+    return { ...out, facts, road: buildRoad(plays, facts, boardStates(plays, read.running as Map<string, never>, config.nums.lv, today, s.trade), today, s.trade) };
   }
   /** rt725: the salon's public account page, so the owner can open what their clients open. */
   private withAccount<T extends { board: boolean } | null>(s: Shop, v: T): T { return v?.board && s.slug ? { ...v, accountUrl: `${publicWebBase()}/c/${s.slug}` } : v; }
-  private own(x: { facts: ShopFacts | null; road: Road | null }, c: PlaysConfig) { return { road: x.road, realPct: !!x.facts?.pct && x.facts.pct.value === c.nums.pct }; }
+  private own(x: { facts: ShopFacts | null; road: Road | null; usual?: boolean }, c: PlaysConfig) { return { usual: x.usual === true, road: x.road, realPct: !!x.facts?.pct && x.facts.pct.value === c.nums.pct }; }
 
   /** A picture of the shop's own work for the first card: the service's photo, else the newest checked photo in its stock. */
   private async photoOf(tenantId: string, c: PlaysConfig): Promise<string | null> {
@@ -196,16 +201,15 @@ export class ProgramPlaysService {
     const old = await this.oldTable(tenantId);
     if (old) await this.db.setting.updateMany({ where: { tenantId, key: CLIENT_PROGRAMS_KEY }, data: { value: { ...old, enabled: false } } });
   }
-  /** What the client's link shows of these programs now: sent by the team, standing in for the old table (rt714), or not at all. */
-  private async shown(tenantId: string, s: Shop, saved: PlaysConfig, read?: { config: PlaysConfig; road: Road | null; facts: ShopFacts | null }): Promise<{ on: 'sent' | 'auto' | 'old' | 'none'; config: PlaysConfig | null; why: string | null; road?: Road | null; facts?: ShopFacts | null }> {
+  /** What the client's link shows of these programs now: sent by the team, standing in for the old table (rt714), or not at all. 'hold' = a person must say which trade first (rt733: the old table itself is never shown again). */
+  private async shown(tenantId: string, s: Shop, saved: PlaysConfig, read?: ForShop): Promise<{ on: 'sent' | 'auto' | 'hold' | 'none'; config: PlaysConfig | null; why: string | null; usual?: boolean; road?: Road | null; facts?: ShopFacts | null }> {
     const today = await salonDay(this.prisma, tenantId, new Date());
-    if (saved.sent) { const mine = read ?? await this.forShop(tenantId, s, saved, [], today); return { on: 'sent', config: mine.config, why: null, road: mine.road, facts: mine.facts }; }
-    if (!(await this.oldTable(tenantId))) return { on: 'none', config: null, why: null };
-    const g = playGroup(s.trade); const menu = g ? await this.menu(tenantId, g === 'FOOD' || g === 'CAFE') : [];
-    const names = menu.map((m) => m.name);
-    const mine = read ?? (g ? await this.forShop(tenantId, s, saved, menu, today) : { config: saved, road: null, facts: null });
-    const a = autoConfig(s.trade, s.currency, mine.config, menu, tradeShown(await this.tradeFor(tenantId, s, saved), names));
-    return a.config ? { on: 'auto', config: a.config, why: null, road: mine.road, facts: mine.facts } : { on: 'old', config: null, why: a.why };
+    const g = playGroup(s.trade); const list = () => (g ? this.menu(tenantId, g === 'FOOD' || g === 'CAFE') : Promise.resolve([] as Priced[]));
+    if (saved.sent) { const mine = read ?? await this.forShop(tenantId, s, saved, saved.nums.main || saved.ready ? [] : await list(), today); return { on: 'sent', config: mine.view, usual: mine.usual, why: null, road: mine.road, facts: mine.facts }; }
+    if (!g || !(await this.oldTable(tenantId))) return { on: 'none', config: null, why: null };
+    const menu = await list(); const mine = read ?? await this.forShop(tenantId, s, saved, menu, today);
+    const a = autoConfig(s.trade, s.currency, mine.view, menu, tradeShown(await this.tradeFor(tenantId, s, saved), s.name));
+    return a.config ? { on: 'auto', config: a.config, usual: mine.usual, why: null, road: mine.road, facts: mine.facts } : { on: 'hold', config: null, why: a.why };
   }
 
   // ------------------------------------------------------------ the team
@@ -218,19 +222,19 @@ export class ProgramPlaysService {
     const [saved, menu, auto, today] = await Promise.all([this.read(tenantId, s), this.menu(tenantId, group === 'FOOD' || group === 'CAFE'), this.autoOf(tenantId, s.trade), salonDay(this.prisma, tenantId, new Date())]);
     // Before the first save the shop's own menu, bookings and pay split fill the numbers in; the team confirms them by saving.
     const mine = await this.forShop(tenantId, s, saved, menu, today); const c = mine.config;
-    const plays = this.playsOf(s, c, today);
+    const plays = this.playsOf(s, mine.view, today);
     const help = NUM_HELP[group]; const chosen = chosenKeys(c.decision); const changed = changedSince(plays, c.decision);
     const running = chosen.filter((k) => c.run[k] && !c.run[k].to);
     const link = await this.shown(tenantId, s, saved, mine);
     return {
       hood: c.board && isBeauty(s.trade) ? await this.hoodOf(tenantId).catch(() => null) : null,
-      board: c.board ? await this.boardOf(tenantId, s, c, plays, today) : null, older: !c.board, road: mine.road, read: mine.facts ? { pct: mine.facts.pct, closed: mine.facts.closed, silent: mine.facts.silent, perDay: mine.facts.perDay, word: mine.facts.word } : null,
-      link: link.on, linkWhy: link.why,
+      board: c.board ? await this.boardOf(tenantId, s, mine.view, plays, today) : null, older: !c.board, road: mine.road, read: mine.facts ? { pct: mine.facts.pct, closed: mine.facts.closed, silent: mine.facts.silent, perDay: mine.facts.perDay, word: mine.facts.word } : null,
+      link: link.on, linkWhy: link.why, usual: mine.usual,
       salon: s.name, trade: s.trade, tradeInfo: await this.tradeFor(tenantId, s, c), group, currency: s.currency, more: c.extra.map((t) => ({ key: t, vi: kitOf(t).name.vi, label: mainLabel(t) })), levels: isBeauty(s.trade), help: { main: c.extra.length ? mainLabel(s.trade) : help.main, side: help.side, pct: help.pct, gift: help.gift },
       sent: c.sent, sentAt: c.sentAt, ready: c.ready, nums: c.nums, off: c.off, text: c.text, plays, locked: lockedPlays(s.trade), auto, menu, blockers: blockers(s.trade, s.currency, c),
       decision: c.decision ? { ...c.decision, terms: undefined } : null, ask: c.ask, changed, done: c.done, run: Object.fromEntries(Object.entries(c.run).map(([k, r]) => [k, { ...r, day: runDay(r, today) }])),
       stage: !c.sent ? 'draft' : c.ask ? 'ask' : !chosen.length || changed.length ? 'sent' : running.length ? 'running' : 'setup',
-      preview: this.withAccount(s, clientView(s.trade, s.currency, { ...c, sent: true }, auto, await this.photoOf(tenantId, c), today, s.south, this.own(mine, c))),
+      preview: this.withAccount(s, clientView(s.trade, s.currency, { ...mine.view, sent: true }, auto, await this.photoOf(tenantId, c), today, s.south, this.own(mine, c))),
       updatedAt: c.updatedAt, updatedBy: c.updatedBy,
     };
   }
@@ -302,8 +306,11 @@ export class ProgramPlaysService {
     if (!chosenKeys(c.decision).includes(key)) throw new BadRequestException('Khách chưa chốt chương trình này.');
     const plays = this.playsOf(s, c);
     const play = plays.find((p) => p.key === key);
-    if (!play || changedSince(plays, c.decision).includes(key)) throw new BadRequestException('Nội dung đã thay đổi sau khi khách chốt. Vui lòng nhờ khách xem và chốt lại.');
-    return play;
+    if (play && !changedSince(plays, c.decision).includes(key)) return play;
+    // rt733: agreed at a usual price, and the shop's own one is still not here: the price is what is missing, not a yes
+    const u = withUsual(c, s.trade, s.currency);
+    if (u.usual && !changedSince(this.playsOf(s, u.config), c.decision).includes(key)) throw new BadRequestException('Vui lòng nhập giá thật của tiệm và bấm Lưu trước khi bật.');
+    throw new BadRequestException('Nội dung đã thay đổi sau khi khách chốt. Vui lòng nhờ khách xem và chốt lại.');
   }
 
   async tick(user: AuthenticatedUser, body: { play?: unknown; task?: unknown; done?: unknown }) {
@@ -545,6 +552,9 @@ export class ProgramPlaysService {
 
   // ------------------------------------------------------------ the client's link
 
+  /** This shop's trade has a program, so the old table has nothing to add on its link. */
+  async covers(tenantId: string): Promise<boolean> { return !!playGroup((await this.shop(tenantId)).trade); }
+
   async viewForLink(tenantId: string) {
     const s = await this.shop(tenantId);
     if (!playGroup(s.trade)) return null;
@@ -552,7 +562,7 @@ export class ProgramPlaysService {
     const shown = saved && (await this.shown(tenantId, s, saved)); const c = shown?.config;
     if (!c) return null;
     const [auto, photo, today] = await Promise.all([this.autoOf(tenantId, s.trade), this.photoOf(tenantId, c), salonDay(this.prisma, tenantId, new Date())]);
-    return this.withAccount(s, clientView(s.trade, s.currency, c, auto, photo, today, s.south, this.own({ facts: shown?.facts ?? null, road: shown?.road ?? null }, c)));
+    return this.withAccount(s, clientView(s.trade, s.currency, c, auto, photo, today, s.south, this.own({ facts: shown?.facts ?? null, road: shown?.road ?? null, usual: shown?.usual }, c)));
   }
 
   async answerFromLink(tenantId: string, body: unknown) {
@@ -562,14 +572,16 @@ export class ProgramPlaysService {
     const auto = await this.shown(tenantId, s, await this.read(tenantId, s));
     const seen = auto.config; const here = seen?.board ? await (async () => { const today = await salonDay(this.prisma, tenantId, new Date()); return { today, on: await this.statesOf(tenantId, s, seen, this.playsOf(s, seen, today), today) }; })() : null;
     const next = await this.change(tenantId, s, (now) => {
-      const c = now.sent ? { ...now, nums: seen?.board ? { ...now.nums, lv: { ...seen.nums.lv, own: true } } : now.nums } : auto.on === 'auto' && auto.config ? { ...now, nums: { ...auto.config.nums, lv: { ...auto.config.nums.lv, own: true } }, off: auto.config.off, sent: true, sentAt: new Date().toISOString() } : null;
+      const c = now.sent ? { ...now, nums: seen?.board ? { ...(auto.usual ? seen.nums : now.nums), lv: { ...seen.nums.lv, own: true } } : now.nums } : auto.on === 'auto' && auto.config ? { ...now, nums: { ...auto.config.nums, lv: { ...auto.config.nums.lv, own: true } }, off: auto.config.off, sent: true, sentAt: new Date().toISOString() } : null;
       if (!c) throw new NotFoundException('Chương trình này không còn hiệu lực. Anh/chị vui lòng nhắn đội Lumio.');
       const plays = this.playsOf(s, c).filter((p) => !c.off.includes(p.key) && !auto.road?.hide[p.key] && !p.board?.thin);
       try {
-        const a = cleanAnswer(plays, body, new Date()); if (!('yes' in a)) return { ...c, ask: a.ask };
+        // a usual price is only for reading: it is never kept as this shop's own
+        const kept = auto.usual ? { ...c, nums: { ...c.nums, main: now.nums.main, side: now.nums.side, more: now.nums.more } } : c;
+        const a = cleanAnswer(plays, body, new Date()); if (!('yes' in a)) return { ...kept, ask: a.ask };
         // a line the shop already runs exactly as agreed is running, not waiting for somebody
         const run = { ...c.run }; for (const k of a.yes.picks ?? []) if (here && plays.find((p) => p.key === k)?.board?.how === 'switch' && here.on[k] === 'on' && !(run[k] && !run[k].to)) run[k] = { from: here.today, to: null };
-        return { ...c, decision: a.yes, ask: null, run };
+        return { ...kept, decision: a.yes, ask: null, run };
       } catch (e) { throw new BadRequestException(e instanceof Error ? e.message : 'Không hợp lệ'); }
     });
     if (auto.on === 'auto') await this.closeOld(tenantId);

@@ -59,12 +59,13 @@ export interface ShopFacts {
   reviews: { total: number; avg: number; last30: number } | null;
   google: boolean; chat: boolean; voice: boolean; pay: boolean;
   birthdays: number; reach: { days: number; n: number }; pedi: boolean; sets: boolean; pct: FactRows['pct']; /** what the menu has, trade by trade */ fit?: Record<string, Fit>;
+  /** rt733: no service on the menu at all, so what the shop does is not known */ unlisted?: boolean; /** no price on it either */ unpriced?: boolean;
 }
 
 const wd = (day: string) => new Date(`${day}T12:00:00Z`).getUTCDay();
 const gapOf = (a: string, b: string) => Math.round((Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / 86_400_000);
 const PEDI = /pedi|\bfeet\b|\bfoot\b|\btoes?\b|chân/i;
-const SETS = /full ?set|gel[- ]?x|acrylic|\bdip\b|\bbiab\b|builder|hard gel|extension|bột|móng úp|đắp|nối móng|bộ móng/i;
+const SETS = /full ?set|\bsns\b|gel[- ]?x|acrylic|\bdip\b|\bbiab\b|builder|hard gel|extension|bột|móng úp|đắp|nối móng|bộ móng/i;
 /** Enough visits to compare weekdays, and enough people to speak of a share. */
 export const ENOUGH_VISITS = 30; export const ENOUGH_WEEKS = 3; export const ENOUGH_NEW = 20; export const ENOUGH_GAPS = 30;
 
@@ -115,7 +116,7 @@ export function readFacts(r: FactRows): ShopFacts {
     google: r.google, chat: r.chat, voice: r.voice, pay: r.pay, birthdays: r.birthdays,
     reach: { days: away, n: [...people.values()].filter((p) => p.email && p.last && gapOf(p.last, r.today) < away).length },
     pedi: r.menu.some((m) => PEDI.test(`${m.name} ${m.cat ?? ''}`)), sets: r.menu.some((m) => SETS.test(`${m.name} ${m.cat ?? ''}`)), pct: r.pct,
-    fit: Object.fromEntries((r.trades ?? ['NAIL']).filter(isBeauty).map((t) => [t, fitOf(r.menu, t)])),
+    unlisted: !r.menu.length, fit: Object.fromEntries((r.trades ?? ['NAIL']).filter(isBeauty).map((t) => [t, fitOf(r.menu, t)])),
   };
 }
 /** Away = one and a half of this shop's own rhythm, to the nearest five days; 45 when the rhythm is not known. */
@@ -168,10 +169,12 @@ const num = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1));
 export function buildRoad(plays: Play[], f: ShopFacts, on: Record<string, BoardState>, today: string, trade = 'NAIL'): Road {
   const has = (k: string) => plays.some((p) => p.key === k);
   const hide: Record<string, string> = {}; const why: Record<string, Two> = {}; const blocked: Record<string, Need['key']> = {};
-  if (trade === 'NAIL' && !f.pedi && has('evToes')) hide.evToes = 'Menu của tiệm chưa có dịch vụ làm chân';
+  // rt733: nothing on the menu yet says nothing about what the shop does; switching on still waits for the services
+  if ((f.unlisted || f.unpriced) && has('price')) hide.price = 'Trang đặt lịch chưa có giá';
+  if (trade === 'NAIL' && !f.unlisted && !f.pedi && has('evToes')) hide.evToes = 'Menu của tiệm chưa có dịch vụ làm chân';
   // rt732: each trade of the shop against its own part of the menu
   const beauty = isBeauty(trade);
-  for (const [t, x] of beauty ? Object.entries(f.fit ?? { NAIL: { sets: f.sets, today: f.sets, pedi: f.pedi, hands: true } }) : []) {
+  for (const [t, x] of beauty && !f.unlisted ? Object.entries(f.fit ?? { NAIL: { sets: f.sets, today: f.sets, pedi: f.pedi, hands: true } }) : []) {
     if (!isBeauty(t)) continue; const D = TRADE_LINES[t]; const own = t === trade; const k = (b: string) => (own ? b : keyFor(b, t)); const no = (b: string, why: string) => { if (has(k(b))) hide[k(b)] = why; };
     if (!x.sets) { no('off', D.off.none); no('try1', D.off.none); no('redo', D.off.none); }
     if (!x.today) no('art', D.art.none);

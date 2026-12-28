@@ -1,6 +1,6 @@
 import { BadRequestException, ForbiddenException } from '@nestjs/common';
 import { UserRole } from '@prisma/client';
-import { autoRows, autoConfig, blockers, buildPlays, changedSince, cleanAnswer, cleanPlays, clientView, guessFrom, lockedPlays, menuTrade, playGroup, tradeState, type PlaysConfig } from './program-plays';
+import { autoRows, autoConfig, blockers, buildPlays, changedSince, cleanAnswer, cleanPlays, clientView, guessFrom, lockedPlays, menuTrade, playGroup, tradeShown, tradeState, withUsual, type PlaysConfig } from './program-plays';
 import { ProgramPlaysService } from './program-plays.service';
 import { programsWaiting } from '../growth/today-board.service';
 import { linkFor } from '../support/team-notices';
@@ -298,11 +298,33 @@ describe('rt712 service', () => {
       old('a'); await svc.send(team('a'), false);
       expect([await svc.viewForLink('a'), store.get('a:client_programs').enabled]).toEqual([null, false]);
     });
-    it('no price in the menu, or a trade nobody can vouch for: the old table stays and the team reads why', async () => {
-      old('b'); expect(await svc.viewForLink('b')).toBeNull();
-      const p: any = await svc.getForUser(team('b')); expect([p.link, p.linkWhy]).toEqual(['old', 'Menu chưa có giá “Bộ móng hay bán nhất”.']);
-      const empty = cleanPlays({ board: false }, 'NAIL', 'USD');
-      expect(autoConfig('NAIL', 'USD', empty, [{ name: 'Gel X full set', cents: 7000, min: 75 }], false).why).toMatch(/xác nhận ngành/);
+    it('rt733 no price in the menu: the program at a usual price that says so and is never kept as the shop\'s own', async () => {
+      const mine = store.get('a:client_plays'); old('b'); const v: any = await svc.viewForLink('b'); expect([v.board, v.estimate.usual, v.plays.length > 20]).toEqual([true, '$60', true]);
+      const p: any = await svc.getForUser(team('b')); expect([p.link, p.usual, p.nums.main, p.blockers[0]]).toEqual(['auto', true, null, 'Chọn giá “Bộ móng hay bán nhất”.']);
+      await svc.answerFromLink('b', { choice: 'yes', name: 'Hoa', picks: v.plays.map((x: any) => x.key) });
+      const c = store.get('b:client_plays'); expect([c.sent, c.nums.main, c.decision.picks.length]).toEqual([true, null, v.plays.length]);
+      const again: any = await svc.viewForLink('b'); expect([again.changed, again.estimate.usual, again.plays.length]).toEqual([false, '$60', v.plays.length]);
+      await expect(svc.switchLine(team('b'), { key: 'soon', on: true })).rejects.toThrow(/nhập giá thật/);
+      // the real price moves the numbers: the owner looks again
+      const q: any = await svc.getForUser(team('b')); await svc.save(team('b'), { nums: { ...q.nums, main: { name: 'SNS', cents: 7500, min: 60 } } });
+      const now: any = await svc.viewForLink('b'); expect([now.changed, now.estimate]).toEqual([true, null]); await expect(svc.switchLine(team('b'), { key: 'soon', on: true })).rejects.toThrow(/đã thay đổi/); expect(store.get('a:client_plays')).toEqual(mine);
+    });
+    it('rt733 a trade the name or the menu speaks against waits for a person; the old table is not shown meanwhile', async () => {
+      const t = (salon: string, names: string[] = [], picked = false) => tradeShown(tradeState('NAIL', picked, names, null), salon);
+      expect([t('Fremantle Nail Spa'), t('Fremantle Nail Spa', ['Swedish Massage', 'Hot Stone Massage', 'Deep Tissue Massage']), t('Annie Beauty Room')]).toEqual([true, true, true]);
+      expect([t('Visage Salon & Day Spa West'), t('Annie Beauty Room', ['Haircut', 'Root touch up', 'Balayage']), t('Kim Hair Studio')]).toEqual([false, false, false]); expect(t('Kim Hair Studio', [], true)).toBe(true);
+      expect(autoConfig('NAIL', 'USD', cleanPlays({ board: false }, 'NAIL', 'USD'), [{ name: 'Gel X full set', cents: 7000, min: 75 }], false).why).toMatch(/xác nhận ngành/); expect(await svc.covers('a')).toBe(true);
+    });
+    it('rt733 a menu that says it another way is still the shop\'s own price', () => {
+      const m = (name: string, cents: number, cat = '') => ({ name, cents, min: 60, cat });
+      expect(guessFrom('NAIL', [m('Shellac Pedicure', 5500), m('SNS Natural Nails', 5500)]).main?.name).toBe('SNS Natural Nails'); expect(guessFrom('HAIR', [m('Balayage', 18_000)]).main?.name).toBe('Balayage'); expect(guessFrom('FOOD', [m('Iced tea', 900, 'Drinks'), m('Grilled salmon', 2400, 'Mains')]).main?.name).toBe('Grilled salmon');
+      expect(guessFrom('NAIL', [m('Dip removal', 4500), m('Dip pedicure', 6000)]).main).toBeNull();
+    });
+    it('rt733 every trade has its program with nothing on the menu, and no line is hidden for want of a menu', () => {
+      for (const t of ['NAIL', 'HAIR', 'LASH', 'SPA', 'MASSAGE', 'RESTAURANT', 'FAST_FOOD', 'CAFE', 'DENTAL', 'SERVICE', 'REAL_ESTATE']) for (const cur of ['USD', 'VND']) {
+        const u = withUsual(cleanPlays(null, t, cur), t, cur); const a = autoConfig(t, cur, u.config, [], true); expect([t, cur, a.why]).toEqual([t, cur, null]);
+        const v = clientView(t, cur, a.config!, [], null, '2026-12-28')!; expect([t, cur, v.board, v.plays.length > 10, /\$0(?![.\d])|NaN/.test(JSON.stringify(v.plays))]).toEqual([t, cur, true, true, false]);
+      }
     });
     it('a removal, a fill, a kid\'s line or a misread price is never taken for the service itself', () => {
       const m = (name: string, cents: number, min = 60) => ({ name, cents, min });
@@ -329,7 +351,6 @@ describe('rt712 service', () => {
       const c = store.get('a:client_plays');
       expect([c.sent, c.nums.main.cents, c.decision.rush, store.get('a:client_programs').enabled]).toEqual([true, 7000, ['now', 'duo', 'fix'], false]);
       expect([store.has('b:client_plays'), store.get('b:client_programs').enabled]).toEqual([false, true]);
-      await expect(svc.answerFromLink('b', yes)).rejects.toThrow(/không còn/);
     });
   });
 

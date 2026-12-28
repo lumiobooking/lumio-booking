@@ -40,6 +40,10 @@ describe('rt723 reading one shop', () => {
     expect(readFacts(shop([0, 9, 9, 9, 9, 9, 9], { visits: many(12) })).returned).toBeNull();
     expect(readFacts(shop([0, 9, 9, 9, 9, 9, 9], { visits: many(40, { imported: true }) })).returned).toBeNull();
   });
+  it('rt733 nothing on the menu hides no offer, claims no price, and still waits for the services', () => {
+    const none = road(shop([0, 0, 0, 0, 0, 0, 0], { menu: [], bookable: false, booked60: 0 })).r; expect(Object.keys(none.hide)).toEqual(['price']); expect([none.blocked.off, none.blocked.try1]).toEqual(['services', 'services']);
+    expect(Object.keys(road(shop([0, 9, 9, 9, 9, 9, 9], { menu: [{ name: 'Gel Manicure', cat: null }] })).r.hide)).toEqual(expect.arrayContaining(['off', 'try1', 'evToes'])); expect(road(shop([0, 9, 9, 9, 9, 9, 9], { menu: [{ name: 'SNS Colour', cat: null }] })).r.hide.off).toBeUndefined();
+  });
   it('the invitation follows the shop\'s own rhythm', () => {
     expect([null, 14, 21, 28, 50, 90].map((x) => awayFrom(x))).toEqual([45, 30, 30, 40, 75, 90]);
     const v = Array.from({ length: 35 }, (_, i) => [visit(`c${i}`, ago(60)), visit(`c${i}`, ago(32))]).flat();

@@ -26,7 +26,7 @@ export interface VisitCtx extends Omit<Fit, 'today'> { today?: boolean; sameDay:
 export interface PageChoice { key: PickKey; cents: number; gift: string; /** needs a first visit; the group offer does not */ first: boolean }
 
 const PEDI = /pedi|\bfeet\b|\bfoot\b|\btoes?\b|chân/i;
-const SETS = /full ?set|gel[- ]?x|acrylic|\bdip\b|\bbiab\b|builder|hard gel|extension|bột|móng úp|đắp|nối móng|bộ móng/i;
+const SETS = /full ?set|\bsns\b|gel[- ]?x|acrylic|\bdip\b|\bbiab\b|builder|hard gel|extension|bột|móng úp|đắp|nối móng|bộ móng/i;
 const HANDS = /mani|\bhands?\b|\bnails?\b|\bgel\b|móng tay|\btay\b|refill|fill\b|sơn gel/i;
 const NOT_NAIL = /lash|brow|chân mày|\bmi\b|hair|tóc/i;
 type Line = { name: string; cat?: string | null };

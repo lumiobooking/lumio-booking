@@ -91,7 +91,7 @@ export const kitOf = (trade: unknown): TradeKit => KITS[isBeauty(trade) ? trade 
 export const fill = (s: string, n: number | string): string => s.replace('{n}', String(n));
 
 export const PEDI_WORDS = /pedi|\bfeet\b|\bfoot\b|\btoes?\b|chân/i;
-export const SET_WORDS = /full ?set|gel[- ]?x|acrylic|\bdip\b|\bbiab\b|builder|hard gel|extension|bột|móng úp|đắp|nối móng|bộ móng/i;
+export const SET_WORDS = /full ?set|\bsns\b|gel[- ]?x|acrylic|\bdip\b|\bbiab\b|builder|hard gel|extension|bột|móng úp|đắp|nối móng|bộ móng/i;
 export const HAND_WORDS = /mani|\bhands?\b|\bnails?\b|\bgel\b|móng tay|\btay\b|refill|fill\b|sơn gel/i;
 /** A line that belongs to another trade: "lash full set" is no nail set, "chân mày" is no foot. */
 const NOT_NAIL = /lash|brow|chân mày|\bmi\b|hair|tóc/i;

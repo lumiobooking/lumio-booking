@@ -158,9 +158,9 @@ export class PublicReviewController {
   @RateLimit(30, 60_000)
   async programsView(@Param('token') token: string) {
     const tenantId = await this.tenantOf(token);
-    // rt712: the new layout once the team sent it; a shop still on the old table keeps reading that one
+    // rt733: the old table is never shown where the trade has a program: that one, or nothing until a person confirms the trade
     const plays = this.plays ? await this.plays.viewForLink(tenantId) : null;
-    if (plays) return { programs: null, plays };
+    if (plays || (this.plays && await this.plays.covers(tenantId))) return { programs: null, plays };
     return { ...(this.programs ? await this.programs.viewForLink(tenantId) : { programs: null }), plays: null };
   }
 

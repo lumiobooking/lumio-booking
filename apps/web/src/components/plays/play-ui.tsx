@@ -27,7 +27,7 @@ export interface OwnerPlaysView {
   /** nail: one program in four parts */ board?: boolean;
   decision: { picks?: string[]; rush: string[]; first: string | null; keep: string | null; card: boolean; auto: boolean; by: string; at: string; note: string } | null;
   ask: { note: string; by: string; at: string } | null;
-  changed: boolean; photo: string | null; estimate?: { pct: number | null; real?: boolean } | null; road?: Road | null;
+  changed: boolean; photo: string | null; estimate?: { pct: number | null; real?: boolean; /** rt733: no price on the menu yet: the sums use this usual one */ usual?: string } | null; road?: Road | null;
   /** rt725: the client's own account — the numbers in its picture, and its real address */
   peek?: Peek | null; accountUrl?: string | null;
 }

@@ -7,7 +7,7 @@ import type { CSSProperties, ReactNode } from 'react';
 
 export type PlayGroup = 'NAIL' | 'HAIR' | 'LASH' | 'SPA' | 'FOOD' | 'CAFE' | 'DENTAL' | 'SERVICE' | 'REALTY';
 /** rt722: a line of the nail board. */
-export interface BoardLine { part: 1 | 2 | 3 | 4 | 5; how: 'ready' | 'switch' | 'open' | 'event'; href: string | null; en: { title: string; sub: string; worst: string; rules: string }; span: { from: string; to: string } | null; /** rt732: a line of another trade the shop also does; who it is for; honoured by the staff */ trade?: string; who?: { vi: string; en: string }; house?: boolean }
+export interface BoardLine { /** nothing would be left for the shop: not shown to the owner */ thin?: string; part: 1 | 2 | 3 | 4 | 5; how: 'ready' | 'switch' | 'open' | 'event'; href: string | null; en: { title: string; sub: string; worst: string; rules: string }; span: { from: string; to: string } | null; /** rt732: a line of another trade the shop also does; who it is for; honoured by the staff */ trade?: string; who?: { vi: string; en: string }; house?: boolean }
 export interface Peek { visit: number; percent: number; points: string; card: string; friend: string }
 export type Two = { vi: string; en: string };
 /** rt723: this shop's own plan, read from its own rows (api content/program-facts). */

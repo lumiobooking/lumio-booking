@@ -80,13 +80,15 @@ export function TeamBoardRead({ plays, off, phone, road, controls, group, trades
 
 const EVENT_WORD: Record<string, string> = { draft: 'Đang soạn bài', waiting: 'Chờ chủ đồng ý', running: 'Đang chạy', busy: 'Đang có khuyến mãi khác', stopped: 'Đã dừng' };
 
-export function TeamBoardDo({ word, plays, info, road, picks, run, stale, by, at, busy, phone, onLine, onDone, onEvent }: {
-  word: string; plays: Line[]; info: BoardInfo; road?: Road | null; picks: string[]; run: Record<string, { from: string; to: string | null }>; stale: string[]; by: string; at: string; busy: string; phone: boolean;
+export function TeamBoardDo({ bulk, onAll, word, plays, info, road, picks, run, stale, by, at, busy, phone, onLine, onDone, onEvent }: {
+  bulk?: { on: number; skipped: { title: string; why: string }[] }; onAll: () => void; word: string; plays: Line[]; info: BoardInfo; road?: Road | null; picks: string[]; run: Record<string, { from: string; to: string | null }>; stale: string[]; by: string; at: string; busy: string; phone: boolean;
   onLine: (key: string, on: boolean) => void; onDone: (key: string, on: boolean) => void; onEvent: (key: string) => void;
 }) {
-  const [stop, setStop] = useState<string | null>(null);
+  const [stop, setStop] = useState<string | null>(null); const [sure, setSure] = useState(false);
   const mine = plays.filter((p) => picks.includes(p.key)); const live = (k: string) => !!run[k] && !run[k].to;
   const hands = mine.filter((p) => p.board?.how === 'switch' || p.board?.how === 'open'); const left = hands.filter((p) => !live(p.key)).length;
+  /** what one press can start: agreed as it reads now, and nothing to prepare first */
+  const ripe = mine.filter((p) => p.board?.how === 'switch' && !stale.includes(p.key) && !live(p.key) && info.on[p.key] !== 'other' && !(road?.blocked[p.key] && road.blocked[p.key] !== 'take'));
   const row = (p: Line, i: number) => {
     const how = p.board!.how; const k = p.key; const s = info.on[k]; const wait = busy === `line:${k}` || busy === `run:${k}` || busy === `event:${k}`; const old = stale.includes(k);
     const ev = info.events[k];
@@ -113,7 +115,7 @@ export function TeamBoardDo({ word, plays, info, road, picks, run, stale, by, at
           <span style={{ fontSize: 14, lineHeight: 1.4, color: mute }}>{p.board?.span ? `${spanWords(p.board.span, true)}. ${p.sub}` : p.sub}</span>
           {need && !good ? <span style={{ display: 'block', fontSize: 14, fontWeight: 600, lineHeight: 1.4, color: 'var(--ink-warn)' }}>{need.vi}.</span> : why ? <span style={{ display: 'block', fontSize: 14, lineHeight: 1.4 }}>{why.vi}.</span> : null}
           {(info.used?.[k] ?? 0) > 0 && <span style={{ display: 'block', fontSize: 14, fontWeight: 600, lineHeight: 1.4, color: 'var(--ink-good)' }}>{info.used![k]} lịch hẹn trong 30 ngày.</span>}
-          {old && <span style={{ display: 'block', fontSize: 14, fontWeight: 600, color: 'var(--ink-warn)' }}>Giá hoặc nội dung đã đổi sau khi khách chốt. Nhờ khách chốt lại.</span>}
+          {old && <span style={{ display: 'block', fontSize: 14, fontWeight: 600, color: 'var(--ink-warn)' }}>Giá hoặc nội dung đã đổi sau khi chủ chốt. Nhờ chủ xem và chốt lại.</span>}
         </div>
         <span style={{ fontSize: 14, fontWeight: 600, color: good ? 'var(--ink-good)' : s === 'other' || ev === 'make' || need ? 'var(--ink-warn)' : mute, marginRight: phone ? 'auto' : 0, textAlign: phone ? 'left' : 'right' }}>{word}</span>
         <div style={{ display: 'flex', gap: 12, alignItems: 'center', justifyContent: 'flex-end', minWidth: phone ? 0 : 76 }}>{act}</div>
@@ -127,7 +129,14 @@ export function TeamBoardDo({ word, plays, info, road, picks, run, stale, by, at
   const groups: [string, string, Line[]][] = [...weeks, [weeks.some(([, , xs]) => xs.length) ? 'Có sẵn' : 'Các chương trình', '', take(mine.map((p) => p.key))], ['Sự kiện theo mùa', 'Hệ thống làm bài, chủ xem và đồng ý rồi mới chạy', season]];
   return (
     <div style={{ display: 'grid', gap: 14 }}>
-      <p style={{ margin: 0, fontSize: 16, lineHeight: 1.5 }}><b>{by}</b> đã chốt ngày {new Date(at).toLocaleDateString('vi-VN')}. {left ? `Còn ${left} phần chưa bật.` : 'Đã bật đủ các phần.'}</p>
+      <section style={{ ...card, display: 'flex', gap: '12px 20px', alignItems: 'center', flexWrap: 'wrap' }}>
+        <p style={{ margin: 0, fontSize: 16, lineHeight: 1.5, flex: '1 1 320px', minWidth: 0 }}><b>{by}</b> đã chốt ngày {new Date(at).toLocaleDateString('vi-VN')}. {ripe.length ? `${ripe.length} phần sẵn sàng để bật.` : left ? `Còn ${left} phần cần mở hoặc chuẩn bị.` : 'Đã bật đủ các phần.'}{sure && ripe.length ? <span style={{ display: 'block', color: 'var(--ink-warn)', fontWeight: 600 }}>Bật xong, khách đặt lịch thấy ngay các ưu đãi này.</span> : null}</p>
+        {ripe.length > 0 && <div style={{ display: 'flex', gap: 10 }}>
+          <button type="button" disabled={!!busy} style={{ ...main, padding: '0 20px', opacity: busy ? 0.6 : 1 }} onClick={() => { if (!sure) return setSure(true); setSure(false); onAll(); }}>{busy === 'all' ? 'Đang bật, vui lòng chờ…' : sure ? `Đồng ý bật ${ripe.length} phần` : 'Bật tất cả'}</button>
+          {sure && <button type="button" style={plain} onClick={() => setSure(false)}>Hủy</button>}
+        </div>}
+      </section>
+      {bulk && <div role="status" style={{ ...card, fontSize: 15, lineHeight: 1.5 }}><b>Đã bật {bulk.on} phần.</b>{bulk.skipped.length > 0 && <> {bulk.skipped.length} phần chưa bật được:<ul style={{ margin: '6px 0 0', paddingLeft: 20 }}>{bulk.skipped.map((x) => <li key={x.title}>{x.title}: {x.why}</li>)}</ul></>}</div>}
       {road && <ShopStrip road={road} vi phone={phone} flat word={word} />}
       {groups.filter(([, , xs]) => xs.length).map(([t, sub, xs]) => (
         <section key={t} style={card}>

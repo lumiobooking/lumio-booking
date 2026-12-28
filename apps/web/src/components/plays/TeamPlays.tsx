@@ -39,7 +39,7 @@ export interface TeamPlaysData {
   decision: { picks?: string[]; rush: string[]; first: string | null; keep: string | null; card: boolean; auto: boolean; by: string; at: string; note: string } | null; ask: { note: string; by: string; at: string } | null;
   changed: string[]; done: Record<string, Record<string, { at: string; by: string }>>; run: Record<string, { from: string; to: string | null; day: number | null }>;
   /** what the client's link shows now; `auto` = this page in the old table's place, with menu prices nobody checked yet */
-  link?: 'sent' | 'auto' | 'hold' | 'none'; linkWhy?: string | null; /** rt733: no price of its own yet, the sums use a usual one */ usual?: boolean;
+  link?: 'sent' | 'auto' | 'hold' | 'none'; linkWhy?: string | null; /** rt733: no price of its own yet, the sums use a usual one */ usual?: boolean; /** rt734: what one press switched on, and what still waits */ bulk?: { on: number; skipped: { title: string; why: string }[] };
   stage: 'draft' | 'sent' | 'ask' | 'setup' | 'running'; preview: OwnerPlaysView | null;
 }
 type Tab = 'read' | 'client' | 'do';
@@ -53,7 +53,7 @@ const solid: CSSProperties = { font: 'inherit', fontSize: 15, fontWeight: 700, m
 const plain: CSSProperties = { ...solid, background: 'transparent', color: 'var(--ce2e8f0)', border: '1px solid var(--c334155)' };
 const link: CSSProperties = { font: 'inherit', fontSize: 15, fontWeight: 700, color: 'var(--ink-link)', background: 'none', border: 0, padding: 0, minHeight: 44, cursor: 'pointer', textAlign: 'left', display: 'inline-flex', alignItems: 'center', textDecoration: 'none' };
 
-const STEPS = ['Kiểm tra giá và nội dung', 'Gửi khách xem', 'Khách chốt', 'Triển khai'];
+const STEPS = ['Kiểm tra giá', 'Hiện cho chủ xem', 'Chủ chốt', 'Triển khai'];
 const STEP_OF: Record<TeamPlaysData['stage'], number> = { draft: 0, sent: 2, ask: 2, setup: 3, running: 3 };
 /** The mockup's last page, folded under the setup. */
 const FIX: [string, string][] = [
@@ -148,16 +148,16 @@ export function TeamPlays() {
   }, [token]);
   useEffect(() => { void call('', 'GET'); }, [call]);
   if (!d) return <div style={{ padding: 20, ...mute }}>{err || 'Đang mở…'}</div>;
-  return <TeamPlaysView d={d} err={err} busy={busy} shareLink={<PlanLinkButton token={token} vi salonName={d.salon} label="Lấy link gửi khách" />}
-    onSave={(b) => call('', 'PATCH', b, 'save')} onZips={(zips) => call('/neighbors', 'POST', { zips }, 'save')} onSend={(on) => call('/send', 'POST', { on }, 'send')} onTrade={(trade, extra) => call('/trade', 'POST', { trade, extra }, 'trade')} onTick={(play, task, done) => call('/tick', 'POST', { play, task, done }, `${play}:${task}`)} onRun={(play, on) => call('/run', 'POST', { play, on }, `run:${play}`)}
-    onLine={(key, on) => call('/line', 'POST', { key, on }, `line:${key}`)} onEvent={async (key) => { const ok = await call('/event', 'POST', { key }, `event:${key}`); if (ok) window.location.assign('/salon/content?tab=queue&promo=1'); return ok; }} onBoard={() => call('/board', 'POST', {}, 'board')} />;
+  return <TeamPlaysView d={d} err={err} busy={busy} shareLink={<PlanLinkButton token={token} vi salonName={d.salon} label="Lấy link gửi chủ" />}
+    onSave={(b) => call('', 'PATCH', b, 'save')} onZips={(zips) => call('/neighbors', 'POST', { zips }, 'save')} onSend={(on, b) => call('/send', 'POST', { on, ...b }, 'send')} onTrade={(trade, extra) => call('/trade', 'POST', { trade, extra }, 'trade')} onTick={(play, task, done) => call('/tick', 'POST', { play, task, done }, `${play}:${task}`)} onRun={(play, on) => call('/run', 'POST', { play, on }, `run:${play}`)}
+    onAll={() => call('/lines', 'POST', {}, 'all')} onLine={(key, on) => call('/line', 'POST', { key, on }, `line:${key}`)} onEvent={async (key) => { const ok = await call('/event', 'POST', { key }, `event:${key}`); if (ok) window.location.assign('/salon/content?tab=queue&promo=1'); return ok; }} onBoard={() => call('/board', 'POST', {}, 'board')} />;
 }
 
-export function TeamPlaysView({ d, err, busy, shareLink, onSave, onZips, onSend, onTrade, onTick, onRun, onLine, onEvent, onBoard, startTab }: {
+export function TeamPlaysView({ d, err, busy, shareLink, onSave, onZips, onSend, onTrade, onTick, onRun, onLine, onAll, onEvent, onBoard, startTab }: {
   d: TeamPlaysData; err: string; busy: string; shareLink?: ReactNode; startTab?: Tab;
-  onZips?: (zips: string) => Promise<boolean>; onSave: (b: { nums: Nums; off: string[]; text: Texts }) => Promise<boolean>; onSend: (on: boolean) => Promise<boolean>; onTrade: (k: string, extra: string[]) => Promise<boolean>;
+  onZips?: (zips: string) => Promise<boolean>; onSave: (b: { nums: Nums; off: string[]; text: Texts }) => Promise<boolean>; onSend: (on: boolean, b?: { nums: Nums; off: string[]; text: Texts }) => Promise<boolean>; onTrade: (k: string, extra: string[]) => Promise<boolean>;
   onTick: (play: string, task: string, done: boolean) => Promise<boolean>; onRun: (play: string, on: boolean) => Promise<boolean>;
-  onLine?: (key: string, on: boolean) => Promise<boolean>; onEvent?: (key: string) => Promise<boolean>; onBoard?: () => Promise<boolean>;
+  onLine?: (key: string, on: boolean) => Promise<boolean>; onAll?: () => Promise<boolean>; onEvent?: (key: string) => Promise<boolean>; onBoard?: () => Promise<boolean>;
 }) {
   const phone = useIsMobile(820);
   const agreed = !!d.decision && d.stage !== 'draft';
@@ -171,7 +171,7 @@ export function TeamPlaysView({ d, err, busy, shareLink, onSave, onZips, onSend,
       <div style={{ display: 'grid', gap: 12, maxWidth: 760 }}>
         <h1 style={{ margin: 0, fontSize: 26 }}>Chương trình cho khách</h1>
         <TradeBox t={d.tradeInfo} salon={d.salon} busy={busy} onTrade={onTrade} />
-        <div style={card}><p style={{ margin: 0, fontSize: 16, lineHeight: 1.5 }}>Ngành của {d.salon} chưa có bộ chương trình riêng. Dùng bảng cũ trong “Lấy link gửi khách”.</p></div>
+        <div style={card}><p style={{ margin: 0, fontSize: 16, lineHeight: 1.5 }}>Ngành của {d.salon} chưa có bộ chương trình riêng. Dùng bảng cũ trong “Lấy link gửi chủ”.</p></div>
         <div>{shareLink}</div>
       </div>
     );
@@ -188,7 +188,8 @@ export function TeamPlaysView({ d, err, busy, shareLink, onSave, onZips, onSend,
   }
   const g = d.group; const vnd = d.currency === 'VND'; const lang = vnd ? 'vi' : 'en';
   const num = (p: Partial<Nums>) => { setNums({ ...nums, ...p }); setDirty(true); };
-  const at = STEP_OF[d.stage];
+  const seen = d.sent || d.link === 'auto'; const shown = d.plays.filter((p) => !off.includes(p.key) && !d.road?.hide[p.key] && !p.board?.thin).length;
+  const at = seen ? Math.max(1, STEP_OF[d.stage]) : STEP_OF[d.stage];
   const save = () => onSave({ nums, off, text });
   const facts: [string, string, string] = ['Vì sao nên làm', 'Chi phí cho tiệm', 'Điều kiện áp dụng'];
 
@@ -260,11 +261,11 @@ export function TeamPlaysView({ d, err, busy, shareLink, onSave, onZips, onSend,
   const boardDo = !!d.board && agreed && !!d.decision!.picks;
   const setup = boardDo ? (
     <TeamBoardDo word={word} plays={d.plays} road={d.road} info={d.board!} picks={d.decision!.picks!} run={d.run} stale={d.changed} by={d.decision!.by} at={d.decision!.at} busy={busy} phone={phone}
-      onLine={(k, on) => void onLine?.(k, on)} onDone={(k, on) => void onRun(k, on)} onEvent={(k) => void onEvent?.(k)} />
+      bulk={d.bulk} onAll={() => void onAll?.()} onLine={(k, on) => void onLine?.(k, on)} onDone={(k, on) => void onRun(k, on)} onEvent={(k) => void onEvent?.(k)} />
   ) : !agreed || d.board ? (
     <div style={{ ...card, display: 'grid', gap: 8 }}>
-      <h2 style={h2}>{d.ask ? 'Khách muốn điều chỉnh trước khi chốt' : d.sent ? 'Đang chờ khách chốt' : 'Chưa gửi cho khách'}</h2>
-      <p style={{ margin: 0, fontSize: 16, lineHeight: 1.5, ...mute }}>{d.sent ? 'Khi khách bấm “Chốt triển khai” trên link, danh sách cần bật sẽ hiện ở đây.' : 'Kiểm tra giá, bấm Lưu, sau đó bấm “Gửi cho khách xem”.'}</p>
+      <h2 style={h2}>{d.ask ? 'Khách muốn điều chỉnh trước khi chốt' : seen ? 'Đang chờ chủ chốt' : 'Chủ chưa thấy chương trình'}</h2>
+      <p style={{ margin: 0, fontSize: 16, lineHeight: 1.5, ...mute }}>{seen ? 'Khi chủ chọn và chốt trên link, danh sách cần bật sẽ hiện ở đây. Bấm một lần là bật hết.' : 'Bấm nút “Hiện cho chủ” ở trên, rồi gửi link để chủ chọn và chốt.'}</p>
     </div>
   ) : (
     <div style={{ display: 'grid', gap: 14 }}>
@@ -309,16 +310,22 @@ export function TeamPlaysView({ d, err, busy, shareLink, onSave, onZips, onSend,
     <div style={{ display: 'grid', gap: 18, maxWidth: 1040, minWidth: 0, color: 'var(--ce2e8f0)' }}>
       <div style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap' }}>
         <h1 style={{ margin: 0, fontSize: 26, lineHeight: 1.2, marginRight: 'auto' }}>Chương trình cho khách</h1>
-        {(d.sent || d.link === 'auto') && shareLink}
-        {d.link === 'auto' && <button type="button" disabled={!!busy} style={plain} onClick={() => void onSend(false)}>Ẩn khỏi link</button>}
-        {d.sent
-          ? <button type="button" disabled={!!busy} style={plain} onClick={() => void onSend(false)}>Ẩn khỏi link</button>
-          : <button type="button" disabled={!!busy || dirty || !d.ready || d.blockers.length > 0} style={{ ...solid, opacity: dirty || !d.ready || d.blockers.length ? 0.5 : 1 }} onClick={() => void onSend(true)}>{d.link === 'auto' ? 'Xác nhận giá' : 'Gửi cho khách xem'}</button>}
       </div>
       <TradeBox t={d.tradeInfo} salon={d.salon} busy={busy} onTrade={onTrade} />
-      {d.link === 'auto' && <div role="status" style={{ ...card, borderColor: 'var(--ink-warn)', fontSize: 16, lineHeight: 1.5 }}><b>Khách đang xem chương trình này trên link.</b> {d.usual ? 'Tiệm chưa có giá trên Lumio nên các con số đang tính theo giá ví dụ. Vui lòng nhập giá thật và bấm Lưu.' : 'Giá do hệ thống lấy từ menu. Vui lòng kiểm tra giá, bấm Lưu, rồi bấm “Xác nhận giá”.'}</div>}
-      {d.link !== 'auto' && d.usual && d.stage !== 'draft' && <div role="status" style={{ ...card, borderColor: 'var(--ink-warn)', fontSize: 16, lineHeight: 1.5 }}><b>Khách đã xem theo giá ví dụ.</b> Vui lòng nhập giá thật và bấm Lưu, rồi nhờ khách chốt lại.</div>}
-      {d.link === 'hold' && <div role="status" style={{ ...card, borderColor: 'var(--ink-warn)', fontSize: 16, lineHeight: 1.5 }}><b>Link của khách chưa hiện chương trình.</b> {d.linkWhy} Xong bước này, chương trình sẽ tự hiện trên link.</div>}
+      <section aria-label="Chủ đang thấy gì" style={{ ...card, borderColor: seen ? 'var(--ink-good)' : 'var(--ink-warn)', display: 'flex', gap: '12px 20px', alignItems: 'center', flexWrap: 'wrap' }}>
+        <div style={{ flex: '1 1 320px', minWidth: 0 }}>
+          <h2 style={h2}>{seen ? `Chủ ${word} đang thấy chương trình` : `Chủ ${word} chưa thấy chương trình`}</h2>
+          <p style={{ margin: '4px 0 0', fontSize: 15, lineHeight: 1.5, ...mute }}>{seen
+            ? `${shown} dòng đang hiện trên link.${d.usual ? ' Tiệm chưa có giá nên các con số tính theo giá ví dụ. Vui lòng nhập giá thật ở phần bên dưới.' : d.link === 'auto' ? ' Giá lấy từ menu, vui lòng kiểm tra rồi bấm “Xác nhận giá”.' : ''}`
+            : `Bấm một lần là ${shown} dòng bên dưới hiện trên link, không cần chọn từng dòng.`}</p>
+        </div>
+        <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
+          {!seen && <button type="button" disabled={!!busy} style={{ ...solid, opacity: busy ? 0.6 : 1 }} onClick={() => void onSend(true, { nums, off, text })}>{busy === 'send' ? 'Đang hiện…' : `Hiện cho chủ ${word}`}</button>}
+          {d.link === 'auto' && !d.usual && <button type="button" disabled={!!busy} style={plain} onClick={() => void onSend(true, { nums, off, text })}>Xác nhận giá</button>}
+          {seen && shareLink}
+          {seen && <button type="button" disabled={!!busy} style={plain} onClick={() => void onSend(false)}>Ẩn khỏi link</button>}
+        </div>
+      </section>
       <ol style={{ listStyle: 'none', margin: 0, padding: 0, display: 'grid', gridTemplateColumns: `repeat(${phone ? 2 : 4}, minmax(0, 1fr))`, gap: 8 }}>
         {STEPS.map((s, i) => {
           const past = i < at || d.stage === 'running'; const now = i === at && d.stage !== 'running';
@@ -334,7 +341,7 @@ export function TeamPlaysView({ d, err, busy, shareLink, onSave, onZips, onSend,
       {d.ask && <div role="status" style={{ ...card, borderColor: 'var(--ink-warn)', fontSize: 16, lineHeight: 1.5 }}><b>{d.ask.by} muốn điều chỉnh:</b> “{d.ask.note}”<br /><span style={mute}>Sau khi chỉnh sửa, bấm Lưu để khách thấy bản mới trên link.</span></div>}
       {err && <div role="alert" style={{ color: 'var(--ink-bad)', fontSize: 16, fontWeight: 600 }}>{err}</div>}
       <div role="tablist" style={{ display: 'flex', gap: phone ? 14 : 28, borderBottom: '1px solid var(--line)', overflowX: 'auto' }}>
-        {([['read', 'Nội dung chương trình'], ['client', 'Khách sẽ thấy'], ['do', 'Triển khai']] as const).map(([k, l]) => (
+        {([['read', phone ? 'Nội dung' : 'Nội dung chương trình'], ['client', 'Chủ sẽ thấy'], ['do', 'Triển khai']] as const).map(([k, l]) => (
           <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)} style={{ font: 'inherit', fontSize: phone ? 15 : 16, fontWeight: tab === k ? 700 : 500, minHeight: 48, padding: 0, background: 'none', border: 0, borderBottom: `3px solid ${tab === k ? 'var(--ink-link)' : 'transparent'}`, color: tab === k ? 'inherit' : 'var(--c94a3b8)', cursor: 'pointer', whiteSpace: 'nowrap' }}>{l}</button>
         ))}
       </div>
@@ -379,10 +386,10 @@ export function TeamPlaysView({ d, err, busy, shareLink, onSave, onZips, onSend,
         : <div style={{ ...card, fontSize: 16 }}>Chưa có nội dung để xem.</div>)}
       {tab === 'do' && setup}
 
-      {(dirty || (!d.ready && tab === 'read')) && (
+      {dirty && (
         <div style={{ position: 'sticky', bottom: 12, zIndex: 5, ...card, padding: '10px 14px', display: 'flex', gap: 12, alignItems: 'center', boxShadow: '0 8px 24px rgba(0,0,0,.25)' }}>
-          <span style={{ fontSize: 15, marginRight: 'auto' }}>{dirty ? 'Chưa lưu' : 'Kiểm tra giá rồi bấm Lưu'}</span>
-          {dirty && <button type="button" style={plain} onClick={() => { setNums(d.nums); setOff(d.off); setText(d.text); setDirty(false); }}>Hủy</button>}
+          <span style={{ fontSize: 15, marginRight: 'auto' }}>Chưa lưu</span>
+          <button type="button" style={plain} onClick={() => { setNums(d.nums); setOff(d.off); setText(d.text); setDirty(false); }}>Hủy</button>
           <button type="button" disabled={busy === 'save'} style={solid} onClick={() => void save()}>{busy === 'save' ? 'Đang lưu…' : 'Lưu'}</button>
         </div>
       )}

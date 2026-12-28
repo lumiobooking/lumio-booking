@@ -111,8 +111,11 @@ export function PlanLinkView({ api, vi, langToggle }: { api: ReviewApi; vi: bool
   useEffect(() => {
     if (!api.programsView) return;
     let live = true;
-    api.programsView().then((r) => { if (live) { setPrograms(r?.programs ?? null); setPlays(r?.plays ?? null); } }).catch(() => undefined);
-    return () => { live = false; };
+    // rt734: a phone that lost the network for a moment must not lose the whole section
+    let again: ReturnType<typeof setTimeout> | undefined;
+    const load = (left: number) => { void api.programsView!().then((r) => { if (live) { setPrograms(r?.programs ?? null); setPlays(r?.plays ?? null); } }).catch(() => { if (live && left > 0) again = setTimeout(() => load(left - 1), 4000); }); };
+    load(2);
+    return () => { live = false; clearTimeout(again); };
   }, [api]);
   /** Asking who is approving: once per device, then remembered. */
   const [ask, setAsk] = useState<null | { run: (name: string) => void }>(null);
@@ -336,6 +339,14 @@ export function PlanLinkView({ api, vi, langToggle }: { api: ReviewApi; vi: bool
           )
         )}
 
+        {/* rt734: the phone opens on the plan; what waits for a yes is one tap away and says its full name */}
+        {phone && plays && tab !== 'programs' && (!plays.decision || plays.changed) && (
+          <button type="button" onClick={() => { pick('programs'); window.scrollTo({ top: 0 }); }} style={{ width: '100%', margin: '12px 0', padding: '10px 14px', minHeight: 56, display: 'flex', alignItems: 'center', gap: 12, textAlign: 'left', font: 'inherit', color: INK, background: D.warnBg, border: '1px solid #e6d6a8', borderRadius: 3, cursor: 'pointer' }}>
+            <span style={{ flex: 1, minWidth: 0 }}><b style={{ display: 'block', fontSize: 15, lineHeight: 1.35 }}>{T('Chương trình kéo khách', 'Client programs')}</b><span style={{ fontSize: 14, lineHeight: 1.4, color: SOFT }}>{plays.changed ? T('Vừa cập nhật, mời xem lại', 'Just updated, please look again') : T('Đang chờ anh/chị chọn và chốt', 'Waiting for you to choose')}</span></span>
+            <span style={{ fontSize: 14, fontWeight: 700, whiteSpace: 'nowrap' }}>{T('Xem', 'Open')} ›</span>
+          </button>
+        )}
+
         {!phone && (
           <div role="tablist" style={{ display: 'flex', gap: 32, marginTop: 10, overflowX: 'auto', scrollbarWidth: 'none' }}>
             {shownTabs.map((k) => {
@@ -362,7 +373,7 @@ export function PlanLinkView({ api, vi, langToggle }: { api: ReviewApi; vi: bool
       : k === 'cal' ? T(phone ? 'Lịch' : 'Lịch tháng', phone ? 'Calendar' : 'Calendar')
         : k === 'send' ? T(phone ? 'Gửi ảnh' : 'Gửi ảnh, video', phone ? 'Send' : 'Send photos')
         : k === 'hot' ? T(phone ? 'Mẫu hot' : 'Mẫu đang hot', 'Trending')
-          : k === 'programs' ? T(phone ? 'Ưu đãi' : 'Chương trình kéo khách', phone ? 'Offers' : 'Client programs')
+          : k === 'programs' ? T(phone ? 'Kéo khách' : 'Chương trình kéo khách', phone ? 'Programs' : 'Client programs')
             : T('Quảng cáo', 'Ads');
   }
 
@@ -740,7 +751,7 @@ export function PlanLinkView({ api, vi, langToggle }: { api: ReviewApi; vi: bool
             const on = tab === k;
             return (
               <button key={k} type="button" aria-current={on ? 'page' : undefined} onClick={() => { pick(k); window.scrollTo({ top: 0 }); }}
-                style={{ flex: 1, minHeight: 60, border: 0, background: 'transparent', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 3, font: 'inherit', fontSize: 12, fontWeight: 600, color: on ? ACCENT : SOFT, cursor: 'pointer' }}>
+                style={{ flex: 1, minHeight: 60, border: 0, background: 'transparent', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'flex-start', gap: 3, padding: '8px 2px 6px', minWidth: 0, font: 'inherit', fontSize: 12, lineHeight: 1.25, fontWeight: 600, color: on ? ACCENT : SOFT, cursor: 'pointer' }}>
                 <span style={{ minWidth: 22, height: 22, padding: '0 6px', borderRadius: 2, display: 'grid', placeItems: 'center', fontSize: 13, fontWeight: 700, background: on ? ACCENT : D.soft, color: on ? '#fff' : INK }}>
                   {k === 'todo' ? need : k === 'hot' ? (hot || '★') : k === 'cal' ? '▦' : k === 'send' ? '↑' : k === 'growth' ? '↗' : k === 'programs' ? '%' : ads?.currency === 'VND' ? '₫' : '$'}
                 </span>

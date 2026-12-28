@@ -594,7 +594,7 @@ export class ContentController {
 
   @Caps('marketing')
   @Post('programs/send')
-  sendProgramPlays(@CurrentUser() user: AuthenticatedUser, @Body() body: { on?: unknown }) { return this.playsOr().send(user, body?.on === true); }
+  sendProgramPlays(@CurrentUser() user: AuthenticatedUser, @Body() body: { on?: unknown; nums?: unknown; off?: unknown; text?: unknown }) { return this.playsOr().send(user, body?.on === true, body ?? {}); }
 
   @Caps('marketing')
   @Post('programs/trade')
@@ -612,6 +612,11 @@ export class ContentController {
   @Caps('marketing')
   @Post('programs/line')
   switchProgramLine(@CurrentUser() user: AuthenticatedUser, @Body() body: Record<string, unknown>) { return this.playsOr().switchLine(user, body ?? {}); }
+
+  // rt734: every line the owner agreed to, in one press
+  @Caps('marketing')
+  @Post('programs/lines')
+  switchProgramLines(@CurrentUser() user: AuthenticatedUser) { return this.playsOr().switchAll(user); }
 
   @Caps('marketing')
   @Post('programs/neighbors')

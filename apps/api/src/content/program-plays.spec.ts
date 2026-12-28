@@ -206,11 +206,12 @@ describe('rt712 service', () => {
     await expect(svc.runPlay({ ...owner('a'), role: UserRole.STAFF }, {})).rejects.toBeInstanceOf(ForbiddenException);
   });
 
-  it('the price comes from the menu, but nothing is sent before a person saved it', async () => {
+  it('the price comes from the menu; nothing is shown before a person presses, and one press saves and shows (rt734)', async () => {
     const p: any = await svc.getForUser(team('a'));
     expect(p.nums.main).toMatchObject({ name: 'Gel X full set', cents: 7000 });
-    await expect(svc.send(team('a'), true)).rejects.toBeInstanceOf(BadRequestException);
-    expect(await svc.viewForLink('a')).toBeNull();
+    expect(await svc.viewForLink('a')).toBeNull(); const kept = store.get('a:client_plays');
+    await svc.send(team('a'), true, { nums: { ...p.nums, pct: 55 } }); expect(store.get('a:client_plays')).toMatchObject({ sent: true, ready: true, nums: { pct: 55, main: { cents: 7000 } } }); expect((await svc.viewForLink('a'))!.plays.length).toBeGreaterThan(5);
+    if (kept) store.set('a:client_plays', kept); else store.delete('a:client_plays');
   });
 
   it('save → send → the owner says yes → setup → run; the old table steps aside', async () => {

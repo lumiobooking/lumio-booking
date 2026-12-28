@@ -1,4 +1,4 @@
-import { BadRequestException, ForbiddenException, Injectable, NotFoundException, Optional } from '@nestjs/common';
+import { BadRequestException, HttpException, ForbiddenException, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { UserRole } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { AuthenticatedUser, resolveTenantScope } from '../common/tenant/tenant-context';
@@ -239,15 +239,21 @@ export class ProgramPlaysService {
     };
   }
 
+  /** What the team typed, laid over what is stored. Ready = the shop's own price is there; without it the link reads at a usual one (rt733). */
+  private edited(user: AuthenticatedUser, s: Shop, c: PlaysConfig, b: Record<string, unknown>): { config: PlaysConfig; stop: string | null } {
+    const after = cleanPlays({ ...c, nums: { ...c.nums, ...((b.nums ?? {}) as object), lv: { ...((b.nums as Row)?.lv ?? c.nums.lv), own: !!(b.nums as Row)?.lv || c.nums.lv.own } }, off: b.off ?? c.off, text: b.text ?? c.text, ask: null, updatedAt: new Date().toISOString(), updatedBy: user.email ?? user.userId }, s.trade, s.currency);
+    const u = withUsual(after, s.trade, s.currency);
+    return { config: { ...after, ready: !u.usual }, stop: blockers(s.trade, s.currency, u.config)[0] ?? null };
+  }
+
   async save(user: AuthenticatedUser, body: unknown) {
     const tenantId = this.team(user); const s = await this.shop(tenantId); this.needGroup(s);
     const b = (body && typeof body === 'object' ? body : {}) as Record<string, unknown>;
     // Only what the team may write. The owner's answer, the ticks and the run have their own doors.
     const next = await this.change(tenantId, s, (c) => {
-      const after = { ...c, nums: { ...c.nums, ...((b.nums ?? {}) as object), lv: { ...((b.nums as Row)?.lv ?? c.nums.lv), own: !!(b.nums as Row)?.lv || c.nums.lv.own } }, off: (b.off ?? c.off) as string[], text: (b.text ?? c.text) as PlaysConfig['text'], ready: true, ask: null, updatedAt: new Date().toISOString(), updatedBy: user.email ?? user.userId };
-      const stop = c.sent ? blockers(s.trade, s.currency, cleanPlays(after, s.trade, s.currency)) : [];
-      if (stop.length) throw new BadRequestException(`Khách đang xem link nên hệ thống chưa thể lưu. ${stop[0]}`);
-      return after;
+      const { config, stop } = this.edited(user, s, c, b);
+      if (c.sent && stop) throw new BadRequestException(`Khách đang xem link nên hệ thống chưa thể lưu. ${stop}`);
+      return config;
     });
     await this.audit(tenantId, user.userId, 'client_plays.saved', { off: next.off, edited: Object.keys(next.text) });
     return this.page(tenantId, s);
@@ -286,16 +292,16 @@ export class ProgramPlaysService {
   }
 
   /** Show it on the client's link, or take it off. The old table steps aside the first time. */
-  async send(user: AuthenticatedUser, on: boolean) {
+  async send(user: AuthenticatedUser, on: boolean, body: unknown = {}) {
     const tenantId = this.team(user); const s = await this.shop(tenantId); this.needGroup(s);
-    const sure = !on || (await this.tradeFor(tenantId, s, await this.read(tenantId, s))).sure;
+    const saved = await this.read(tenantId, s); const sure = !on || (await this.tradeFor(tenantId, s, saved)).sure; const b = { ...((body && typeof body === 'object' ? body : {}) as Record<string, unknown>) };
+    if (on && !b.nums && !saved.ready) { const g = playGroup(s.trade); b.nums = (await this.forShop(tenantId, s, saved, await this.menu(tenantId, g === 'FOOD' || g === 'CAFE'), await salonDay(this.prisma, tenantId, new Date()))).config.nums; }
     await this.change(tenantId, s, (c) => {
       if (!on) return { ...c, sent: false };
       if (!sure) throw new BadRequestException('Xác nhận ngành của tiệm trước để khách nhận đúng chương trình.');
-      if (!c.ready) throw new BadRequestException('Vui lòng kiểm tra giá của tiệm và bấm Lưu trước.');
-      const stop = blockers(s.trade, s.currency, c);
-      if (stop.length) throw new BadRequestException(stop[0]);
-      return { ...c, sent: true, sentAt: new Date().toISOString() };
+      // rt734: one press — what is on the screen is saved and shown together
+      const { config, stop } = this.edited(user, s, c, b); if (stop) throw new BadRequestException(stop);
+      return { ...config, ask: c.ask, sent: true, sentAt: new Date().toISOString() };
     });
     await this.closeOld(tenantId); // sent: this page took its place · hidden: nothing is left standing in
     await this.audit(tenantId, user.userId, on ? 'client_plays.sent' : 'client_plays.hidden', {});
@@ -374,8 +380,32 @@ export class ProgramPlaysService {
   /** Start one agreed line, or stop it. The write goes through the feature's own service. */
   async switchLine(user: AuthenticatedUser, body: { key?: unknown; on?: unknown }) {
     const tenantId = this.team(user); const s = await this.shop(tenantId); this.needGroup(s);
-    const key = String(body?.key ?? ''); const on = body?.on === true; const today = await salonDay(this.prisma, tenantId, new Date());
-    const c = await this.read(tenantId, s); if (!c.board) throw new BadRequestException('Tiệm này đang dùng bộ chương trình trước.');
+    const c = await this.read(tenantId, s); const today = await salonDay(this.prisma, tenantId, new Date()); const on = body?.on === true;
+    await this.turn(user, tenantId, s, c, String(body?.key ?? ''), on, today, on ? (await this.forShop(tenantId, s, c, [], today)).road : null);
+    return this.page(tenantId, s);
+  }
+  /**
+   * rt734 — everything the owner said yes to, in one press. Each line passes the same checks as when it is pressed alone;
+   * one that cannot start yet stays off and says why. Nothing the owner did not choose is touched.
+   */
+  async switchAll(user: AuthenticatedUser) {
+    const tenantId = this.team(user); const s = await this.shop(tenantId); this.needGroup(s);
+    const c = await this.read(tenantId, s); const today = await salonDay(this.prisma, tenantId, new Date());
+    if (!c.sent || !c.decision?.picks?.length) throw new BadRequestException('Khách chưa chốt chương trình.');
+    const road = (await this.forShop(tenantId, s, c, [], today)).road; const plays = this.playsOf(s, c, today);
+    // points first: the neighbours' gift and the invitation are paid in points
+    const first = ['pts', 'hood']; const keys = [...first.filter((k) => c.decision!.picks!.includes(k)), ...c.decision.picks.filter((k) => !first.includes(k))];
+    const skipped: { title: string; why: string }[] = []; let on = 0;
+    for (const key of keys) {
+      const p = plays.find((x) => x.key === key); if (p && p.board?.how !== 'switch') continue;
+      if (c.run[key] && !c.run[key].to && p && (await this.statesOf(tenantId, s, c, plays, today))[key] === 'on') continue;
+      try { await this.turn(user, tenantId, s, c, key, true, today, road); on += 1; }
+      catch (e) { if (!(e instanceof HttpException)) throw e; skipped.push({ title: p?.title ?? 'Một phần khách đã chọn', why: e.message }); }
+    }
+    return { ...(await this.page(tenantId, s)), bulk: { on, skipped } };
+  }
+  private async turn(user: AuthenticatedUser, tenantId: string, s: Shop, c: PlaysConfig, key: string, on: boolean, today: string, road: Road | null) {
+    if (!c.board) throw new BadRequestException('Tiệm này đang dùng bộ chương trình trước.');
     const plays = this.playsOf(s, c, today); const play = on ? this.agreed(s, c, key) : plays.find((p) => p.key === key);
     if (play?.board?.how !== 'switch') throw new BadRequestException('Chương trình này cần mở đúng mục để bật.');
     const state = (await this.statesOf(tenantId, s, c, plays, today))[key];
@@ -383,7 +413,7 @@ export class ProgramPlaysService {
     if (on && play.loss) throw new BadRequestException(play.loss);
     if (on && play.board.thin) throw new BadRequestException(`${play.board.thin}. Vui lòng kiểm tra giá, phần chia cho thợ và vật tư.`);
     // rt723: a reward counted by visits, where nobody marks a visit, would never come — or go to the wrong person
-    if (on) { const need = (await this.forShop(tenantId, s, c, [], today)).road; const k = need?.blocked[key]; if (k && HOLDS.includes(k)) throw new BadRequestException(`Cần chuẩn bị trước: ${need!.needs.find((n: Need) => n.key === k)?.vi ?? ''}.`); }
+    if (on) { const k = road?.blocked[key]; if (k && HOLDS.includes(k)) throw new BadRequestException(`Cần chuẩn bị trước: ${road!.needs.find((n: Need) => n.key === k)?.vi ?? ''}.`); }
     if (on ? state !== 'on' : state === 'on') await this.write(user, tenantId, s, c, plays, key, on, today);
     await this.change(tenantId, s, (now) => {
       const run = { ...now.run }; const r = run[key];
@@ -391,7 +421,6 @@ export class ProgramPlaysService {
       return { ...now, run };
     });
     await this.audit(tenantId, user.userId, on ? 'client_plays.line_on' : 'client_plays.line_off', { key });
-    return this.page(tenantId, s);
   }
   private async write(user: AuthenticatedUser, tenantId: string, s: Shop, c: PlaysConfig, plays: Play[], key: string, on: boolean, today: string) {
     const v = c.nums.lv; const vn = s.currency === 'VND'; const set = this.settings; const line = plays.find((p) => p.key === key); const main = isBeauty(s.trade) ? s.trade : 'NAIL';

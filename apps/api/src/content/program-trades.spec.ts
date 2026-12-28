@@ -95,6 +95,21 @@ describe('rt732 service: switched on line by line, one tenant at a time', () => 
       for (const key of want.filter((x: string) => x !== 'pts' && x !== 'hood')) { const r: any = await svc.switchLine(team(t), { key, on: false }); expect([t, key, r.board.on[key]]).toEqual([t, key, 'off']); }
     }
   });
+  it('rt734 one press shows it, one press switches on all the owner chose and nothing else', async () => {
+    for (const t of ALL) {
+      const id = `all${t}`; const p = await open(id, t); await expect(svc.switchAll(team(id))).rejects.toThrow(/chưa chốt/); const all = p.plays.filter((x: any) => x.board.how === 'switch' && !x.board.thin).map((x: any) => x.key); const left = all[all.length - 1];
+      await yes(id, p.plays.map((x: any) => x.key).filter((k: string) => k !== left)); const r: any = await svc.switchAll(team(id));
+      expect([t, r.bulk]).toEqual([t, { on: all.length - 1, skipped: [] }]); expect([t, all.filter((k: string) => r.board.on[k] !== 'on')]).toEqual([t, [left]]); expect([t, !!r.run[left]]).toEqual([t, false]);
+      expect((await svc.switchAll(team(id)) as any).bulk).toEqual({ on: 0, skipped: [] });
+    }
+    await expect(svc.switchAll({ userId: 'o', role: UserRole.SALON_ADMIN, tenantId: 'allNAIL' } as any)).rejects.toBeInstanceOf(ForbiddenException);
+  });
+  it('rt734 a line that cannot start says why and the rest go on; the other shop is untouched', async () => {
+    const p = await open('m', 'NAIL'); await open('n', 'NAIL'); await yes('m', p.plays.map((x: any) => x.key));
+    // the price moved for the lines that hang on it: those wait for a new yes
+    const c = store.get('m:client_plays'); store.set('m:client_plays', { ...c, nums: { ...c.nums, main: { ...c.nums.main, cents: 9000 } } }); const r: any = await svc.switchAll(team('m'));
+    expect(r.bulk.on).toBeGreaterThan(5); expect(r.bulk.skipped.length).toBeGreaterThan(0); expect(r.bulk.skipped.every((x: any) => /đã thay đổi/.test(x.why) && x.title)).toBe(true); expect([...store.keys()].filter((k) => k.startsWith('n:')).sort()).toEqual(['n:client_plays', 'n:industry']);
+  });
   it('what clients then read is of that trade, and only at that shop', async () => {
     const h = await open('h', 'HAIR'); await open('x', 'NAIL'); await yes('h', h.plays.map((x: any) => x.key)); for (const key of ['pts', 'hood', 'off', 'art', 'try1', 'redo', 'fix', 'birth']) await svc.switchLine(team('h'), { key, on: true });
     const o = cleanOffers(store.get('h:new_client_offers')); expect(o.trade).toBe('HAIR'); const pub = publicOffers(o, { busy: false, tryUsed: 0, gift: store.get('h:first_visit_discount').gift })!; expect([pub.gift, pub.art!.gift, pub.kit.main.en, pub.kit.try.title.en]).toEqual(['Free conditioning treatment', 'Free styling finish', 'With your color', 'Try your color on one strand']);

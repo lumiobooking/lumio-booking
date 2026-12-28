@@ -52,7 +52,7 @@ export function HeadCard({ p, g, lang, tag, cost, flat = false, brief = false, c
   const c = playColor(p, g);
   return (
     <div style={{ background: flat ? 'var(--c111827)' : '#fff', borderRadius: 14, overflow: 'hidden', display: 'flex', flexDirection: 'column', minWidth: 0, ...(flat ? { border: '1px solid var(--line)' } : {}) }}>
-      <div lang={lang} style={{ background: c, color: '#fff', padding: '14px 18px', minHeight: brief ? 0 : 116, display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: 10 }}>
+      <div lang={lang} style={{ background: c, color: '#fff', padding: '14px 18px', minHeight: brief ? 0 : 124, display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: 10 }}>
         <div style={{ fontSize: 20, lineHeight: 1.2, fontWeight: 700 }}>{p.head}</div>
         <div style={{ fontSize: 14, lineHeight: 1.35 }}>{p.sub}</div>
       </div>

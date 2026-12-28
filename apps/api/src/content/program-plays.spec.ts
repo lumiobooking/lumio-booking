@@ -103,15 +103,15 @@ describe('rt713 clients in the first 7 days', () => {
     }
   });
   it('the approved nail numbers: a free manicure for the friend still pays both technicians', () => {
-    const p = plays('NAIL', 'USD', { main: main(7500, 75), side: main(2500, 30), pct: 60 });
+    const p = plays('NAIL', 'USD', { main: main(7500, 75), side: main(2500, 30), pct: 60, ads: 2000 });
     expect(p.find((x) => x.key === 'duo')!.worst).toContain('thu $75, trả thợ $60, còn $15');
     expect(p.find((x) => x.key === 'fix')!.worst).toContain('thu $10, trả thợ $6, còn $4');
     expect(p.find((x) => x.key === 'now')!.worst).toContain('tối đa $20 một ngày, 7 ngày là $140. Khoảng 5 khách là đủ bù');
   });
   it('a gift that costs more than the visit brings cannot go out; no ads means no ads sentence and no ads task', () => {
     expect(blockers('NAIL', 'USD', cfg('NAIL', 'USD', { side: main(7000) })).join()).toMatch(/rủ bạn đang lỗ/);
-    const now = plays('HAIR', 'USD', { ads: 0 }).find((x) => x.key === 'now')!;
-    expect([now.worst.includes('Không chạy quảng cáo'), now.tasks.some((x) => x.key === 'ads')]).toEqual([true, false]);
+    const now = plays('HAIR').find((x) => x.key === 'now')!; // rt715: nobody has agreed to an ad yet, so none is the start
+    expect([now.worst.includes('Chưa tính quảng cáo trả tiền'), now.tasks.some((x) => x.key === 'ads')]).toEqual([true, false]);
   });
   it('a clinic\'s three give nothing away and promise nothing', () => {
     const r = plays('DENTAL').filter((p) => p.kind === 'rush');

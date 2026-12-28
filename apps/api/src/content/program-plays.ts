@@ -29,7 +29,7 @@ const GROUP: Record<string, PlayGroup> = { NAIL: 'NAIL', HAIR: 'HAIR', LASH: 'LA
 export const playGroup = (trade: string): PlayGroup | null => GROUP[String(trade ?? '').toUpperCase()] ?? null;
 
 export interface Priced { name: string; cents: number; min: number; /** the menu heading it sits under */ cat?: string }
-export interface PlayNums { main: Priced | null; side: Priced | null; pct: number; gift: number; cardPay: number; cardKeep: number; /** the most the owner agrees to spend on ads a day in the first 7 days; 0 = none */ ads: number }
+export interface PlayNums { main: Priced | null; side: Priced | null; pct: number; gift: number; cardPay: number; cardKeep: number; /** the most the owner agrees to spend on ads a day in the first 7 days; 0 = none (rt715: the start value, a paid ad is put to the owner on its own) */ ads: number }
 export type Editable = 'title' | 'head' | 'sub' | 'rules';
 export const EDITABLE: { key: Editable; max: number }[] = [{ key: 'title', max: 80 }, { key: 'head', max: 70 }, { key: 'sub', max: 180 }, { key: 'rules', max: 320 }];
 
@@ -88,7 +88,7 @@ const START: Record<PlayGroup, { pct: number; us: [number, number, number]; vn: 
 };
 export function startNums(g: PlayGroup, currency: string): PlayNums {
   const s = START[g]; const [gift, cardPay, cardKeep] = isVnd(currency) ? s.vn : s.us;
-  return { main: null, side: null, pct: s.pct, gift, cardPay, cardKeep, ads: isVnd(currency) ? 200_000 : 2000 };
+  return { main: null, side: null, pct: s.pct, gift, cardPay, cardKeep, ads: 0 };
 }
 
 /** Lines that carry the right word but are not the service itself. */
@@ -268,7 +268,7 @@ export function buildPlays(trade: string, currency: string, nums: PlayNums, text
     const goods = g === 'FOOD' ? 0.3 : 0.25; const late = m(vn ? 50_000 : 1000); const week = nums.ads * 7;
     /** What one visit leaves; at a hair salon the walk-in is a blowout, not a color. */
     const one = dental ? P : food ? P * (1 - goods) : (g === 'HAIR' ? S : P) * (1 - pay);
-    const ads = nums.ads > 0 ? `Quảng cáo tối đa ${m(nums.ads)} một ngày, 7 ngày là ${m(week)}.${one > 0 ? ` Khoảng ${Math.ceil(week / one)} khách là đủ bù khoản này${dental ? ', chưa trừ chi phí khám' : food ? ', chưa trừ tiền công' : ', chưa trừ vật tư'}.` : ''}` : 'Không chạy quảng cáo, chỉ đăng bài.';
+    const ads = nums.ads > 0 ? `Quảng cáo tối đa ${m(nums.ads)} một ngày, 7 ngày là ${m(week)}.${one > 0 ? ` Khoảng ${Math.ceil(week / one)} khách là đủ bù khoản này${dental ? ', chưa trừ chi phí khám' : food ? ', chưa trừ tiền công' : ', chưa trừ vật tư'}.` : ''}` : 'Chưa tính quảng cáo trả tiền. Nếu cần, Lumio trình riêng để anh/chị duyệt.';
     const eat = (take: number, dishes: number) => `thu ${m(take)}, nguyên liệu khoảng ${ab(dishes * P * goods)}, còn khoảng ${ab(Math.max(0, take - dishes * P * goods))}, chưa trừ tiền công`;
     const put = (key: 'now' | 'duo' | 'fix', p: Pick<Play, 'title' | 'head' | 'sub' | 'cta' | 'why' | 'worst' | 'rules' | 'say' | 'tasks'> & { loss?: string | null }) =>
       add({ key, type: 1, kind: 'rush', big: '', when: key === 'now' ? 'Ngay hôm nay' : key === 'duo' ? 'Trong 3 ngày' : 'Trong 7 ngày', ...p });

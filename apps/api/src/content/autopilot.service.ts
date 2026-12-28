@@ -25,6 +25,7 @@ import { INDUSTRY_KEY, resolveIndustry } from '../common/industry';
 import { folderHint, hintFlags, hintOf, isHintFlag, isBeforeDir, movedFlags } from './bin-hint';
 import { stripFlags } from './no-flags';
 import { LANG_NAME, inLanguage, wrongLanguage, nameNote } from './lang-guard';
+import { fetchPicture } from './fb-tiles';
 import { SERVER_WAIT_MS, loadDrawer, serverLooks, type Drawer, type Look } from './design-server';
 import { cleanAlbum, cleanBeforeAfter } from './text-album';
 import { MusicLibraryService } from './music-library.service';
@@ -111,7 +112,10 @@ export class AutopilotService {
     @Optional() private readonly music?: MusicLibraryService,
     /** rt658: Lumio's own Drive — a copy of every file sent in is filed there by the machine, nobody makes folders */
     @Optional() private readonly drive?: GoogleDriveService,
-  ) {}
+  ) {
+    // rt717: the publisher asks here for a post's pictures laid out for Facebook (this service depends on it, not the other way round)
+    if (this.publish) this.publish.layoutForFacebook = (post) => this.facebookAlbum(post);
+  }
 
   private get db(): Row { return this.prisma as Row; }
 
@@ -1026,6 +1030,75 @@ export class AutopilotService {
     for (const [i, key] of looks.entries()) await put(await drawer.draw(key, 'feed', bufs, words), `cover-${i + 1}.jpg`, i, {});
     await this.audit.log({ tenantId, userId: null, action: 'autopilot.designed', resourceType: 'scheduled_post', resourceId: String(r.id), metadata: { kind: 'photo', by: 'server', looks: looks.map((l: Look) => (typeof l === 'string' ? l : String(l.key))) } }).catch(() => undefined);
     return true;
+  }
+
+  /**
+   * rt717 — ONE POST'S PICTURES, LAID OUT FOR FACEBOOK'S GRID, as it is sent.
+   * Three photos: the look the post carries is set again on a 2:3 page (the
+   * tile's own shape) and its other photos are cut from the shop's ORIGINALS
+   * at 2:3, so nothing is lost in the grid and the picture fills the screen
+   * when it is opened. A before/after album likewise; the four sheets of an
+   * album of words go square. A picture someone put on the post by hand is
+   * never replaced: null means "send what the post holds". Only this salon's
+   * own files are read; nothing is stored and no AI is asked.
+   */
+  async facebookAlbum(post: { tenantId: string; media: unknown; designSpec?: unknown }): Promise<(Buffer | null)[] | null> {
+    const drawer = this.getDrawer(); const spec = (post.designSpec ?? {}) as Record<string, unknown>; const tenantId = String(post.tenantId);
+    const media = (Array.isArray(post.media) ? post.media : []) as { url: string; kind: string }[];
+    if (!drawer || spec.kind !== 'photo' || media.length < 3 || media.length > 4 || media.some((m) => m?.kind !== 'image')) return null;
+    const accent = /^#[0-9a-f]{6}$/i.test(String(spec.accent)) ? String(spec.accent) : '#5B3FD9';
+    const signed = { salon: String(spec.salon ?? ''), accent, sig: spec.sig as { voice?: string; paper?: string } | undefined };
+    const albumWords = { ...signed, industry: typeof spec.industry === 'string' ? spec.industry : undefined };
+    const seal = async (b: Buffer) => { const mark = drawer.seal ? await this.logoOf(tenantId).catch(() => null) : null; return mark && drawer.seal ? drawer.seal(b, mark.buf).catch(() => b) : b; };
+    const want = Array.isArray(spec.assetIds) ? (spec.assetIds as string[]).map(String) : [];
+    const mine = spec.cover === media[0].url; // the machine's own first sheet is still on the post
+    const album = cleanAlbum(spec.text);
+    if (album && !want.length) {
+      if (!drawer.textAlbum || !mine || media.length !== 4) return null;
+      const sheets = await drawer.textAlbum(album as unknown as Record<string, unknown>, albumWords, 'square');
+      return sheets.length === 4 ? sheets : null;
+    }
+    if (media.length !== 3) return null;
+    const assets: Row[] = want.length ? await this.db.autopilotAsset.findMany({ where: { tenantId, id: { in: want } }, select: { id: true, mediaType: true, url: true, framing: true } }).catch(() => []) : [];
+    const photos = want.map((id) => assets.find((a) => String(a.id) === id)).filter((a): a is Row => !!a && a.mediaType !== 'video');
+    const read = async (a: Row): Promise<Buffer> => {
+      const b = await this.bytesOf({ id: String(a.id), tenantId }); const parts: Buffer[] = []; let size = 0;
+      for await (const c of b.stream) { size += (c as Buffer).length; if (size > 30_000_000) throw new Error('photo too large'); parts.push(c as Buffer); }
+      return Buffer.concat(parts);
+    };
+    const putRight = async (b: Buffer) => (drawer.fix ? drawer.fix(b).catch(() => b) : b);
+    const ba = cleanBeforeAfter(spec.ba);
+    if (ba) {
+      if (!drawer.beforeAfter || !mine || photos.length < 2) return null;
+      const sheets = await drawer.beforeAfter(ba as unknown as Record<string, unknown>, albumWords, await read(photos[0]), await read(photos[1]), 'tall');
+      if (sheets.length !== 3) return null;
+      sheets[1] = await seal(sheets[1]); return sheets;
+    }
+    // which of the drawn looks the post carries now; none of them → its cover was put there by a person
+    const rendered = Array.isArray(spec.rendered) ? (spec.rendered as unknown[]) : [];
+    const at = rendered.length > 1 ? rendered.indexOf(media[0].url) : mine || rendered[0] === media[0].url ? 0 : -1;
+    const o = at >= 0 && Array.isArray(spec.options) ? (spec.options as { recipe?: unknown; template?: unknown; data?: unknown }[])[at] : undefined;
+    const look: Look | null = !o || o.template || typeof o.recipe !== 'string' ? null : o.data && typeof o.data === 'object' ? (o.data as Record<string, unknown>) : o.recipe;
+    if (!look || !photos.length || !drawer.has(look, photos.length)) return null;
+    // a browser draws from the photo put right, the API from the photo as shot (rt612): each picture is cut from whichever
+    // the post shows now, so what goes to Facebook has the colours that were approved
+    const shot: Buffer[] = []; const bufs: Buffer[] = []; for (const a of photos.slice(0, 4)) { const b = await read(a); shot.push(b); bufs.push(await putRight(b)); }
+    const words = { ...signed, headline: String(spec.headline ?? ''), sub: String(spec.sub ?? ''), link: String(spec.link ?? ''), focus: Array.isArray(spec.focus) ? spec.focus as [number, number] : undefined, occasion: typeof spec.occasion === 'string' ? spec.occasion : undefined, lang: typeof spec.lang === 'string' ? spec.lang : undefined };
+    const out: (Buffer | null)[] = [null, null, null]; let asShot = false;
+    for (const i of [1, 2]) {
+      const a = photos[i]; if (!a || !bufs[i] || photos.length !== media.length || !drawer.recut) continue;
+      const f = cleanFraming(a.framing); const focus = f ? [Math.round(f.fx * 100) / 100, Math.round(f.fy * 100) / 100] as [number, number] : undefined;
+      // only when the post still shows THIS photo (someone may have swapped it), and only when 2:3 keeps nearly all of it
+      try {
+        const stored = await fetchPicture(media[i].url); if (!stored) continue;
+        const from = await drawer.recut(bufs[i], stored, focus) ? bufs[i] : bufs[i] !== shot[i] && await drawer.recut(shot[i], stored, focus) ? shot[i] : null;
+        if (!from) continue;
+        if (from !== bufs[i]) asShot = true;
+        out[i] = await drawer.slide(from, focus, signed.salon, 'tall');
+      } catch { /* the stored picture goes */ }
+    }
+    out[0] = await seal(await drawer.draw(look, 'tall', asShot ? shot : bufs, words));
+    return out;
   }
 
   /** The model call, as a field so a test can stand in for it. */

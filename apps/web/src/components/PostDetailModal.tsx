@@ -3,6 +3,7 @@
 import { needsApproval } from '../lib/approval';
 import { DesignHint, type HintBody } from './DesignHint';
 import { DesignFix } from './DesignFix';
+import { FacebookGrid, hasFacebookGrid } from './FacebookView';
 import type { FixResult } from '../lib/design-fix';
 import { staleBuild } from '../lib/build-check';
 import { useEffect, useState, type ReactNode } from 'react';
@@ -108,7 +109,7 @@ const fmtWall = (w: string, vi: boolean) => {
 };
 
 export function PostDetailModal({
-  post, vi, salonTz, onClose, onEdit, onPublish, onPublishWithout, onCancel, onRedesign, onRewrite, onDesign, onHint, onFix, onChoose, onApprove, turn, onSkip, busy,
+  post, vi, salonTz, onClose, onEdit, onPublish, onPublishWithout, onCancel, onRedesign, onRewrite, onDesign, onHint, onFix, onChoose, onApprove, turn, onSkip, onFacebookView, busy,
 }: {
   post: DetailPost;
   vi: boolean;
@@ -136,6 +137,8 @@ export function PostDetailModal({
   onRewrite?: ((ask: string) => Promise<string | null>) | null;
   /** rt606: use another of the drawn design options for this post */
   onChoose?: ((opt: number) => Promise<string | null>) | null;
+  /** rt717: the pictures as Facebook will be sent them (its grid, and opened large) */
+  onFacebookView?: (() => Promise<string[]>) | null;
   busy?: boolean;
 }) {
   // rt604: every picture of the post can be looked at, one at a time, and the wide one Google gets
@@ -147,6 +150,10 @@ export function PostDetailModal({
   const [rw, setRw] = useState<{ open: boolean; ask: string; busy: boolean; note: string; bad: boolean }>({ open: false, ask: '', busy: false, note: '', bad: false });
   // rt710: the approval's own answer
   const [ok, setOk] = useState<{ busy: boolean; note: string }>({ busy: false, note: '' });
+  // rt717: the post as Facebook shows it — asked for, never fetched by itself; gone when the post's pictures change
+  const [fb, setFb] = useState<{ busy: boolean; pictures?: string[]; note?: string }>({ busy: false });
+  const mediaKey = (post.media ?? []).map((m) => m.url).join('|');
+  useEffect(() => { setFb({ busy: false }); }, [mediaKey]);
   // rt679: which channel's text is being read
   const [seeCh, setSeeCh] = useState<string | null>(null);
   // rt605: this window draws the new design itself, so it needs the designer's typefaces
@@ -222,6 +229,8 @@ export function PostDetailModal({
         <div style={{ background: 'var(--c0f172a)', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 8, padding: 10, minHeight: mobile ? 200 : 360, minWidth: 0 }}>
           {post.mediaPurged ? (
             <div style={{ color: 'var(--c64748b)', fontSize: 12, textAlign: 'center', padding: 20 }}>{T('File đã được dọn sau khi đăng — bài trên trang vẫn còn.', 'Files were cleaned up after publishing — the post on the page is still there.')}</div>
+          ) : fb.pictures ? (
+            <FacebookGrid pictures={fb.pictures} vi={vi} maxHeight={mobile ? '40vh' : 'calc(94vh - 110px)'} />
           ) : cover ? (
             // The WHOLE picture, never cut: its height is held to the window, less the strip of pictures under it.
             cover.kind === 'video'
@@ -244,10 +253,21 @@ export function PostDetailModal({
               )}
             </div>
           )}
-          {!post.mediaPurged && post.wide && (
+          {onFacebookView && hasFacebookGrid(post) && (
+            <div style={{ display: 'grid', gap: 6, justifyItems: 'center' }}>
+              <button type="button" disabled={fb.busy}
+                onClick={async () => { if (fb.pictures) { setFb({ busy: false }); return; } setFb({ busy: true }); try { setFb({ busy: false, pictures: await onFacebookView() }); } catch (e) { setFb({ busy: false, note: e instanceof Error ? e.message : T('Chưa xem được, thử lại.', 'Could not load, try again.') }); } }}
+                style={{ minHeight: 40, padding: '0 16px', borderRadius: 10, border: '1px solid var(--c334155)', background: 'transparent', color: 'var(--cf1f5f9)', fontWeight: 600, fontSize: 13, cursor: fb.busy ? 'default' : 'pointer', fontFamily: 'inherit' }}>
+                {fb.busy ? T('Đang mở…', 'Opening…') : fb.pictures ? T('Quay lại từng hình', 'Back to single pictures') : T('Xem trên Facebook', 'See it on Facebook')}
+              </button>
+              {fb.pictures && <span style={{ fontSize: 12, color: 'var(--c94a3b8)' }}>{T('Bấm vào một hình để xem khi khách mở lớn.', 'Tap a picture to see it opened large.')}</span>}
+              {fb.note && <span role="alert" style={{ fontSize: 12, color: 'var(--ink-bad)' }}>{fb.note}</span>}
+            </div>
+          )}
+          {!post.mediaPurged && post.wide && !fb.pictures && (
             <div style={{ fontSize: 12, color: 'var(--c94a3b8)', lineHeight: 1.5, textAlign: 'center' }}>{T('Cùng một thiết kế, hai khổ: khổ dọc cho Facebook và Instagram, khổ ngang cho Google (Google cắt ảnh dọc).', 'One design in two sizes: tall for Facebook and Instagram, wide for Google.')}</div>
           )}
-          {!post.mediaPurged && frames.length > 1 && (
+          {!post.mediaPurged && frames.length > 1 && !fb.pictures && (
             <div role="tablist" aria-label={T('Các ảnh của bài', 'Pictures of this post')} style={{ display: 'flex', gap: 6, flexWrap: 'wrap', justifyContent: 'center' }}>
               {frames.map((m, i) => {
                 const on = frames[Math.min(sel, frames.length - 1)] === m;

@@ -116,7 +116,8 @@ export function pickBin(items: BinItem[], e: Pick<PlanEntry, 'pillar' | 'topic' 
   const seen = (o.recent ?? []).map(subjectKey).filter((k) => k.size >= 2);
   const shownBefore = (a: BinItem) => { const k = subjectKey(a.subject); return k.size >= 2 && seen.some((r) => sameSubject(k, r)) ? 1 : 0; };
   const video = /video|reel|clip/i.test(e.format);
-  const many = /album|carousel/i.test(e.format) ? 4 : 1;
+  // rt716: an album is three pictures, not four: the three-photo grid is the one Facebook shows without cutting (fb-tiles.ts)
+  const many = /album|carousel/i.test(e.format) ? 3 : 1;
   const want = wantedCategories(e);
   const rank = (c: string) => { const i = want.indexOf(c); return i < 0 ? want.length : i; };
   // rt594: what was shot FOR this day (its folder or file carries the date) comes first; then what shows the
@@ -174,7 +175,6 @@ export function pickBin(items: BinItem[], e: Pick<PlanEntry, 'pillar' | 'topic' 
   const lead = photos[0]; const dir = hintOf(lead.flags).label;
   const same = photos.slice(1).filter((a) => (dir && hintOf(a.flags).label === dir) || a.category === lead.category);
   const own = [lead, ...same].slice(0, set);
-  // a fourth picture only when it belongs with the others; otherwise fill to three, as before
   const album = own.length >= 3 ? own : [...own, ...photos.slice(1).filter((a) => !same.includes(a))].slice(0, 3);
   // rt633: never an album of TWO — Facebook shows two pictures as two narrow tiles and cuts each far harder than the
   // three- and four-picture grids (rt627); with only two to hand the post is one picture, and the other is kept for later

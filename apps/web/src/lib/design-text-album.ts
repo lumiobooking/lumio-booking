@@ -80,6 +80,8 @@ export function drawTextAlbumSlide(ctx: Ctx, W: number, H: number, album: TextAl
   // Anton is narrow and tall, the serifs are wide: the same words need a different size to carry the same weight
   const big = words.sig?.voice === 'bold' ? 1.22 : words.sig?.voice === 'fine' ? 1.08 : 1;
   const pad = u(90); const inner = W - pad * 2;
+  // rt717: on a square sheet (a tile of Facebook's four-picture grid) the big word gives its room to the points under it
+  const short = H < W * 1.1;
   // lines of a headline sit far enough apart for the marks of Vietnamese (ộ, ắ, ể) not to touch the line above
   const LH = words.sig?.voice === 'bold' ? 1.16 : 1.1;
   ctx.save();
@@ -97,7 +99,7 @@ export function drawTextAlbumSlide(ctx: Ctx, W: number, H: number, album: TextAl
   if (i === 0) {
     // a quiet mark above the title: three shapes in the shop's tints (nails for a nail shop, plain discs otherwise)
     const nail = String(words.industry ?? '').toUpperCase() === 'NAIL';
-    ctx.save(); ctx.translate(W - u(520), u(160)); ctx.rotate(0.22);
+    ctx.save(); ctx.translate(W - u(short ? 360 : 520), u(160)); ctx.rotate(0.22); if (short) ctx.scale(0.62, 0.62);
     const shapes: [number, number, string, boolean][] = [[0, u(36), g.hot, false], [u(170), 0, g.soft, false], [u(340), u(36), g.soft, true]];
     for (const [x, y, c, line] of shapes) {
       if (nail) roundRect(ctx, x - u(70), y, u(140), u(300), u(70)); else { ctx.beginPath(); ctx.arc(x, y + u(150), u(96), 0, Math.PI * 2); ctx.closePath(); }
@@ -106,7 +108,7 @@ export function drawTextAlbumSlide(ctx: Ctx, W: number, H: number, album: TextAl
     ctx.restore();
     const sub = (() => { ctx.font = bodyFont(u(44)); return balancedLines((t) => ctx.measureText(t).width, album.sub, inner * 0.86, 3); })();
     const subH = sub.length * u(60);
-    const t = fit(ctx, head, album.title, inner, 3, u(190 * big), u(96), H * 0.34, LH);
+    const t = fit(ctx, head, album.title, inner, 3, u((short ? 170 : 190) * big), u(96), H * 0.34, LH);
     const lh = t.px * LH;
     let y = H - pad - u(96) - subH - u(34) - (t.lines.length - 1) * lh;
     ctx.fillStyle = g.ink; ctx.font = head(t.px); ctx.textAlign = 'left';
@@ -121,19 +123,19 @@ export function drawTextAlbumSlide(ctx: Ctx, W: number, H: number, album: TextAl
     // the part's one word, as large as the sheet takes
     // on ONE line when it can be (two words set small beat two lines that push the points off the sheet); the points
     // always keep at least half the sheet
-    const one = fit(ctx, head, p.word, inner, 1, u(300 * big), u(150));
+    const one = fit(ctx, head, p.word, inner, 1, u((short ? 180 : 300) * big), u(short ? 110 : 150));
     ctx.font = head(one.px);
-    const w = one.lines.length === 1 && ctx.measureText(one.lines[0]).width <= inner ? one : fit(ctx, head, p.word, inner, 2, u(200 * big), u(110), H * 0.3, LH);
+    const w = one.lines.length === 1 && ctx.measureText(one.lines[0]).width <= inner ? one : fit(ctx, head, p.word, inner, 2, u((short ? 130 : 200) * big), u(short ? 80 : 110), H * 0.3, LH);
     ctx.fillStyle = g.hot; ctx.font = head(w.px); ctx.textAlign = 'left';
-    let y = pad + u(110) + w.px * 0.86;
+    let y = pad + u(short ? 70 : 110) + w.px * 0.86;
     for (const l of w.lines) { ctx.fillText(l, pad, y); y += w.px * LH; }
-    y += u(70) - w.px * LH + w.px * 0.12;
+    y += u(short ? 46 : 70) - w.px * LH + w.px * 0.12;
     // its points, numbered, each under a rule
     const pts = p.points.slice(0, 3);
     // the list takes the room the sheet has: three short points do not sit in a corner of an empty page
-    const room = H - pad - u(110) - y;
+    const room = H - pad - u(short ? 60 : 110) - y;
     const row = Math.min(room / Math.max(1, pts.length), u(240));
-    const size = Math.min(u(62), row * 0.27);
+    const size = Math.min(u(62), row * (short ? 0.32 : 0.27));
     for (const [j, text] of pts.entries()) {
       const top = y + j * row;
       ctx.fillStyle = g.ink; ctx.fillRect(pad, top, inner, u(5));

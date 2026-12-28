@@ -398,6 +398,13 @@ export class ContentController {
     return this.publisher.saveAutoComments(user, dto);
   }
 
+  /** rt717: the post as Facebook will show it (its three-photo grid), drawn on the spot. The salon's own post only. */
+  @Caps('marketing')
+  @Get('posts/:id/facebook-view')
+  facebookView(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string) {
+    return this.publisher.facebookView(user, id);
+  }
+
   /** Re-queue a post's failed comments (after the Page was reconnected with comment rights). */
   @Caps('marketing')
   @Post('posts/:id/comments/retry')

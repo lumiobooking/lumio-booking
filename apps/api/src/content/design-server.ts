@@ -14,24 +14,34 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import { checkRecipe } from './recipe-check';
+import { samePicture } from './fb-tiles';
 
 export interface DrawWords { headline: string; sub: string; salon: string; link: string; accent: string; focus?: [number, number]; occasion?: string; lang?: string; /** rt621: the shop's own lettering and paper */ sig?: { voice?: string; paper?: string } }
 /** A look: a built-in recipe's key, or (rt613) a recipe that travels with the post as data. */
 export type Look = string | Record<string, unknown>;
+/** The page an album's sheets are set on: 4:5 as ever, or one of Facebook's tile shapes. */
+export type AlbumSheet = 'feed' | 'tall' | 'square';
+export const ALBUM_H: Record<AlbumSheet, number> = { feed: 1350, tall: 1620, square: 1080 };
 export interface Drawer {
   /** can this look be drawn here, with this many photos? */
   has(recipe: Look, photos: number): boolean;
-  /** the finished JPEG: the feed sheet (1080×1350) or the wide one (1200×900) */
-  draw(recipe: Look, shape: 'feed' | 'wide', photos: Buffer[], words: DrawWords): Promise<Buffer>;
+  /** the finished JPEG: the feed sheet (1080×1350), the wide one (1200×900) or the tall one (1080×1620, a Facebook tile) */
+  draw(recipe: Look, shape: 'feed' | 'wide' | 'tall', photos: Buffer[], words: DrawWords): Promise<Buffer>;
   /** rt613: one album picture cut to the cover's shape (1080×1350), no words on it */
-  slide(photo: Buffer, focus?: [number, number], brand?: string): Promise<Buffer>;
+  slide(photo: Buffer, focus?: [number, number], brand?: string, shape?: 'feed' | 'tall'): Promise<Buffer>;
   /** rt651: an album made of words (no photo): every sheet, in order, as JPEGs of 1080×1350. Absent where the drawing code for it is not built. */
-  textAlbum?(album: Record<string, unknown>, words: { salon: string; accent: string; sig?: { voice?: string; paper?: string }; industry?: string }): Promise<Buffer[]>;
+  textAlbum?(album: Record<string, unknown>, words: { salon: string; accent: string; sig?: { voice?: string; paper?: string }; industry?: string }, sheet?: AlbumSheet): Promise<Buffer[]>;
   /** rt654: a finished JPEG with the shop's logo laid on it as a faint seal, in the calmest corner. Absent where it is not built. */
   seal?(jpeg: Buffer, logo: Buffer): Promise<Buffer>;
   /** rt653: the before/after album — three sheets around the shop's own two photos. Absent where it is not built. */
-  beforeAfter?(ba: Record<string, unknown>, words: { salon: string; accent: string; sig?: { voice?: string; paper?: string }; industry?: string }, before: Buffer, after: Buffer): Promise<Buffer[]>;
+  beforeAfter?(ba: Record<string, unknown>, words: { salon: string; accent: string; sig?: { voice?: string; paper?: string }; industry?: string }, before: Buffer, after: Buffer, sheet?: AlbumSheet): Promise<Buffer[]>;
+  /** rt717: a photo put right (levels, cast, tilt) exactly as the browser does it before drawing; a good one comes back as it was. Absent where it is not built. */
+  fix?(photo: Buffer): Promise<Buffer>;
+  /** rt717: does the post's stored picture still show this original, and does a 2:3 cut keep nearly all of it? Only then is it cut again for a Facebook tile. */
+  recut?(photo: Buffer, stored: Buffer, focus?: [number, number]): Promise<boolean>;
 }
+/** The least a 2:3 cut may keep of a photo (a phone's 3:4 keeps 0.89, a 4:5 one 0.83); a square or wide one stays as it is. */
+export const RECUT_KEEPS = 0.8;
 
 /** A photo is never drawn from more pixels than this on its long side — a phone photo decoded whole is ~50 MB each. */
 export const PHOTO_MAX_SIDE = 2000;
@@ -92,35 +102,60 @@ export function loadDrawer(log: (m: string) => void = () => undefined, dirs: { l
       return { el: c, w: s.w, h: s.h };
     };
     const albumLib: any = fs.existsSync(path.join(lib, 'design-text-album.js')) ? require(path.join(lib, 'design-text-album.js')) : null;
+    const fixLib: any = fs.existsSync(path.join(lib, 'photo-fix.js')) ? require(path.join(lib, 'photo-fix.js')) : null;
     const sealLib: any = fs.existsSync(path.join(lib, 'design-seal.js')) ? require(path.join(lib, 'design-seal.js')) : null;
     return {
       has: (look, photos) => { const r = find(look); return !!r && recipe.recipeFits(r, photos); },
-      slide: async (photo, focus, brand) => {
+      slide: async (photo, focus, brand, shape) => {
         if (!wide?.drawSlide) throw new Error('slides are not built');
-        const out = canvas.createCanvas(recipe.SHEET.w, recipe.SHEET.h);
-        wide.drawSlide(out.getContext('2d'), recipe.SHEET.w, recipe.SHEET.h, await picOf(photo), focus, brand);
+        const sheet = shape === 'tall' ? recipe.TALL_SHEET : recipe.SHEET;
+        const out = canvas.createCanvas(sheet.w, sheet.h);
+        wide.drawSlide(out.getContext('2d'), sheet.w, sheet.h, await picOf(photo), focus, brand);
         return out.toBuffer('image/jpeg', 92) as Buffer;
       },
+      recut: async (photo, stored, focus) => {
+        if (!wide?.drawSlide) return false;
+        const p = await picOf(photo); const k = Math.max(2 / p.w, 3 / p.h);
+        if (6 / (p.w * k * p.h * k) < RECUT_KEEPS) return false;
+        const c = canvas.createCanvas(recipe.SHEET.w, recipe.SHEET.h); wide.drawSlide(c.getContext('2d'), recipe.SHEET.w, recipe.SHEET.h, p, focus);
+        return (await samePicture(canvas, c.toBuffer('image/jpeg', 80), stored)) || samePicture(canvas, photo, stored);
+      },
       ...(albumLib?.drawTextAlbumSlide ? {
-        textAlbum: async (album: any, words: any) => {
+        textAlbum: async (album: any, words: any, sheet: AlbumSheet = 'feed') => {
           const n = albumLib.albumSheets(album); const out: Buffer[] = [];
           for (let i = 0; i < n; i += 1) {
-            const c = canvas.createCanvas(recipe.SHEET.w, recipe.SHEET.h);
-            albumLib.drawTextAlbumSlide(c.getContext('2d'), recipe.SHEET.w, recipe.SHEET.h, album, i, words);
+            const c = canvas.createCanvas(recipe.SHEET.w, ALBUM_H[sheet]);
+            albumLib.drawTextAlbumSlide(c.getContext('2d'), recipe.SHEET.w, ALBUM_H[sheet], album, i, words);
             out.push(c.toBuffer('image/jpeg', 92) as Buffer);
           }
           return out;
         },
       } : {}),
       ...(albumLib?.drawBeforeAfterSlide ? {
-        beforeAfter: async (ba: any, words: any, before: Buffer, after: Buffer) => {
+        beforeAfter: async (ba: any, words: any, before: Buffer, after: Buffer, sheet: AlbumSheet = 'feed') => {
           const pics = { before: await picOf(before), after: await picOf(after) }; const out: Buffer[] = [];
           for (let i = 0; i < albumLib.BA_SHEETS; i += 1) {
-            const c = canvas.createCanvas(recipe.SHEET.w, recipe.SHEET.h);
-            albumLib.drawBeforeAfterSlide(c.getContext('2d'), recipe.SHEET.w, recipe.SHEET.h, ba, i, words, pics);
+            const c = canvas.createCanvas(recipe.SHEET.w, ALBUM_H[sheet]);
+            albumLib.drawBeforeAfterSlide(c.getContext('2d'), recipe.SHEET.w, ALBUM_H[sheet], ba, i, words, pics);
             out.push(c.toBuffer('image/jpeg', 92) as Buffer);
           }
           return out;
+        },
+      } : {}),
+      ...(fixLib?.readFix ? {
+        fix: async (photo: Buffer) => {
+          const img = await canvas.loadImage(photo); const sw = img.width; const sh = img.height; const k = 256 / Math.max(sw, sh);
+          const small = canvas.createCanvas(Math.max(24, Math.round(sw * k)), Math.max(24, Math.round(sh * k))); const sx = small.getContext('2d');
+          sx.drawImage(img, 0, 0, small.width, small.height);
+          const f = fixLib.readFix(sx.getImageData(0, 0, small.width, small.height).data, small.width, small.height);
+          if (fixLib.isNoFix(f)) return photo;
+          const r = Math.min(1, PHOTO_MAX_SIDE / Math.max(sw, sh)); const keep = fixLib.keptAfterTurn(sw, sh, f.turn);
+          const c = canvas.createCanvas(Math.round(sw * r * keep), Math.round(sh * r * keep)); const x = c.getContext('2d');
+          x.translate(c.width / 2, c.height / 2); x.rotate((-f.turn * Math.PI) / 180); x.drawImage(img, (-sw * r) / 2, (-sh * r) / 2, sw * r, sh * r); x.setTransform(1, 0, 0, 1, 0, 0);
+          const [tr, tg, tb] = fixLib.fixTables(f); const d = x.getImageData(0, 0, c.width, c.height); const p = d.data;
+          for (let i = 0; i + 3 < p.length; i += 4) { p[i] = tr[p[i]]; p[i + 1] = tg[p[i + 1]]; p[i + 2] = tb[p[i + 2]]; }
+          x.putImageData(d, 0, 0);
+          return c.toBuffer('image/jpeg', 95) as Buffer;
         },
       } : {}),
       ...(sealLib?.drawLogoSeal ? {
@@ -137,7 +172,7 @@ export function loadDrawer(log: (m: string) => void = () => undefined, dirs: { l
         if (!r || !recipe.recipeFits(r, photos.length)) throw new Error(`recipe ${typeof key === 'string' ? key : String(key.key)}`);
         const pics: { el: unknown; w: number; h: number }[] = [];
         for (const b of photos.slice(0, r.photos[1])) pics.push(await picOf(b));
-        const sheet = shape === 'wide' ? recipe.WIDE_SHEET : recipe.SHEET;
+        const sheet = shape === 'wide' ? recipe.WIDE_SHEET : shape === 'tall' ? recipe.TALL_SHEET : recipe.SHEET;
         const out = canvas.createCanvas(sheet.w, sheet.h);
         recipe.drawRecipe(out.getContext('2d'), sheet.w, sheet.h, r, pics, words, shape);
         return out.toBuffer('image/jpeg', 92) as Buffer;

@@ -12,6 +12,7 @@ import { gbpPhotoOf,
   deleteRefusal, instagramMedia,
 } from './social-publish';
 import { mediaForChannel, sizedUrl, sizedUrls } from './post-sizes';
+import { fetchPicture, fitAlbum, type CanvasLib } from './fb-tiles';
 import { stripFlags } from './no-flags';
 import { designOptionsOf } from './post-sizes';
 import { tuneName } from './music-library';
@@ -1799,7 +1800,7 @@ export class SocialPublishService {
         : p.channel === 'tiktok'
           ? await this.toTikTok(row.tenantId, say('tiktok'), media, this.tiktokOf(row))
           : p.channel === 'facebook'
-            ? await this.toFacebook(p.targetId!, conn!.token, say('facebook'), media)
+            ? await this.toFacebook(p.targetId!, conn!.token, say('facebook'), media, await this.forFacebookGrid(row, media))
             : await this.toInstagramGuarded(row, p.targetId!, conn?.token ?? null, instagramMedia(media), say('instagram'));
       fresh.push(r);
     }
@@ -2142,7 +2143,7 @@ export class SocialPublishService {
 
   // ---- Facebook -------------------------------------------------------------
 
-  private async post(url: string, body: URLSearchParams, timeoutMs = 30_000) {
+  private async post(url: string, body: URLSearchParams | FormData, timeoutMs = 30_000) {
     try {
       const res = await fetch(url, { method: 'POST', body, signal: AbortSignal.timeout(timeoutMs) });
       const json = await res.json().catch(() => null) as
@@ -2162,7 +2163,63 @@ export class SocialPublishService {
     return metaErrorText(r.json?.error, r.status ? `${network} ${r.status}` : `${network}: ${r.netError ?? 'lỗi mạng'}`);
   }
 
-  private async toFacebook(pageId: string, token: string, message: string, media: MediaItem[]): Promise<PublishResult> {
+  /** The canvas library, or null where it is not installed: then the pictures go out as they are. */
+  private canvas: CanvasLib | null | undefined;
+  /** rt717: set by AutopilotService — a designed post's pictures laid out again for Facebook's tiles, from that salon's own originals. */
+  layoutForFacebook?: (post: { tenantId: string; media: unknown; designSpec?: unknown }) => Promise<(Buffer | null)[] | null>;
+  /**
+   * What Facebook is sent for each picture of an album: a copy laid out for
+   * its tile, or null for the stored picture as it is. Worked out as the post
+   * goes out, so it holds whenever the post was designed; nothing is stored,
+   * and nothing here can stop a post.
+   */
+  private async forFacebookGrid(row: { tenantId: string; media: unknown; designSpec?: unknown }, media: MediaItem[]): Promise<(Buffer | null)[]> {
+    const none = media.map(() => null);
+    if (media.length < 3 || media.length > 4 || media.some((m) => m.kind !== 'image')) return none;
+    try {
+      const laid = await this.layoutForFacebook?.({ tenantId: row.tenantId, media, designSpec: row.designSpec });
+      if (laid?.length === media.length) return laid;
+    } catch (e) { this.log.warn(`facebook grid: could not lay the post out again (${e instanceof Error ? e.message : String(e)})`); }
+    if (media.length !== 3) return none;
+    try {
+      // eslint-disable-next-line @typescript-eslint/no-var-requires
+      if (this.canvas === undefined) { try { this.canvas = require('@napi-rs/canvas') as CanvasLib; } catch { this.canvas = null; this.log.warn('facebook grid: the canvas library is not installed, albums go out as they are'); } }
+      if (!this.canvas) return none;
+      const files: Buffer[] = [];
+      for (const m of media) { const b = await fetchPicture(m.url); if (!b) return none; files.push(b); }
+      return await fitAlbum(this.canvas, files);
+    } catch (e) {
+      this.log.warn(`facebook grid: pictures sent as they are (${e instanceof Error ? e.message : String(e)})`);
+      return none;
+    }
+  }
+
+  /**
+   * rt717: one post as Facebook will show it — for the person approving it.
+   * This salon's post only. Each picture is a small copy of what will be sent,
+   * or the stored picture's address when that is what goes.
+   */
+  async facebookView(user: AuthenticatedUser, id: string): Promise<{ pictures: string[] }> {
+    const tenantId = this.tenantId(user);
+    const row = await this.posts?.findFirst({ where: { id: String(id), tenantId } }).catch(() => null) as PostRow | null;
+    if (!row) throw new NotFoundException('Không tìm thấy bài này.');
+    const media = this.mediaOf(row); const laid = await this.forFacebookGrid(row, media);
+    const pictures: string[] = [];
+    for (const [i, m] of media.entries()) {
+      const b = laid[i]; if (!b) { pictures.push(m.url); continue; }
+      const small = this.canvas === null ? b : await this.smaller(b).catch(() => b);
+      pictures.push(`data:image/jpeg;base64,${small.toString('base64')}`);
+    }
+    return { pictures };
+  }
+  private async smaller(b: Buffer): Promise<Buffer> {
+    // eslint-disable-next-line @typescript-eslint/no-var-requires
+    const lib = (this.canvas ??= require('@napi-rs/canvas') as CanvasLib); const img = await lib.loadImage(b); const k = Math.min(1, 720 / img.width);
+    const c = lib.createCanvas(Math.round(img.width * k), Math.round(img.height * k)); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+    return c.toBuffer('image/jpeg', 85) as Buffer;
+  }
+
+  private async toFacebook(pageId: string, token: string, message: string, media: MediaItem[], fitted: (Buffer | null)[] = []): Promise<PublishResult> {
     const fail = (e: string, unsure = false): PublishResult => ({ channel: 'facebook', id: null, url: null, error: e, ...(unsure ? { unsure: true } : {}) });
     const done = (id: string | null): PublishResult =>
       ({ channel: 'facebook', id, url: id ? `https://www.facebook.com/${id}` : null, error: null });
@@ -2207,10 +2264,17 @@ export class SocialPublishService {
       // feed post. Uploading them published instead would put every photo on
       // the Page as its own post — the salon's followers would see five.
       const ids: string[] = [];
-      for (const m of media) {
-        const r = await this.post(`${GRAPH}/${pageId}/photos`, new URLSearchParams({
-          url: m.url, published: 'false', access_token: token,
-        }));
+      for (let i = 0; i < media.length; i += 1) {
+        const m = media[i]; const file = fitted[i];
+        let r: Awaited<ReturnType<typeof this.post>> | null = null;
+        if (file) {
+          const form = new FormData(); form.set('published', 'false'); form.set('access_token', token);
+          form.set('source', new Blob([new Uint8Array(file)], { type: 'image/jpeg' }), `photo-${i + 1}.jpg`);
+          r = await this.post(`${GRAPH}/${pageId}/photos`, form, 60_000);
+          if (!r.ok || !r.json?.id) { this.log.warn(`facebook grid: fitted photo ${i + 1} refused, sending the original (${this.graphError(r, 'Facebook')})`); r = null; }
+        }
+        // the picture as it is stored: when it needs no fitting, or its fitted copy did not go through (unpublished, so nothing shows twice)
+        r ??= await this.post(`${GRAPH}/${pageId}/photos`, new URLSearchParams({ url: m.url, published: 'false', access_token: token }));
         if (!r.ok || !r.json?.id) return fail(this.graphError(r, 'Facebook'));   // unpublished upload: nothing is live yet
         ids.push(r.json.id);
       }

@@ -29,6 +29,9 @@ export const SHEET = { w: 1080, h: 1350 } as const;
 /** rt608: the wide sheet (4:3, for Google). A phone shows its middle 16:9 band, so type stays between y 112 and 788. */
 export const WIDE_SHEET = { w: 1200, h: 900 } as const;
 
+/** rt717: the tall sheet (2:3): the shape of a tile in Facebook's three-photo grid, so the grid cuts nothing. */
+export const TALL_SHEET = { w: 1080, h: 1620 } as const;
+
 /** A colour: a hex, or a name the renderer fills in from the post (`accent`) or its photo (`tone`). */
 export type Tone = 'accent' | 'accentDeep' | 'accentSoft' | 'onAccent' | 'tone' | 'toneDeep' | 'paper' | 'ink' | 'cream' | 'white' | 'black' | `#${string}`;
 export type Face = 'display' | 'soft' | 'softItalic' | 'fine' | 'fineItalic' | 'body' | 'bodyBold' | 'mono' | 'hand';
@@ -369,12 +372,53 @@ function drawCraft(ctx: Ctx, l: Layer, s: number, W: number, H: number, pal: Rec
 }
 
 /**
+ * rt717 — THE SAME LOOK, LAID OUT FOR THE TALL SHEET. Not the finished 4:5
+ * picture with room added above and below (opened large, that sits lost in the
+ * middle): every part is set again for the taller page. Photos, cards and
+ * frames grow with it, so the picture fills it; what has a shape of its own (a
+ * circle, a badge, tape, a pen mark, a line) keeps its size and moves with the
+ * part it belongs to. Type keeps its size and gets the extra air. Pure.
+ */
+export function tallLayers(layers: readonly Layer[]): Layer[] {
+  const q = TALL_SHEET.h / SHEET.h; const r1 = (v: number) => Math.round(v * 10) / 10;
+  const grow = <T extends { y: number; h: number }>(l: T): T => ({ ...l, y: r1(l.y * q), h: r1(l.h * q) });
+  const keep = <T extends { y: number; h: number }>(l: T): T => ({ ...l, y: r1((l.y + l.h / 2) * q - l.h / 2) });
+  // type set on a thing (a tag, a badge, the white foot of a polaroid) goes where that thing goes
+  const carried = (t: Extract<Layer, { k: 'text' }>, at: number): number | null => {
+    const cx = t.x + t.w / 2; const cy = t.y + t.h / 2;
+    for (let i = at - 1; i >= 0; i -= 1) {
+      const b = layers[i];
+      if (b.k === 'dot') { if (Math.hypot(cx - b.x, cy - b.y) < b.r) return b.y * (q - 1); continue; }
+      if (b.k !== 'tag' && b.k !== 'stub' && b.k !== 'blob' && b.k !== 'photo' && b.k !== 'rect') continue;
+      if (!(cx > b.x && cx < b.x + b.w && cy > b.y && cy < b.y + b.h)) continue;
+      if (b.k === 'photo') return b.polaroid && cy > b.y + b.h - b.w * 0.24 ? (b.y + b.h) * (q - 1) : null;
+      return b.k === 'rect' ? null : (b.y + b.h / 2) * (q - 1); // a card grows, and its type with it
+    }
+    return null;
+  };
+  return layers.map((l, at): Layer => {
+    if (l.k === 'text') { const dy = carried(l, at); if (dy !== null) return { ...l, y: r1(l.y + dy) }; }
+    switch (l.k) {
+      case 'fill': case 'grain': return l;
+      case 'scrim': return l.side === 'left' ? l : { ...l, size: r1(l.size * q) };
+      case 'photo': return l.shape === 'circle' ? keep(l) : grow(l);
+      case 'rect': return l.h <= 16 || (l.r && Math.abs(l.w - l.h) < 8 && l.r >= l.h / 2 - 2) ? keep(l) : grow(l);
+      case 'text': return Math.abs(l.rot ?? 0) === 90 ? keep(l) : grow(l);
+      case 'holes': return { ...l, y: r1(l.y * q), h: r1(l.h * q), n: Math.round(l.n * q) };
+      case 'checker': case 'plaid': case 'sheet': case 'corners': return grow(l);
+      case 'doodle': case 'tag': case 'stub': case 'blob': return keep(l);
+      default: return { ...l, y: r1(l.y * q) };
+    }
+  });
+}
+
+/**
  * Draw one recipe onto a W×H canvas: the feed sheet (4:5), or with `shape`
  * 'wide' the wide one (4:3). For an occasion the season's colour stands in for
  * the shop's and the seal goes where the recipe says.
  */
-export function drawRecipe(ctx: Ctx, W: number, H: number, recipe: Recipe, pics: Pic[], words: ComposeWords, shape: 'feed' | 'wide' = 'feed') {
-  const wide = shape === 'wide'; const layers = wide ? recipe.wide : recipe.layers;
+export function drawRecipe(ctx: Ctx, W: number, H: number, recipe: Recipe, pics: Pic[], words: ComposeWords, shape: 'feed' | 'wide' | 'tall' = 'feed') {
+  const wide = shape === 'wide'; const layers = wide ? recipe.wide : shape === 'tall' ? tallLayers(recipe.layers) : recipe.layers;
   const s = W / (wide ? WIDE_SHEET.w : SHEET.w); const pal = paletteOf(occasionAccent(words.occasion, words.accent), pics[0] ? averageOf(pics[0]) : null, words.sig?.paper);
   ctx.save(); ctx.textBaseline = 'alphabetic'; ctx.textAlign = 'left';
   for (const l of layers) {
@@ -429,7 +473,7 @@ export function drawRecipe(ctx: Ctx, W: number, H: number, recipe: Recipe, pics:
     ctx.globalAlpha = 1;
   }
   ctx.restore();
-  drawOccasion(ctx, W, H, words.occasion, { compose: 'recipe', shape, headline: words.headline, lang: words.lang, spot: wide ? recipe.sealWide : recipe.seal });
+  drawOccasion(ctx, W, H, words.occasion, { compose: 'recipe', shape: wide ? 'wide' : 'feed', headline: words.headline, lang: words.lang, spot: wide ? recipe.sealWide : recipe.seal });
 }
 
 /** The cover drawn from a recipe: 1080×1350 JPEG. */

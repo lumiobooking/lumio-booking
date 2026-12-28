@@ -131,7 +131,7 @@ export function drawBrandMark(ctx: Ctx, W: number, H: number, brand?: string, fo
 }
 
 function slidePicture(ctx: Ctx, W: number, H: number, p: Pic, focus?: [number, number]) {
-  if (slideFit(p.w, p.h) === 'crop') { kit.pic(ctx, p, 0, 0, W, H, focus); return; }
+  if (slideFit(p.w, p.h, W, H) === 'crop') { kit.pic(ctx, p, 0, 0, W, H, focus); return; }
   ctx.save(); ctx.filter = 'blur(36px) brightness(0.6) saturate(1.1)';
   const b = coverRect(p.w, p.h, W, H, 1.2); ctx.drawImage(p.el, b.x, b.y, b.dw, b.dh); ctx.restore();
   const r = Math.min(W / p.w, H / p.h); const dw = p.w * r; const dh = p.h * r;

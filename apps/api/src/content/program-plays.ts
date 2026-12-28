@@ -17,25 +17,33 @@
  *  - no result is promised, no gift for a Google review, no gift at a clinic;
  *  - what the owner agreed to is kept word for word: change it and it must be asked again.
  *
- * rt722 — a NAIL shop has ONE program in four parts instead (program-board.ts). The
- * set below stays only for a nail shop that already said yes to it, until the team
- * moves it over: what an owner agreed to never changes under them.
+ * rt722 — a NAIL shop has ONE program in four parts instead (program-board.ts). rt732 —
+ * so has every other trade: hair, lash, spa and massage on the same board in their own
+ * words (trade-lines.ts), food, cafés, clinics, services and real estate on theirs
+ * (program-house.ts). The set below stays only for a shop that already said yes to it,
+ * until the team moves it over: what an owner agreed to never changes under them.
  *
  * Kept per tenant in settings (key `client_plays`). Pure — no database here.
  */
 import { isVnd } from '../growth/money';
+import { buildHouse, isHouseTrade } from './program-house';
+import { isBeauty, KITS, type BeautyKey } from '../settings/trade-kit';
 import { BOARD_KEYS, buildBoard, cleanLevels, needsHand, startLevels, type BoardLevels, type BoardMeta } from './program-board';
 import type { Road } from './program-facts';
 
 export const CLIENT_PLAYS_KEY = 'client_plays';
 
-export type PlayGroup = 'NAIL' | 'HAIR' | 'LASH' | 'SPA' | 'FOOD' | 'CAFE' | 'DENTAL';
-const GROUP: Record<string, PlayGroup> = { NAIL: 'NAIL', HAIR: 'HAIR', LASH: 'LASH', SPA: 'SPA', MASSAGE: 'SPA', RESTAURANT: 'FOOD', FAST_FOOD: 'FOOD', CAFE: 'CAFE', DENTAL: 'DENTAL' };
-/** The set a trade uses; null = no set for it yet (real estate, other services keep the old table). */
+export type PlayGroup = 'NAIL' | 'HAIR' | 'LASH' | 'SPA' | 'FOOD' | 'CAFE' | 'DENTAL' | 'SERVICE' | 'REALTY';
+const GROUP: Record<string, PlayGroup> = { NAIL: 'NAIL', HAIR: 'HAIR', LASH: 'LASH', SPA: 'SPA', MASSAGE: 'SPA', RESTAURANT: 'FOOD', FAST_FOOD: 'FOOD', CAFE: 'CAFE', DENTAL: 'DENTAL', SERVICE: 'SERVICE', REAL_ESTATE: 'REALTY' };
+/** Trades that sell nothing at a menu price the sums need. */
+const NO_PRICE: PlayGroup[] = ['DENTAL', 'SERVICE', 'REALTY'];
+/** Trades that never had the older set. */
+const ONLY_BOARD: PlayGroup[] = ['SERVICE', 'REALTY'];
+/** The set a trade uses; null = an unknown trade. */
 export const playGroup = (trade: string): PlayGroup | null => GROUP[String(trade ?? '').toUpperCase()] ?? null;
 
 export interface Priced { name: string; cents: number; min: number; /** the menu heading it sits under */ cat?: string }
-export interface PlayNums { main: Priced | null; side: Priced | null; pct: number; gift: number; cardPay: number; cardKeep: number; /** the most the owner agrees to spend on ads a day in the first 7 days; 0 = none (rt715: the start value, a paid ad is put to the owner on its own) */ ads: number; /** nail: how much each line of the board gives */ lv: BoardLevels }
+export interface PlayNums { main: Priced | null; side: Priced | null; pct: number; gift: number; cardPay: number; cardKeep: number; /** the most the owner agrees to spend on ads a day in the first 7 days; 0 = none (rt715: the start value, a paid ad is put to the owner on its own) */ ads: number; /** how much each line of the board gives */ lv: BoardLevels; /** rt732: the service each other trade of this shop sells most */ more: Record<string, Priced | null> }
 export type Editable = 'title' | 'head' | 'sub' | 'rules';
 export const EDITABLE: { key: Editable; max: number }[] = [{ key: 'title', max: 80 }, { key: 'head', max: 70 }, { key: 'sub', max: 180 }, { key: 'rules', max: 320 }];
 
@@ -58,11 +66,13 @@ export interface Play {
 /** Days one run lasts before it is counted. */
 export const daysOf = (kind: Play['kind']) => (kind === 'rush' ? 7 : 14);
 /** What the shop's own rows say, put in where nobody has saved a number yet (rt723). */
-export function seedNums(c: PlaysConfig, currency: string, seed: { main: Priced | null; side: Priced | null; pct: number | null; lv: ((price: number, pct: number) => BoardLevels) | null }): PlaysConfig {
+export function seedNums(c: PlaysConfig, currency: string, seed: { main: Priced | null; side: Priced | null; pct: number | null; lv: ((price: number, pct: number) => BoardLevels) | null; more?: Record<string, Priced | null>; trade?: string }): PlaysConfig {
   const main = c.nums.main ?? (c.ready ? null : seed.main); const side = c.nums.side ?? (c.ready ? null : seed.side);
   const pct = !c.ready && seed.pct !== null ? seed.pct : c.nums.pct;
-  const lv = c.board && !c.nums.lv.own && seed.lv && main ? cleanLevels(seed.lv(main.cents, pct), isVnd(currency)) : c.nums.lv;
-  return { ...c, nums: { ...c.nums, main, side, pct, lv } };
+  const lv = c.board && !c.nums.lv.own && seed.lv && main ? cleanLevels(seed.lv(main.cents, pct), isVnd(currency), seed.trade) : c.nums.lv;
+  // a trade added later has no price of its own yet: the menu's, until a person saves one
+  const more = Object.fromEntries(c.extra.map((t) => [t, c.nums.more[t] ?? seed.more?.[t] ?? null]));
+  return { ...c, nums: { ...c.nums, main, side, pct, lv, more } };
 }
 export interface PlayDecision { /** the nail board: every line said yes to */ picks?: string[]; /** the 7-day plays agreed to */ rush: string[]; first: string | null; keep: string | null; card: boolean; auto: boolean; note: string; by: string; at: string; terms: Record<string, string> }
 /** "Muốn đổi": kept beside the yes, so a program already running stays agreed while the team answers. */
@@ -70,8 +80,10 @@ export interface PlayAsk { note: string; by: string; at: string }
 export interface PlaysConfig {
   /** the set this was prepared for: a shop that changes trade starts again, nothing of the old trade is shown */
   group: PlayGroup | null;
-  /** nail: the one program in four parts; false = this shop agreed to the older set and still runs it */
+  /** the one program in four parts; false = this shop agreed to the older set and still runs it */
   board: boolean;
+  /** rt732: the other trades this shop also does, confirmed by a person. The main one is the shop's own trade */
+  extra: string[];
   /** the trade a team member confirmed by hand */
   tradeOk: string | null;
   sent: boolean; sentAt: string | null; ready: boolean;
@@ -91,6 +103,8 @@ export const NUM_HELP: Record<PlayGroup, { main: string; side: string | null; pc
   FOOD: { main: 'Món chính hay bán nhất', side: 'Món khai vị', pct: false, gift: false, find: /ph(ở|o)|bún|cơm|bowl|noodle|combo/i, findSide: /roll|wonton|cuốn|chả giò|appetizer|khai vị/i },
   CAFE: { main: 'Ly hay bán nhất', side: null, pct: false, gift: false, find: /latte|matcha|milk tea|trà sữa|coffee|cà phê|cold brew/i, findSide: null },
   DENTAL: { main: 'Khám lần đầu', side: null, pct: false, gift: false, find: /exam|consult|new patient|khám/i, findSide: null },
+  SERVICE: { main: 'Dịch vụ hay bán nhất', side: null, pct: false, gift: false, find: /(?!)/, findSide: null },
+  REALTY: { main: 'Buổi tư vấn', side: null, pct: false, gift: false, find: /(?!)/, findSide: null },
 };
 
 /** Minor units: cents, or whole đồng in Vietnam. */
@@ -102,10 +116,12 @@ const START: Record<PlayGroup, { pct: number; us: [number, number, number]; vn: 
   FOOD: { pct: 0, us: [0, 5000, 1000], vn: [0, 300_000, 50_000] },
   CAFE: { pct: 0, us: [0, 2500, 500], vn: [0, 200_000, 30_000] },
   DENTAL: { pct: 0, us: [0, 0, 0], vn: [0, 0, 0] },
+  SERVICE: { pct: 0, us: [0, 0, 0], vn: [0, 0, 0] },
+  REALTY: { pct: 0, us: [0, 0, 0], vn: [0, 0, 0] },
 };
-export function startNums(g: PlayGroup, currency: string): PlayNums {
+export function startNums(g: PlayGroup, currency: string, trade: string = g): PlayNums {
   const s = START[g]; const [gift, cardPay, cardKeep] = isVnd(currency) ? s.vn : s.us;
-  return { main: null, side: null, pct: s.pct, gift, cardPay, cardKeep, ads: 0, lv: startLevels(isVnd(currency)) };
+  return { main: null, side: null, pct: s.pct, gift, cardPay, cardKeep, ads: 0, lv: startLevels(isVnd(currency), trade), more: {} };
 }
 
 /** Lines that carry the right word but are not the service itself. */
@@ -119,6 +135,8 @@ const RANGE: Record<PlayGroup, { us: [number, number, number, number]; vn: [numb
   FOOD: { us: [800, 6000, 300, 2500], vn: [30_000, 500_000, 15_000, 200_000] },
   CAFE: { us: [250, 1500, 0, 0], vn: [15_000, 150_000, 0, 0] },
   DENTAL: { us: [2000, 50_000, 0, 0], vn: [50_000, 2_000_000, 0, 0] },
+  SERVICE: { us: [0, 0, 0, 0], vn: [0, 0, 0, 0] },
+  REALTY: { us: [0, 0, 0, 0], vn: [0, 0, 0, 0] },
 };
 /** The menu item that looks like the one this trade sells most: a guess, so it takes only a line that is plainly that service at a believable price. */
 export function guessFrom(g: PlayGroup, services: Priced[], currency = 'USD'): { main: Priced | null; side: Priced | null } {
@@ -155,8 +173,8 @@ const BEST = T('best', 'Nhắc tiệm xếp khách mới cho thợ có tay ngh�
 const REBOOK = (t: string) => T('desk', `Hướng dẫn quầy đặt sẵn lịch hẹn kế tiếp trước khi khách về, ghi “${t}” vào lịch hẹn`, '/salon/calendar');
 const REMIND = (d: number) => T('remind', `Bật Nhắc quay lại ở ngày thứ ${d}, chỉ chọn email`, '/salon/settings');
 
-/** `board`: the nail program in four parts; `today` puts its events in order; `south`: Australia's seasons. */
-export interface PlayOpts { board?: boolean; today?: string; south?: boolean }
+/** `board`: the program in parts; `trades`: the main trade and the others; `today` puts its events in order; `south`: Australia's seasons. */
+export interface PlayOpts { board?: boolean; extra?: string[]; today?: string; south?: boolean }
 export function buildPlays(trade: string, currency: string, nums: PlayNums, text: PlaysConfig['text'] = {}, opts: PlayOpts = {}): Play[] {
   const g = playGroup(trade); if (!g) return [];
   const vn = isVnd(currency); const L = (e: string, v: string) => (vn ? v : e);
@@ -170,11 +188,14 @@ export function buildPlays(trade: string, currency: string, nums: PlayNums, text
   const dep = m(vn ? 50_000 : 1000);
   const out: Play[] = [];
   const worded = (list: Play[]) => list.map((p) => ({ ...p, ...Object.fromEntries(Object.entries(text[p.key] ?? {}).filter(([, v]) => v)) }));
-  if (g === 'NAIL' && opts.board) {
+  if (opts.board) {
+    const t = String(trade).toUpperCase(); const today = opts.today ?? new Date().toISOString().slice(0, 10);
+    const more = (opts.extra ?? []).filter((x): x is BeautyKey => isBeauty(x) && x !== t).map((x) => ({ trade: x, P: nums.more?.[x]?.cents ?? 0, min: nums.more?.[x]?.min || 60 }));
     // A line the team reworded is read in those words in English too: the owner says yes to what is written.
-    return worded(buildBoard({ vn, usd: currency.toUpperCase() === 'USD', P, pay, min, tidy, levels: nums.lv, today: opts.today ?? new Date().toISOString().slice(0, 10), south: opts.south === true, m, ab, trial, left, lossOf }))
+    return worded(isHouseTrade(t) ? buildHouse({ trade: t, vn, P, side: S, levels: nums.lv, today, m, ab }) : buildBoard({ trade: isBeauty(t) ? t : 'NAIL', more, vn, usd: currency.toUpperCase() === 'USD', P, pay, min, tidy, levels: nums.lv, today, south: opts.south === true, m, ab, trial, left, lossOf }))
       .map((p) => { const e = text[p.key]; return e && p.board ? { ...p, board: { ...p.board, en: { ...p.board.en, ...(e.title ? { title: e.title } : {}), ...(e.sub ? { sub: e.sub } : {}), ...(e.rules ? { rules: e.rules } : {}) } } } : p; });
   }
+  if (ONLY_BOARD.includes(g)) return [];
   const add = (p: Omit<Play, 'loss'> & { loss?: string | null }) => out.push({ loss: null, ...p });
   rushPlays();
 
@@ -395,7 +416,7 @@ export function buildPlays(trade: string, currency: string, nums: PlayNums, text
 /** Offers the approved mockup shows that the software cannot run yet: the team sees them, the client never does. */
 export function lockedPlays(trade: string): { title: string; needs: string }[] {
   const g = playGroup(trade);
-  if (!g || g === 'DENTAL') return [];
+  if (!g || NO_PRICE.includes(g)) return [];
   const rows = [{ title: 'Thẻ quà nhỏ để khách tặng bạn', needs: 'Cần thêm nút phát thẻ tặng không tính vào doanh thu' }];
   if (g !== 'FOOD' && g !== 'CAFE') rows.push({ title: 'Thành viên tháng', needs: 'Cần thêm phần thu phí tự động hằng tháng' });
   return rows;
@@ -406,12 +427,12 @@ export function lockedPlays(trade: string): { title: string; needs: string }[] {
 export interface AutoRow { key: string; type: 1 | 2; /** in a few words, for the summary line */ short: string; when: string; does: string; href: string; /** null = cannot be read here */ on: boolean | null }
 export function autoRows(trade: string, on: Record<string, boolean | null>): AutoRow[] {
   const g = playGroup(trade); if (!g) return [];
-  const food = g === 'FOOD' || g === 'CAFE'; const dental = g === 'DENTAL';
-  const days: Record<PlayGroup, number> = { NAIL: 18, HAIR: 35, LASH: 14, SPA: 28, FOOD: 0, CAFE: 0, DENTAL: 0 };
+  const food = g === 'FOOD' || g === 'CAFE'; const dental = NO_PRICE.includes(g); // no gift, no points, no reward
+  const days: Record<PlayGroup, number> = { NAIL: 18, HAIR: 35, LASH: 14, SPA: 28, FOOD: 0, CAFE: 0, DENTAL: 0, SERVICE: 0, REALTY: 0 };
   const rows: (Omit<AutoRow, 'on'> | null)[] = [
     { key: 'posts', type: 1, short: 'đăng bài và video', when: 'Mỗi tuần', does: 'Soạn bài và dựng video. Lumio duyệt trước khi đăng', href: '/salon/content' },
     { key: 'bot', type: 1, short: 'trả lời tin nhắn', when: 'Khách nhắn tin', does: food ? 'Trả lời về giá, giờ mở cửa và đường đi' : 'Trả lời về giá, giờ mở cửa và gửi link đặt lịch', href: '/salon/messenger' },
-    { key: 'voice', type: 1, short: 'trả lời điện thoại ngoài giờ', when: 'Khách gọi điện', does: `Trả lời điện thoại khi ${food ? 'quán' : dental ? 'phòng khám' : 'tiệm'} bận hoặc đã đóng cửa`, href: '/salon/voice' },
+    { key: 'voice', type: 1, short: 'trả lời điện thoại ngoài giờ', when: 'Khách gọi điện', does: `Trả lời điện thoại khi ${food ? 'quán' : g === 'DENTAL' ? 'phòng khám' : dental ? 'văn phòng' : 'tiệm'} bận hoặc đã đóng cửa`, href: '/salon/voice' },
     food ? null : { key: 'asked', type: 1, short: 'nhắc người hỏi mà chưa đặt', when: 'Khách hỏi nhưng chưa đặt', does: 'Nhắc một lần sau hai ngày', href: '/salon/marketing' },
     food ? null : { key: 'reminder', type: 1, short: 'nhắc trước giờ hẹn', when: 'Trước giờ hẹn', does: 'Nhắc khách trước 1 ngày và trước 3 giờ', href: '/salon/notifications' },
     dental ? null : { key: 'giftshop', type: 1, short: 'bán gift card online', when: 'Khách mua gift card', does: 'Bán gift card online suốt ngày đêm', href: '/salon/gift-cards' },
@@ -419,7 +440,7 @@ export function autoRows(trade: string, on: Record<string, boolean | null>): Aut
     { key: 'feedback', type: 2, short: food ? 'hỏi cảm nhận sau bữa ăn' : 'hỏi cảm nhận sau khi dùng dịch vụ', when: food ? 'Sau bữa ăn' : 'Sau khi hoàn tất dịch vụ', does: 'Hỏi cảm nhận của khách. Khách chưa hài lòng thì báo ngay cho chủ', href: '/salon/feedback' },
     days[g] ? { key: 'rebook', type: 2, short: 'nhắc đến kỳ làm lại', when: 'Đến kỳ làm lại', does: `Nhắc khách chưa có lịch hẹn ở ngày thứ ${days[g]}`, href: '/salon/settings' } : null,
     dental || g === 'CAFE' ? null : { key: 'winBack', type: 2, short: 'mời khách vắng 45 ngày', when: 'Khách vắng 45 ngày', does: food ? 'Gửi lời mời đến khách từng đặt bàn' : 'Gửi lời mời quay lại', href: '/salon/marketing' },
-    g === 'CAFE' ? null : { key: 'reactivation', type: 2, short: dental ? 'mời tái khám' : 'mời lại khách vắng 120 ngày', when: dental ? 'Đã lâu chưa khám' : 'Khách vắng 120 ngày', does: dental ? 'Mời tái khám, không kèm quà tặng' : 'Gửi thêm một lời mời', href: '/salon/marketing' },
+    g === 'CAFE' ? null : { key: 'reactivation', type: 2, short: g === 'DENTAL' ? 'mời tái khám' : dental ? 'hỏi thăm khách cũ' : 'mời lại khách vắng 120 ngày', when: g === 'DENTAL' ? 'Đã lâu chưa khám' : dental ? 'Đã lâu chưa gặp' : 'Khách vắng 120 ngày', does: g === 'DENTAL' ? 'Mời tái khám, không kèm quà tặng' : dental ? 'Gửi một lời hỏi thăm, không kèm quà tặng' : 'Gửi thêm một lời mời', href: '/salon/marketing' },
     dental ? null : { key: 'birthday', type: 2, short: 'chúc sinh nhật', when: 'Sinh nhật khách', does: 'Gửi lời chúc kèm phần quà nhỏ', href: '/salon/marketing' },
     dental ? null : { key: 'referral', type: 2, short: 'cộng điểm khi giới thiệu bạn', when: 'Khách giới thiệu bạn', does: 'Cộng điểm cho cả hai sau khi bạn đến lần đầu', href: '/salon/marketing' },
     { key: 'reviews', type: 2, short: 'trả lời đánh giá Google', when: 'Có đánh giá Google', does: 'Trả lời đánh giá tốt. Đánh giá chưa tốt chờ duyệt', href: '/salon/reviews-replies' },
@@ -435,16 +456,19 @@ const str = (v: unknown, max: number) => (typeof v === 'string' ? v.replace(/\s+
 const obj = (v: unknown): Record<string, unknown> => (v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : {});
 const int = (v: unknown, lo: number, hi: number, or: number) => { const n = Math.round(Number(v)); return v !== null && v !== '' && Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : or; };
 const priced = (v: unknown): Priced | null => { const o = obj(v); const cents = int(o.cents, 0, 2_000_000_000, 0); return cents > 0 ? { name: str(o.name, 80), cents, min: int(o.min, 0, 600, 60) || 60 } : null; };
-const KEYS = new Set(['now', 'duo', 'fix', 'try', 'wait', 'mid', 'fill', 'long', 'paid', 'week', 'plan', 'card', 'group', 'pick', 'prepay', 'bday', 'family', ...BOARD_KEYS]);
+const KEYS = new Set<string>(['now', 'duo', 'fix', 'try', 'wait', 'mid', 'fill', 'long', 'paid', 'week', 'plan', 'card', 'group', 'pick', 'prepay', 'bday', 'family', ...BOARD_KEYS]);
 const RUSH = ['now', 'duo', 'fix'];
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 
 export function cleanPlays(stored: unknown, trade: string, currency: string): PlaysConfig {
   const g = playGroup(trade); const kept = obj(stored);
   const o = kept.group && kept.group !== g ? {} : kept; const n = obj(o.nums);
-  const base = startNums(g ?? 'NAIL', currency); const cap = 100_000_000;
+  const base = startNums(g ?? 'NAIL', currency, trade); const cap = 100_000_000; const picked = Array.isArray(obj(o.decision).picks);
+  const board = !!g && (ONLY_BOARD.includes(g) || (o.board !== false && (o.board === true || picked || !str(obj(o.decision).at, 40))));
+  // rt732: words and ticks written for the older set of this trade say nothing about the board, though a few keys are the same
+  const older = board && g !== 'NAIL' && o.board !== true && !picked;
   const text: PlaysConfig['text'] = {};
-  for (const [k, v] of Object.entries(obj(o.text))) {
+  for (const [k, v] of Object.entries(older ? {} : obj(o.text))) {
     if (!KEYS.has(k)) continue;
     const e: Partial<Record<Editable, string>> = {};
     for (const f of EDITABLE) { const s = str(obj(v)[f.key], f.max); if (s) e[f.key] = s; }
@@ -455,11 +479,12 @@ export function cleanPlays(stored: unknown, trade: string, currency: string): Pl
   const run: PlaysConfig['run'] = {};
   for (const [k, v] of Object.entries(obj(o.run))) { const from = str(obj(v).from, 10); const to = str(obj(v).to, 10); if (KEYS.has(k) && DAY.test(from)) run[k] = { from, to: DAY.test(to) ? to : null }; }
   const d = obj(o.decision); const q = obj(o.ask); const vnd = isVnd(currency);
-  const picks = Array.isArray(d.picks) ? [...new Set(d.picks.map(String))].filter((k) => (BOARD_KEYS as readonly string[]).includes(k)) : null;
+  const extra = isBeauty(String(trade).toUpperCase()) && Array.isArray(o.extra) ? [...new Set(o.extra.map((x) => String(x).toUpperCase()))].filter((x) => isBeauty(x) && x !== String(trade).toUpperCase()) : [];
+  const picks = Array.isArray(d.picks) ? [...new Set(d.picks.map(String))].filter((k) => BOARD_KEYS.includes(k)) : null;
   return {
-    group: g, board: g === 'NAIL' && o.board !== false && (o.board === true || !!picks || !str(d.at, 40)), tradeOk: str(o.tradeOk, 20) || null, sent: o.sent === true, sentAt: str(o.sentAt, 40) || null, ready: o.ready === true,
-    nums: { main: priced(n.main), side: priced(n.side), pct: int(n.pct, 0, 90, base.pct), gift: int(n.gift, 0, cap, base.gift), cardPay: int(n.cardPay, 0, cap, base.cardPay), cardKeep: int(n.cardKeep, 0, cap, base.cardKeep), ads: int(n.ads, 0, isVnd(currency) ? 5_000_000 : 50_000, base.ads), lv: cleanLevels(n.lv, vnd) },
-    off: Array.isArray(o.off) ? [...new Set(o.off.map(String))].filter((k) => KEYS.has(k)) : [],
+    group: g, board, extra, tradeOk: str(o.tradeOk, 20) || null, sent: o.sent === true, sentAt: str(o.sentAt, 40) || null, ready: o.ready === true,
+    nums: { main: priced(n.main), side: priced(n.side), pct: int(n.pct, 0, 90, base.pct), gift: int(n.gift, 0, cap, base.gift), cardPay: int(n.cardPay, 0, cap, base.cardPay), cardKeep: int(n.cardKeep, 0, cap, base.cardKeep), ads: int(n.ads, 0, isVnd(currency) ? 5_000_000 : 50_000, base.ads), lv: cleanLevels(n.lv, vnd, trade), more: Object.fromEntries(extra.map((t) => [t, priced(obj(n.more)[t])])) },
+    off: Array.isArray(o.off) && !older ? [...new Set(o.off.map(String))].filter((k) => KEYS.has(k)) : [],
     text, done, run,
     ask: str(q.note, 500) ? { note: str(q.note, 500), by: str(q.by, 80), at: str(q.at, 40) } : null,
     decision: str(d.at, 40) ? { ...(picks ? { picks } : {}), rush: Array.isArray(d.rush) ? RUSH.filter((k) => (d.rush as unknown[]).includes(k)) : [], first: str(d.first, 20) || null, keep: str(d.keep, 20) || null, card: d.card === true, auto: d.auto === true, note: str(d.note, 500), by: str(d.by, 80), at: str(d.at, 40), terms: Object.fromEntries(Object.entries(obj(d.terms)).filter(([k]) => KEYS.has(k)).map(([k, v]) => [k, str(v, 1500)])) } : null,
@@ -467,15 +492,18 @@ export function cleanPlays(stored: unknown, trade: string, currency: string): Pl
   };
 }
 
+/** "Nhuộm chân tóc (Tóc)": what the price of another trade is the price of. */
+export const mainLabel = (trade: string): string => { const g = playGroup(trade); const vi = isBeauty(trade) ? KITS[trade].name.vi : ''; return `${trade === 'MASSAGE' ? 'Suất massage 60 phút' : trade === 'SPA' ? 'Suất chăm sóc da' : g ? NUM_HELP[g].main : ''}${vi ? ` (${vi})` : ''}`; };
 /** Why it cannot go to the client yet; [] = it can. */
 export function blockers(trade: string, currency: string, c: PlaysConfig): string[] {
   const g = playGroup(trade); if (!g) return ['Ngành này chưa có bộ chương trình.'];
   const h = c.board ? { ...NUM_HELP[g], side: null } : NUM_HELP[g]; const out: string[] = [];
-  if (g !== 'DENTAL') {
+  if (!NO_PRICE.includes(g)) {
     if (!c.nums.main) out.push(`Chọn giá “${h.main}”.`);
+    for (const t of c.board ? c.extra : []) if (!c.nums.more[t]) out.push(`Chọn giá “${mainLabel(t)}”.`);
     if (h.side && !c.nums.side) out.push(`Chọn giá “${h.side}”.`);
   }
-  const plays = buildPlays(trade, currency, c.nums, c.text, { board: c.board }).filter((p) => !c.off.includes(p.key));
+  const plays = buildPlays(trade, currency, c.nums, c.text, { board: c.board, extra: c.extra }).filter((p) => !c.off.includes(p.key));
   if (!out.length) for (const p of plays) if (p.loss) out.push(p.loss);
   for (const p of plays) {
     const all = `${p.title} ${p.head} ${p.sub} ${p.rules}`;
@@ -499,7 +527,7 @@ export function autoConfig(trade: string, currency: string, saved: PlaysConfig, 
   if (!tradeSure) return no('Cần xác nhận ngành của tiệm.');
   const h = NUM_HELP[g]; const guess = guessFrom(g, menu, currency);
   const nums = saved.ready ? saved.nums : { ...saved.nums, main: saved.nums.main ?? guess.main, side: saved.nums.side ?? guess.side };
-  if (g !== 'DENTAL' && !nums.main) return no(`Menu chưa có giá “${h.main}”.`);
+  if (!NO_PRICE.includes(g) && !nums.main) return no(`Menu chưa có giá “${h.main}”.`);
   const off = new Set(saved.off);
   if (h.side && !nums.side && !saved.board) {
     // A play whose words move with the second price cannot be shown without it.
@@ -507,7 +535,7 @@ export function autoConfig(trade: string, currency: string, saved: PlaysConfig, 
     const b = new Map(as(8000, 50).map((p) => [p.key, termsOf(p)]));
     for (const p of as(4000, 40)) if (b.get(p.key) !== termsOf(p)) off.add(p.key);
   }
-  for (const p of buildPlays(trade, currency, nums, saved.text, { board: saved.board })) if (p.loss) off.add(p.key);
+  for (const p of buildPlays(trade, currency, nums, saved.text, { board: saved.board, extra: saved.extra })) if (p.loss) off.add(p.key);
   const config: PlaysConfig = { ...saved, nums, off: [...off], sent: true };
   const stop = blockers(trade, currency, { ...config, nums: { ...nums, side: nums.side ?? { name: '', cents: 0, min: 60 } } });
   return stop.length ? no(stop[0]) : { config, why: null };
@@ -563,7 +591,7 @@ export function runDay(r: { from: string; to: string | null } | undefined, today
 /** One shop, one trade, one set. What the client reads names their own trade. */
 const SHOP_KIND: Record<string, { vi: string; en: string }> = {
   NAIL: { vi: 'tiệm nail', en: 'nail salon' }, HAIR: { vi: 'tiệm tóc', en: 'hair salon' }, LASH: { vi: 'tiệm mi', en: 'lash studio' }, SPA: { vi: 'spa', en: 'spa' }, MASSAGE: { vi: 'tiệm massage', en: 'massage studio' },
-  RESTAURANT: { vi: 'nhà hàng', en: 'restaurant' }, FAST_FOOD: { vi: 'quán ăn', en: 'eatery' }, CAFE: { vi: 'quán cà phê', en: 'café' }, DENTAL: { vi: 'phòng khám', en: 'clinic' },
+  RESTAURANT: { vi: 'nhà hàng', en: 'restaurant' }, FAST_FOOD: { vi: 'quán ăn', en: 'eatery' }, CAFE: { vi: 'quán cà phê', en: 'café' }, DENTAL: { vi: 'phòng khám', en: 'clinic' }, SERVICE: { vi: 'đơn vị dịch vụ', en: 'service business' }, REAL_ESTATE: { vi: 'văn phòng nhà đất', en: 'real estate office' },
 };
 /** Why these two, for this trade: what stops a stranger from coming, and what stops them from coming back. */
 const ADVICE: Record<PlayGroup, string> = {
@@ -574,6 +602,8 @@ const ADVICE: Record<PlayGroup, string> = {
   FOOD: 'Khách mới thường lo gọi nhầm món, nên em đề xuất mời họ nếm thử trước. Để họ quay lại, quán dành sẵn một món khai vị cho lần sau.',
   CAFE: 'Khách mới thường ngại thử vị lạ, nên em đề xuất mời họ một ly nhỏ. Để họ quen với quán, mình có gói bảy ngày, mỗi ngày một ly.',
   DENTAL: 'Nhiều người ngại đi nha sĩ vì lo chi phí, nên em đề xuất báo giá rõ ràng trước khi điều trị. Người không có bảo hiểm thường trì hoãn việc khám, nên phòng khám có thêm gói chăm sóc cả năm.',
+  SERVICE: 'Khách mới thường lo bị tính thêm tiền giữa chừng, nên em đề xuất báo giá rõ ràng trước khi làm. Khách cũ thì chỉ cần được hỏi thăm đúng lúc.',
+  REALTY: 'Người mua và người bán đều bắt đầu từ những câu hỏi nhỏ, nên em đề xuất trả lời trước, miễn phí. Họ sẽ chọn người đã giúp mình từ đầu.',
 };
 
 /** One menu line → a beauty trade. Lash first: "full set" and "fill" are also nail words. */
@@ -581,6 +611,12 @@ const LINE: [string, RegExp][] = [
   ['LASH', /lash|\bbrow|nối mi|dặm mi|chân mày/i], ['NAIL', /nail|manicure|\bmani\b|pedi|gel[- ]?x|\bgel\b|acrylic|\bdip\b|shellac|polish|móng|sơn gel/i], ['MASSAGE', /massage|mát ?xa|bấm huyệt|shiatsu|reflexology/i],
   ['HAIR', /hair|\bcut\b|colou?r|blow ?(dry|out)|perm\b|balayage|highlight|root|barber|tóc|uốn|nhuộm/i], ['SPA', /facial|\bspa\b|skin|peel|scrub|chăm sóc da/i],
 ];
+/** How many lines of the menu belong to each beauty trade, the most first. A trade needs three lines and a twentieth of the menu to count as one the shop really does. */
+export function menuTrades(names: string[]): { key: string; n: number }[] {
+  const n = new Map<string, number>();
+  for (const x of names) { const hit = LINE.find(([, re]) => re.test(x)); if (hit) n.set(hit[0], (n.get(hit[0]) ?? 0) + 1); }
+  return [...n].map(([key, c]) => ({ key, n: c })).filter((x) => x.n >= 3 && x.n / names.length >= 0.05).sort((a, b) => b.n - a.n);
+}
 /** What the shop's own menu clearly says it is; null when it does not say. */
 export function menuTrade(names: string[]): string | null {
   if (names.length < 3) return null;
@@ -589,7 +625,13 @@ export function menuTrade(names: string[]): string | null {
   const top = [...n].sort((a, b) => b[1] - a[1])[0];
   return top && top[1] / names.length >= 0.6 ? top[0] : null;
 }
-export interface TradeState { key: string; options: { key: string; vi: string }[]; sure: boolean; menuSays: string | null }
+/** The best seller of ONE trade in a menu that holds several: looked for among that trade's own lines first. */
+export function guessFor(trade: string, menu: Priced[], currency = 'USD'): Priced | null {
+  const g = playGroup(trade); if (!g) return null;
+  const own = menu.filter((x) => LINE.find(([, re]) => re.test(`${x.name} ${x.cat ?? ''}`))?.[0] === trade);
+  return guessFrom(g, own, currency).main ?? (own.length ? null : guessFrom(g, menu, currency).main);
+}
+export interface TradeState { key: string; options: { key: string; vi: string }[]; sure: boolean; menuSays: string | null; /** rt732: the other trades a person confirmed, and those the menu shows (with how many lines) */ extra: string[]; seen: { key: string; n: number }[] }
 /**
  * Is the trade certain enough to advise a client on it? A shop that never chose
  * one is NAIL (or a plain service) only by default, and a menu can disagree with
@@ -597,19 +639,19 @@ export interface TradeState { key: string; options: { key: string; vi: string }[
  */
 /** Sure enough to show without a person: chosen or confirmed, or the menu itself says so, or a type picked when the shop was opened (food, clinic). */
 export const tradeShown = (t: TradeState, names: string[]): boolean => t.sure || (!t.menuSays && (!['NAIL', 'HAIR', 'LASH', 'SPA', 'MASSAGE'].includes(t.key) || playGroup(menuTrade(names) ?? '') === playGroup(t.key)));
-export function tradeState(trade: string, picked: boolean, names: string[], tradeOk: string | null): TradeState {
+export function tradeState(trade: string, picked: boolean, names: string[], tradeOk: string | null, extra: string[] = []): TradeState {
   const family = [['NAIL', 'HAIR', 'LASH', 'SPA', 'MASSAGE'], ['RESTAURANT', 'FAST_FOOD', 'CAFE'], ['DENTAL', 'SERVICE']].find((f) => f.includes(trade)) ?? [trade];
   const VI: Record<string, string> = { NAIL: 'Nail', HAIR: 'Tóc', LASH: 'Mi, chân mày', SPA: 'Spa', MASSAGE: 'Massage', RESTAURANT: 'Nhà hàng', FAST_FOOD: 'Quán ăn', CAFE: 'Cà phê, trà sữa', DENTAL: 'Nha khoa, phòng khám', SERVICE: 'Dịch vụ khác', REAL_ESTATE: 'Bất động sản' };
   const says = family[0] === 'NAIL' ? menuTrade(names) : null;
   const other = says && playGroup(says) !== playGroup(trade) ? says : null;
-  return { key: trade, options: family.map((key) => ({ key, vi: VI[key] ?? key })), sure: tradeOk === trade || (picked && !other), menuSays: tradeOk === trade ? null : other };
+  return { key: trade, options: family.map((key) => ({ key, vi: VI[key] ?? key })), sure: tradeOk === trade || (picked && !other), menuSays: tradeOk === trade ? null : other, extra, seen: family[0] === 'NAIL' ? menuTrades(names) : [] };
 }
 
 // ------------------------------------------------------------------ the client's view
 
 export type ClientPlay = Omit<Play, 'say' | 'tasks' | 'loss'> & { state: 'pick' | 'setup' | 'running' | 'ended'; day: number | null };
 export interface ClientPlays {
-  group: PlayGroup; tradeWord: string; /** "tiệm tóc", and why these two were picked for that trade */ shopKind: { vi: string; en: string }; advice: string; market: 'VN' | 'EN'; plays: ClientPlay[]; auto: { type: 1 | 2; short: string; when: string; does: string; on: boolean }[];
+  group: PlayGroup; tradeWord: string; /** "tiệm tóc", and why these two were picked for that trade */ shopKind: { vi: string; en: string }; /** rt732: the trades of a beauty shop, the main one first */ trades: { key: string; name: { vi: string; en: string } }[]; advice: string; market: 'VN' | 'EN'; plays: ClientPlay[]; auto: { type: 1 | 2; short: string; when: string; does: string; on: boolean }[];
   /** nail: the page is the one program in four parts */ board: boolean;
   decision: { picks?: string[]; rush: string[]; first: string | null; keep: string | null; card: boolean; auto: boolean; by: string; at: string; note: string } | null;
   ask: PlayAsk | null;
@@ -623,7 +665,7 @@ export interface ClientPlays {
 export function clientView(trade: string, currency: string, c: PlaysConfig, auto: AutoRow[], photo: string | null, today: string, south = false, own: { road: Road | null; realPct: boolean } = { road: null, realPct: false }): ClientPlays | null {
   const g = playGroup(trade);
   if (!c.sent || !g) return null;
-  const all = buildPlays(trade, currency, c.nums, c.text, { board: c.board, today, south }); const chosen = chosenKeys(c.decision);
+  const all = buildPlays(trade, currency, c.nums, c.text, { board: c.board, extra: c.extra, today, south }); const chosen = chosenKeys(c.decision);
   const plays = all.filter((p) => (!c.off.includes(p.key) && !own.road?.hide[p.key] && !p.board?.thin) || chosen.includes(p.key)).map(({ say: _s, tasks: _t, loss: _l, board, ...p }) => {
     const r = c.run[p.key]; const picked = chosen.includes(p.key);
     return { ...p, ...(board ? { board: { ...board, href: null } } : {}), state: (!picked ? 'pick' : r?.to ? 'ended' : r ? 'running' : 'setup') as ClientPlay['state'], day: picked ? runDay(r, today) : null };
@@ -632,12 +674,12 @@ export function clientView(trade: string, currency: string, c: PlaysConfig, auto
   const d = c.decision;
   return {
     group: g, board: c.board,
-    tradeWord: g === 'DENTAL' ? 'phòng khám' : g === 'FOOD' || g === 'CAFE' ? 'quán' : 'tiệm', shopKind: SHOP_KIND[trade] ?? { vi: 'tiệm', en: 'shop' }, advice: ADVICE[g], market: isVnd(currency) ? 'VN' : 'EN', plays, photo,
+    tradeWord: g === 'SERVICE' ? 'đơn vị' : g === 'REALTY' ? 'văn phòng' : g === 'DENTAL' ? 'phòng khám' : g === 'FOOD' || g === 'CAFE' ? 'quán' : 'tiệm', shopKind: c.board && c.extra.length ? { vi: 'tiệm làm đẹp', en: 'beauty salon' } : SHOP_KIND[trade] ?? { vi: 'tiệm', en: 'shop' }, trades: c.board && isBeauty(trade) ? [trade, ...c.extra].map((t) => ({ key: t, name: KITS[t as BeautyKey].name })) : [], advice: ADVICE[g], market: isVnd(currency) ? 'VN' : 'EN', plays, photo,
     // our own posting work is not something the owner has to read about (rt726)
     auto: auto.filter((a) => a.key !== 'posts').map((a) => ({ type: a.type, short: a.short, when: a.when, does: a.does, on: a.on === true })),
     ask: c.ask, decision: d ? { ...(d.picks ? { picks: d.picks } : {}), rush: d.rush, first: d.first, keep: d.keep, card: d.card, auto: d.auto, by: d.by, at: d.at, note: d.note } : null,
     changed: changedSince(all, d).length > 0, estimate: c.ready ? null : { pct: NUM_HELP[g].pct ? c.nums.pct : null, ...(own.realPct ? { real: true } : {}) },
-    ...(c.board ? { peek: { visit: 5, percent: c.nums.lv.visit, points: playMoney(isVnd(currency) ? 60_000 : 1200, currency), card: playMoney(isVnd(currency) ? 500_000 : 11_500, currency), friend: playMoney(c.nums.lv.back, currency) } } : {}),
+    ...(c.board && isBeauty(trade) ? { peek: { visit: 5, percent: c.nums.lv.visit, points: playMoney(isVnd(currency) ? 60_000 : 1200, currency), card: playMoney(isVnd(currency) ? 500_000 : 11_500, currency), friend: playMoney(c.nums.lv.back, currency) } } : {}),
     ...(own.road ? { road: { ...own.road, hide: {}, needs: own.road.needs.map((n) => ({ ...n, href: '' })), steps: own.road.steps.map((s) => ({ ...s, lines: s.lines.filter((l) => plays.some((p) => p.key === l.key)) })).filter((s) => s.lines.length || s.note) } } : {}),
   };
 }

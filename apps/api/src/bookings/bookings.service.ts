@@ -24,7 +24,8 @@ import { signingSecret } from '../common/secret.util';
 import { publicWebBase } from '../common/public-url.util';
 import { formatMoney, formatMoneyShort, localeForCountry, salonMoneyCurrency } from '../common/money';
 import { joinNeighbors } from '../customers/neighbors';
-import { offerNote, offerTag, readTag, spread, takeOffer, visitOf, withoutToday, offersOn, type NewOffers, type Taken } from '../settings/new-client-offers';
+import { keyFor, kitOf } from '../settings/trade-kit';
+import { offerNote, offerTag, readTag, redoNotes, spread, takeOffer, triesOf, visitOf, withoutToday, offersOn, type NewOffers, type Taken } from '../settings/new-client-offers';
 import { busyToday, loadOffers, notATry, standingOf, triedBefore, triesToday } from '../promotions/new-offer-read';
 import { loadWaiting, waitingHtml, waitingLines, waitingText } from '../customer-account/waiting';
 import { toE164, dialCodeFor } from '../common/phone';
@@ -434,30 +435,32 @@ export class BookingsService {
         catIds.length ? this.prisma.serviceCategory.findMany({ where: { tenantId, id: { in: catIds } }, select: { id: true, name: true } }) : [],
       ]);
       const catName = new Map(cats.map((c) => [c.id, c.name]));
+      const fit = visitOf(x.services.map((s) => ({ name: s.name, cat: s.categoryId ? catName.get(s.categoryId) : null })), o);
       const t = takeOffer(o, {
         isNew: who.isNew, gainLeft: who.gain?.left ?? 0, sameDay: salonYmd(x.start, tz) === salonYmd(now, tz), lead: x.online ? Math.max(0, (x.start.getTime() - now.getTime()) / 60_000) : null,
         // people really booked together (each on their own line), not a number typed on one booking
-        party: x.dto.groupId ? x.dto.partySize ?? 1 : 1, ticket: x.ticket, ...visitOf(x.services.map((s) => ({ name: s.name, cat: s.categoryId ? catName.get(s.categoryId) : null }))),
+        party: x.dto.groupId ? x.dto.partySize ?? 1 : 1, ticket: x.ticket, ...fit,
         busy, pctCents: Math.max(0, x.ticket - x.promoted), offGift: x.offGift, eventGift: x.eventGift,
       }, x.dto.offerPick);
       if (!who.isNew && !t.take) return x.offGift ? { ...t, isNew: false, note: null } : null; // another first-visit offer is already waiting
       const currency = salonMoneyCurrency(null, await this.salonCurrencyOf(tenantId));
-      const redo = who.isNew && o.redo.enabled ? `Không ưng, sửa lại miễn phí trong ${o.redo.days} ngày` : null;
-      return { ...t, isNew: who.isNew, note: [offerNote(t, (c) => formatMoneyShort(c, currency)), redo].filter(Boolean).join(' · ') || null };
+      const redo = who.isNew ? redoNotes(o, fit) : [];
+      return { ...t, isNew: who.isNew, note: [offerNote(t, (c) => formatMoneyShort(c, currency), o.trade), ...redo].filter(Boolean).join(' · ') || null };
     } catch (e) { this.logger.warn(`new-client offer skipped: ${e instanceof Error ? e.message : String(e)}`); return null; }
   }
 
-  /** rt729: "Thử một móng miễn phí" booked online: a new client, once, today, while there is room. The desk decides for itself. */
-  private async assertFreeTry(tenantId: string, o: NewOffers, dto: CreateBookingDto, start: Date) {
+  /** rt729: a free try ("Thử một móng miễn phí", a strand test, a few lashes) booked online: a new client, once, today, while there is room. The desk decides for itself. */
+  private async assertFreeTry(tenantId: string, o: NewOffers, dto: CreateBookingDto, start: Date, serviceId: string) {
     const vn = salonMoneyCurrency(null, await this.salonCurrencyOf(tenantId)) === 'VND'; const no = (en: string, vi: string) => { throw new BadRequestException(vn ? vi : en); };
     const now = new Date(); const tz = (await this.prisma.tenant.findUnique({ where: { id: tenantId }, select: { timezone: true } }))?.timezone ?? null;
-    if (!o.tryNail.enabled) no('The free nail is not offered right now. Please pick a service.', 'Hiện tiệm chưa nhận thử móng miễn phí. Bạn vui lòng chọn dịch vụ khác.');
-    if ((dto.serviceIds ?? []).some((id) => id && id !== o.tryNail.serviceId)) no('The free nail is booked on its own. You can go on with a full set at the salon.', 'Lượt thử móng được đặt riêng. Bạn có thể làm tiếp cả bộ tại tiệm.');
-    if (salonYmd(start, tz) !== salonYmd(now, tz)) no('The free nail is for today only. Please pick a time today.', 'Lượt thử móng chỉ dành cho hôm nay. Bạn vui lòng chọn giờ trong hôm nay.');
+    const own = triesOf(o).find((x) => x.serviceId === serviceId)!; const { name, next } = kitOf(own.trade).try.refuse;
+    if (!own.enabled) no(`The ${name.en} is not offered right now. Please pick a service.`, `Hiện tiệm chưa nhận ${name.vi} miễn phí. Bạn vui lòng chọn dịch vụ khác.`.replace('miễn phí miễn phí', 'miễn phí'));
+    if ((dto.serviceIds ?? []).some((id) => id && id !== serviceId)) no(`The ${name.en} is booked on its own. ${next.en}`, `Lượt ${name.vi} được đặt riêng. ${next.vi}`);
+    if (salonYmd(start, tz) !== salonYmd(now, tz)) no(`The ${name.en} is for today only. Please pick a time today.`, `Lượt ${name.vi} chỉ dành cho hôm nay. Bạn vui lòng chọn giờ trong hôm nay.`);
     const raw = (dto.customerPhone || '').trim(); const phones = [(await this.normalizedPhone(tenantId, raw)) ?? '', raw]; const email = dto.customerEmail;
-    const [who, before, used, busy] = await Promise.all([standingOf(this.prisma, tenantId, o, { phones, email }, now, tz), triedBefore(this.prisma, tenantId, o, { phones, email }), triesToday(this.prisma, tenantId, o, now, tz), busyToday(this.prisma, tenantId, now, tz)]);
-    if (!who.isNew || before) no('The free nail is for new clients, once per person. Please pick a service.', 'Lượt thử móng dành cho khách mới, mỗi người một lần. Bạn vui lòng chọn dịch vụ.');
-    if (busy || used >= o.tryNail.perDay) no('Today’s free nails are all taken. Please pick a service, or try again tomorrow.', 'Hôm nay đã hết lượt thử móng. Bạn vui lòng chọn dịch vụ, hoặc thử lại vào ngày mai.');
+    const [who, before, used, busy] = await Promise.all([standingOf(this.prisma, tenantId, o, { phones, email }, now, tz), triedBefore(this.prisma, tenantId, o, { phones, email }, serviceId), triesToday(this.prisma, tenantId, o, now, tz, serviceId), busyToday(this.prisma, tenantId, now, tz)]);
+    if (!who.isNew || before) no(`The ${name.en} is for new clients, once per person. Please pick a service.`, `Lượt ${name.vi} dành cho khách mới, mỗi người một lần. Bạn vui lòng chọn dịch vụ.`);
+    if (busy || used >= own.perDay) no(`Today’s places for the ${name.en} are all taken. Please pick a service, or try again tomorrow.`, `Hôm nay đã hết lượt ${name.vi}. Bạn vui lòng chọn dịch vụ, hoặc thử lại vào ngày mai.`);
   }
 
   /** Category-independent program promos: first-visit (verified new customer)
@@ -950,8 +953,8 @@ export class BookingsService {
     const saleWhere: SaleChannel = isPublicBooking ? 'online' : 'desk';
     // rt729: the card "Khách mới". Off = nothing below changes.
     const offers = await loadOffers(this.prisma, tenantId); const real = notATry(offers);
-    const trying = !!offers.tryNail.serviceId && service.id === offers.tryNail.serviceId;
-    if (trying && isPublicBooking) await this.assertFreeTry(tenantId, offers, dto, start);
+    const tried = triesOf(offers).find((t) => t.serviceId === service.id); const trying = !!tried;
+    if (trying && isPublicBooking) await this.assertFreeTry(tenantId, offers, dto, start, service.id);
     const programPct = await this.programDiscountPercent(tenantId, dto, start, saleWhere, real);
     // rt546: a brand-new customer's free extra (first-visit "gift"), written on the booking for the desk.
     const { gift: firstGift, one: oneGift } = trying ? { gift: '', one: false } : await this.firstVisitGift(tenantId, dto, start, saleWhere, real);
@@ -1154,7 +1157,7 @@ export class BookingsService {
           device: device ?? null,
           utmSource: (party ? party.utmSource : dto.utmSource?.slice(0, 120)) || null,
           offerCode: dto.offerCode?.trim().toUpperCase().slice(0, 16) || null,
-          ...((trying ? { newOffer: 'try:0' } : offer?.take ? { newOffer: offerTag(offer.take) } : {}) as object),
+          ...((tried ? { newOffer: `${tried.trade === offers.trade ? 'try' : keyFor('try', tried.trade)}:0` } : offer?.take ? { newOffer: offerTag(offer.take) } : {}) as object),
           utmMedium: (party ? party.utmMedium : dto.utmMedium?.slice(0, 120)) || null,
           utmCampaign: (party ? party.utmCampaign : dto.utmCampaign?.slice(0, 120)) || null,
           utmContent: (party ? party.utmContent : dto.utmContent?.slice(0, 120)) || null,

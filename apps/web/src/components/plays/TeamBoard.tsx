@@ -1,7 +1,7 @@
 'use client';
 
 /**
- * rt722 — the team's side of the nail program. "Nội dung": the same four cards
+ * rt722, rt732 — the team's side of the program, in every trade. "Nội dung": the same four cards
  * the owner reads, with what to say, the shop's price and the levels. "Triển
  * khai": one line, one button — it switches the offer on in the shop's own
  * settings, or opens the screen where a person has to finish it.
@@ -9,7 +9,7 @@
 import Link from 'next/link';
 import { useState, type CSSProperties, type ReactNode } from 'react';
 import { BoardCards, RoadSteps, ShopStrip, spanWords } from './board-ui';
-import type { PlayFace, Road } from './play-ui';
+import type { PlayFace, PlayGroup, Road } from './play-ui';
 
 export interface Levels { quiet: number; two: number; visit: number; tenth: number; back: number; card: number; days: number[]; away: number; refill: number; fix: number; pre: number; hood: number; sup: number; gain: number; trio: number; soon: number; duo: number; tries: number; redo: number; own: boolean }
 /** What was read from the shop, for the person who checks it. */
@@ -41,42 +41,47 @@ export function HoodZips({ hood, onSave }: { hood: { zips: string[]; tick: boole
   );
 }
 
+/** Which level belongs to which line: only what this trade's board really has is asked for. */
+const LEVEL_OF: Partial<Record<keyof Levels, string[]>> = { quiet: ['quiet'], two: ['two'], visit: ['visits'], tenth: ['visits'], back: ['back', 'invite'], card: ['gc'], away: ['back'], refill: ['refill'], fix: ['fix'], pre: ['pre'], hood: ['hood'], sup: ['gain'], gain: ['gain'], trio: ['trio'], soon: ['soon'], duo: ['duo'], tries: ['try1'], redo: ['redo'] };
 /** How much each line gives. Lower it for a shop with a thin margin. */
-export function LevelFields({ lv, vnd, read, onChange }: { lv: Levels; vnd: boolean; read?: ReadInfo | null; onChange: (l: Levels) => void }) {
+export function LevelFields({ lv, vnd, read, keys, onChange }: { lv: Levels; vnd: boolean; read?: ReadInfo | null; keys: string[]; onChange: (l: Levels) => void }) {
   const one = (k: 'quiet' | 'two' | 'visit' | 'tenth' | 'back' | 'card' | 'away' | 'refill' | 'fix' | 'pre' | 'hood' | 'sup' | 'gain' | 'trio' | 'soon' | 'duo' | 'tries' | 'redo', label: string, money = false) => {
+    if (!LEVEL_OF[k]?.some((x) => keys.includes(x))) return null;
     const show = money && !vnd ? lv[k] / 100 : lv[k];
     return <label key={k} style={{ display: 'grid', gap: 6, fontSize: 14, fontWeight: 600, minWidth: 0 }}>{label}<input style={field} inputMode="numeric" value={show || ''} onChange={(e) => { const n = Number(e.target.value.replace(/\D/g, '')) || 0; onChange({ ...lv, [k]: money && !vnd ? n * 100 : n }); }} /></label>;
   };
   const day = (d: number) => { const on = lv.days.includes(d); const shut = !!read?.closed.includes(d); const n = read?.perDay[d]; return (
     <button key={d} type="button" aria-pressed={on} disabled={shut} onClick={() => { const next = on ? lv.days.filter((x) => x !== d) : [...lv.days, d]; if (next.length && next.length < 7) onChange({ ...lv, days: next }); }} style={{ ...plain, minWidth: 58, padding: '4px 8px', border: `2px solid ${on ? 'var(--ink-link)' : 'var(--c334155)'}`, color: on ? 'var(--ink-link)' : 'var(--ce2e8f0)', opacity: shut ? 0.5 : 1, lineHeight: 1.25 }}>{DAY[d]}<span style={{ display: 'block', fontSize: 13, fontWeight: 500 }}>{shut ? 'nghỉ' : n === null || n === undefined ? '—' : String(n).replace('.', ',')}</span></button>); };
   return <div style={{ display: 'grid', gap: 14 }}>
-    <div style={{ display: 'grid', gap: 6 }}><span style={{ fontSize: 14, fontWeight: 600 }}>Ngày giảm giá online</span><div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>{WEEK.map(day)}</div>{read && <span style={{ fontSize: 14, lineHeight: 1.45, color: mute }}>Số dưới mỗi ngày là {read.word === 'visit' ? 'lượt khách' : 'lịch hẹn'} trung bình của tiệm.{read.silent.length ? ` ${read.silent.map((d) => DAY[d]).join(', ')} đang mở cửa nhưng không có khách nào, vui lòng kiểm tra giờ mở cửa.` : ''}</span>}</div>
-    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(130px, 100%), 1fr))', gap: 14, alignItems: 'end' }}>{[one('quiet', 'Giảm ngày vắng (%)'), one('two', 'Đi hai người (%)'), one('visit', 'Lần 2 và lần 5 (%)'), one('tenth', 'Lần 10 (%)'), one('back', `Rủ bạn, mời về (${vnd ? 'đ' : '$'})`, true), one('card', 'Gift card tặng thêm (%)'), one('hood', `Quà hàng xóm (${vnd ? 'đ' : '$'})`, true), one('fix', 'Sửa móng miễn phí (ngày)'), one('pre', `Đặt sẵn lần tới (${vnd ? 'đ' : '$'})`, true), one('refill', 'Nhắc làm lại (ngày)'), one('away', 'Mời về sau (ngày)')]}</div>
-    <div style={{ display: 'grid', gap: 6 }}><span style={{ fontSize: 14, fontWeight: 600 }}>Khách mới</span><span style={{ fontSize: 14, lineHeight: 1.45, color: mute }}>Đây là mức cao nhất. Hệ thống tự giảm khi giá của tiệm không còn đủ lợi nhuận.</span></div>
-    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(130px, 100%), 1fr))', gap: 14, alignItems: 'end' }}>{[one('sup', `Vật tư mỗi bộ (${vnd ? 'đ' : '$'})`, true), one('gain', `Tặng lại mỗi lần (${vnd ? 'đ' : '$'})`, true), one('trio', `Ba người, mỗi người (${vnd ? 'đ' : '$'})`, true), one('soon', `Đến trong hai giờ (${vnd ? 'đ' : '$'})`, true), one('duo', `Tay và chân (${vnd ? 'đ' : '$'})`, true), one('tries', 'Thử móng mỗi ngày (khách)'), one('redo', 'Sửa lại miễn phí (ngày)')]}</div></div>;
+    {keys.includes('quiet') && <div style={{ display: 'grid', gap: 6 }}><span style={{ fontSize: 14, fontWeight: 600 }}>Ngày giảm giá online</span><div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>{WEEK.map(day)}</div>{read && <span style={{ fontSize: 14, lineHeight: 1.45, color: mute }}>Số dưới mỗi ngày là {read.word === 'visit' ? 'lượt khách' : 'lịch hẹn'} trung bình của tiệm.{read.silent.length ? ` ${read.silent.map((d) => DAY[d]).join(', ')} đang mở cửa nhưng không có khách nào, vui lòng kiểm tra giờ mở cửa.` : ''}</span>}</div>}
+    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(130px, 100%), 1fr))', gap: 14, alignItems: 'end' }}>{[one('quiet', 'Giảm ngày vắng (%)'), one('two', 'Đi hai người (%)'), one('visit', 'Lần 2 và lần 5 (%)'), one('tenth', 'Lần 10 (%)'), one('back', `Rủ bạn, mời về (${vnd ? 'đ' : '$'})`, true), one('card', 'Gift card tặng thêm (%)'), one('hood', `Quà hàng xóm (${vnd ? 'đ' : '$'})`, true), one('fix', 'Sửa nhỏ miễn phí (ngày)'), one('pre', `Đặt sẵn lần tới (${vnd ? 'đ' : '$'})`, true), one('refill', 'Nhắc làm lại (ngày)'), one('away', 'Mời về sau (ngày)')]}</div>
+    {keys.includes('gain') && <><div style={{ display: 'grid', gap: 6 }}><span style={{ fontSize: 14, fontWeight: 600 }}>Khách mới</span><span style={{ fontSize: 14, lineHeight: 1.45, color: mute }}>Đây là mức cao nhất. Hệ thống tự giảm khi giá của tiệm không còn đủ lợi nhuận.</span></div>
+    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(130px, 100%), 1fr))', gap: 14, alignItems: 'end' }}>{[one('sup', `Vật tư mỗi lần làm (${vnd ? 'đ' : '$'})`, true), one('gain', `Tặng lại mỗi lần (${vnd ? 'đ' : '$'})`, true), one('trio', `Ba người, mỗi người (${vnd ? 'đ' : '$'})`, true), one('soon', `Đến trong hai giờ (${vnd ? 'đ' : '$'})`, true), one('duo', `Hai dịch vụ một lần (${vnd ? 'đ' : '$'})`, true), one('tries', 'Thử miễn phí mỗi ngày (khách)'), one('redo', 'Sửa lại miễn phí (ngày)')]}</div></>}</div>;
 }
 
-export function TeamBoardRead({ plays, off, phone, road, controls }: { plays: Line[]; off: string[]; phone: boolean; road?: Road | null; controls: (p: Line) => ReactNode }) {
+export function TeamBoardRead({ plays, off, phone, road, controls, group, trades, word }: { group: PlayGroup; trades?: { key: string; name: { vi: string; en: string } }[]; word: string; plays: Line[]; off: string[]; phone: boolean; road?: Road | null; controls: (p: Line) => ReactNode }) {
   const gone = (p: PlayFace) => off.includes(p.key) || !!road?.hide[p.key];
   return (<>
-    {road && <ShopStrip road={road} vi phone={phone} flat />}
-    {road && <RoadSteps road={road} plays={plays.filter((p) => !gone(p))} vi phone={phone} flat link={(href) => <Link href={href} style={{ ...link, minHeight: 32 }}>Mở</Link>} />}
-    <BoardCards plays={plays} vi phone={phone} flat dim={gone}
+    {road && <ShopStrip road={road} vi phone={phone} flat word={word} />}
+    {road && <RoadSteps word={word} road={road} plays={plays.filter((p) => !gone(p))} vi phone={phone} flat link={(href) => <Link href={href} style={{ ...link, minHeight: 32 }}>Mở</Link>} />}
+    <BoardCards plays={plays} group={group} trades={trades} vi phone={phone} flat dim={gone}
       end={(p) => (road?.hide[p.key] ? <span style={{ fontSize: 14, color: mute }}>Không hợp</span> : (p as Line).loss && !off.includes(p.key) ? <span style={{ fontSize: 14, fontWeight: 700, color: 'var(--ink-bad)' }}>Đang lỗ</span> : off.includes(p.key) ? <span style={{ fontSize: 14, color: mute }}>Đang ẩn</span> : null)}
       more={(p) => <>
         {road?.hide[p.key] && <div style={{ color: 'var(--ink-warn)', fontWeight: 600 }}>{road.hide[p.key]}. Khách không thấy dòng này.</div>}
-        {road?.why[p.key] && <div><b>Số liệu của tiệm: </b>{road.why[p.key].vi}.</div>}
-        <div style={{ borderLeft: '3px solid var(--ink-link)', paddingLeft: 12, fontSize: 15 }}><b style={{ display: 'block', fontSize: 14, color: mute }}>Gợi ý tư vấn cho chủ tiệm</b>“{(p as Line).say}”</div>
-        <div><b>Chi phí: </b>{p.worst}</div><div><b>Điều kiện: </b>{p.rules}</div><div><b>Khách của tiệm đọc: </b>{p.head}</div>
+        {road?.why[p.key] && <div><b>Số liệu của {word}: </b>{road.why[p.key].vi}.</div>}
+        {p.board?.who && <div><b>Dành cho: </b>{p.board.who.vi}.</div>}
+        <div style={{ borderLeft: '3px solid var(--ink-link)', paddingLeft: 12, fontSize: 15 }}><b style={{ display: 'block', fontSize: 14, color: mute }}>Gợi ý tư vấn cho khách</b>“{(p as Line).say}”</div>
+        <div><b>Chi phí: </b>{p.worst}</div><div><b>Điều kiện: </b>{p.rules}</div><div><b>Khách của {word} đọc: </b>{p.head}{p.board?.house && p.big ? `. ${p.big}` : ''}</div>
+        {p.board?.house && <div style={{ color: mute }}>Khi bật, câu này hiện trên trang đặt lịch và hệ thống trả lời khách theo đó. Nhân viên tại chỗ thực hiện.</div>}
         {controls(p as Line)}
       </>} />
   </>);
 }
 
-const EVENT_WORD: Record<string, string> = { draft: 'Đang soạn bài', waiting: 'Chờ chủ tiệm đồng ý', running: 'Đang chạy', busy: 'Đang có khuyến mãi khác', stopped: 'Đã dừng' };
+const EVENT_WORD: Record<string, string> = { draft: 'Đang soạn bài', waiting: 'Chờ chủ đồng ý', running: 'Đang chạy', busy: 'Đang có khuyến mãi khác', stopped: 'Đã dừng' };
 
-export function TeamBoardDo({ plays, info, road, picks, run, stale, by, at, busy, phone, onLine, onDone, onEvent }: {
-  plays: Line[]; info: BoardInfo; road?: Road | null; picks: string[]; run: Record<string, { from: string; to: string | null }>; stale: string[]; by: string; at: string; busy: string; phone: boolean;
+export function TeamBoardDo({ word, plays, info, road, picks, run, stale, by, at, busy, phone, onLine, onDone, onEvent }: {
+  word: string; plays: Line[]; info: BoardInfo; road?: Road | null; picks: string[]; run: Record<string, { from: string; to: string | null }>; stale: string[]; by: string; at: string; busy: string; phone: boolean;
   onLine: (key: string, on: boolean) => void; onDone: (key: string, on: boolean) => void; onEvent: (key: string) => void;
 }) {
   const [stop, setStop] = useState<string | null>(null);
@@ -118,12 +123,12 @@ export function TeamBoardDo({ plays, info, road, picks, run, stale, by, at, busy
   // the shop's own order; what the plan does not name yet comes last, the season on its own
   const season = mine.filter((p) => p.board?.how === 'event'); const placed = new Set<string>();
   const take = (keys: string[]) => keys.map((k) => mine.find((p) => p.key === k)).filter((p): p is Line => !!p && p.board?.how !== 'event' && !placed.has(p.key)).map((p) => { placed.add(p.key); return p; });
-  const weeks = (road?.steps ?? []).map((x): [string, string, Line[]] => [x.name.vi, x.key === 'first' ? 'Hợp với tiệm nhất lúc này' : '', take(x.lines.map((l) => l.key))]);
-  const groups: [string, string, Line[]][] = [...weeks, [weeks.some(([, , xs]) => xs.length) ? 'Có sẵn' : 'Các chương trình', '', take(mine.map((p) => p.key))], ['Sự kiện theo mùa', 'Hệ thống làm bài, chủ tiệm xem và đồng ý rồi mới chạy', season]];
+  const weeks = (road?.steps ?? []).map((x): [string, string, Line[]] => [x.name.vi, x.key === 'first' ? `Hợp với ${word} nhất lúc này` : '', take(x.lines.map((l) => l.key))]);
+  const groups: [string, string, Line[]][] = [...weeks, [weeks.some(([, , xs]) => xs.length) ? 'Có sẵn' : 'Các chương trình', '', take(mine.map((p) => p.key))], ['Sự kiện theo mùa', 'Hệ thống làm bài, chủ xem và đồng ý rồi mới chạy', season]];
   return (
     <div style={{ display: 'grid', gap: 14 }}>
       <p style={{ margin: 0, fontSize: 16, lineHeight: 1.5 }}><b>{by}</b> đã chốt ngày {new Date(at).toLocaleDateString('vi-VN')}. {left ? `Còn ${left} phần chưa bật.` : 'Đã bật đủ các phần.'}</p>
-      {road && <ShopStrip road={road} vi phone={phone} flat />}
+      {road && <ShopStrip road={road} vi phone={phone} flat word={word} />}
       {groups.filter(([, , xs]) => xs.length).map(([t, sub, xs]) => (
         <section key={t} style={card}>
           <div style={{ display: 'flex', gap: '2px 12px', alignItems: 'baseline', flexWrap: 'wrap', paddingBottom: 6 }}><h2 style={{ margin: 0, fontSize: 18, lineHeight: 1.35, fontWeight: 600 }}>{t}</h2><span style={{ fontSize: 14, color: mute }}>{sub}</span></div>

@@ -8,7 +8,8 @@ import { startOfDayTz } from '../common/salon-time';
 import { samePersonOf } from '../common/same-person';
 import { salonYmd } from '../settings/promo-window';
 import { windowsForDay } from '../settings/business-hours';
-import { BUSY_PCT, cleanOffers, NEW_OFFERS_KEY, readTag, type NewOffers } from '../settings/new-client-offers';
+import { fitOf, kitOf, type BeautyKey, type Two } from '../settings/trade-kit';
+import { BUSY_PCT, cleanOffers, NEW_OFFERS_KEY, readTag, triesOf, type NewOffers } from '../settings/new-client-offers';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const DONE = ['ARRIVED', 'COMPLETED']; const LIVE = ['PENDING', 'ASSIGNED', 'ACCEPTED', 'CONFIRMED']; const VOID = ['CANCELLED', 'REJECTED', 'NO_SHOW'];
@@ -21,7 +22,7 @@ export async function loadOffers(prisma: unknown, tenantId: string): Promise<New
   return cleanOffers(row?.value);
 }
 /** One free nail is a try, not a visit: whoever tried and went home is still a new client. */
-export const notATry = (o: NewOffers): object => (o.tryNail.serviceId ? { NOT: { serviceId: o.tryNail.serviceId, priceCents: 0 } } : {});
+export const notATry = (o: NewOffers): object => { const ids = triesOf(o).map((t) => t.serviceId); return ids.length ? { NOT: { serviceId: ids.length === 1 ? ids[0] : { in: ids }, priceCents: 0 } } : {}; };
 
 export interface Gain { left: number; each: number; min: number; until: string }
 export interface Standing { isNew: boolean; visits: number; gain: Gain | null }
@@ -55,11 +56,23 @@ export async function standingById(prisma: unknown, tenantId: string, o: NewOffe
   const ids = (await samePersonOf(prisma as never, tenantId, customerId).catch(() => null))?.ids; return standingOf(prisma, tenantId, o, { ids: ids?.length ? ids : [customerId] }, now, tz, except);
 }
 
-/** "Không ưng, sửa lại miễn phí": said to a new client before the first visit, and for the days it holds after it. */
-export function redoFor(o: NewOffers, who: Standing | null, lastEnd: Date | null, now: Date, tz: string | null): { days: number; until: string | null } | null {
-  if (!o.redo.enabled || !who) return null; if (who.isNew) return { days: o.redo.days, until: null };
-  if (who.visits !== 1 || !lastEnd) return null; const until = plus(salonYmd(lastEnd, tz), o.redo.days); return until >= salonYmd(now, tz) ? { days: o.redo.days, until } : null;
+/**
+ * "Không ưng, sửa lại miễn phí": said to a new client before the first visit, and for the days it holds after it.
+ * `lines`: what that first visit was — a salon with several trades puts right what was done, not another service.
+ */
+export function redoFor(o: NewOffers, who: Standing | null, lastEnd: Date | null, now: Date, tz: string | null, lines: { name: string; cat?: string | null }[] = []): { days: number; until: string | null; trade: BeautyKey } | null {
+  const all = [{ trade: o.trade, redo: o.redo }, ...(Object.keys(o.more) as BeautyKey[]).map((trade) => ({ trade, redo: o.more[trade]!.redo }))].filter((x) => x.redo.enabled);
+  if (!all.length || !who) return null; if (who.isNew) return { days: all[0].redo.days, until: null, trade: all[0].trade };
+  if (who.visits !== 1 || !lastEnd) return null;
+  const did = (t: BeautyKey) => { const f = fitOf(lines, t); return f.sets || f.today || f.pedi || f.hands; };
+  const x = Object.keys(o.more).length ? all.find((y) => did(y.trade)) : all[0]; if (!x || !kitOf(x.trade).redo.still) return null;
+  const until = plus(salonYmd(lastEnd, tz), x.redo.days); return until >= salonYmd(now, tz) ? { days: x.redo.days, until, trade: x.trade } : null;
 }
+
+/** The one service of a visit, as `redoFor` reads it. */
+export const lineOf = (visit: any): { name: string; cat: string | null }[] => (visit?.service?.name ? [{ name: String(visit.service.name), cat: visit.service.category?.name ?? null }] : []);
+/** For the client's account: the words of a trade other than nails go with it. */
+export const redoSaid = (r: ReturnType<typeof redoFor>): { days: number; until: string | null; words?: Two } | null => (r ? { days: r.days, until: r.until, ...(r.trade !== 'NAIL' ? { words: r.until ? kitOf(r.trade).redo.still! : kitOf(r.trade).redo.title } : {}) } : null);
 
 /** Today's chairs: booked minutes against the hours the technicians are there. Unknown hours or no technicians = not judged, not busy. */
 export async function busyToday(prisma: unknown, tenantId: string, now: Date, tz: string | null): Promise<boolean> {
@@ -78,16 +91,16 @@ export async function busyToday(prisma: unknown, tenantId: string, now: Date, tz
     return used * 100 >= staff * open * BUSY_PCT;
   } catch { return false; }
 }
-/** Free nails given or booked for today. */
-export async function triesToday(prisma: unknown, tenantId: string, o: NewOffers, now: Date, tz: string | null): Promise<number> {
-  if (!o.tryNail.serviceId) return 0; const zone = tz || 'UTC'; const today = salonYmd(now, tz);
-  return (prisma as any).appointment.count({ where: { tenantId, serviceId: o.tryNail.serviceId, startTime: { gte: startOfDayTz(today, zone), lt: startOfDayTz(plus(today, 1), zone) }, status: { notIn: ['CANCELLED', 'REJECTED'] } } });
+/** Free tries of one trade given or booked for today. */
+export async function triesToday(prisma: unknown, tenantId: string, o: NewOffers, now: Date, tz: string | null, serviceId = o.tryNail.serviceId): Promise<number> {
+  if (!serviceId) return 0; const zone = tz || 'UTC'; const today = salonYmd(now, tz);
+  return (prisma as any).appointment.count({ where: { tenantId, serviceId, startTime: { gte: startOfDayTz(today, zone), lt: startOfDayTz(plus(today, 1), zone) }, status: { notIn: ['CANCELLED', 'REJECTED'] } } });
 }
 /** Has this person had, or booked, their free nail here? */
-export async function triedBefore(prisma: unknown, tenantId: string, o: NewOffers, who: { phones: string[]; email?: string | null }): Promise<boolean> {
+export async function triedBefore(prisma: unknown, tenantId: string, o: NewOffers, who: { phones: string[]; email?: string | null }, serviceId = o.tryNail.serviceId): Promise<boolean> {
   const or = [...new Set(who.phones.filter(Boolean))].map((phone) => ({ phone }) as object).concat(who.email ? [{ email: who.email.trim().toLowerCase() }] : []);
-  if (!or.length || !o.tryNail.serviceId) return false;
-  return (await (prisma as any).appointment.count({ where: { tenantId, serviceId: o.tryNail.serviceId, status: { notIn: ['CANCELLED', 'REJECTED'] }, customer: { OR: or } } })) > 0;
+  if (!or.length || !serviceId) return false;
+  return (await (prisma as any).appointment.count({ where: { tenantId, serviceId, status: { notIn: ['CANCELLED', 'REJECTED'] }, customer: { OR: or } } })) > 0;
 }
 /** At the till: what is still owed to a client whose visit was not booked with an offer (a walk-in, mostly). */
 export async function offerAtTill(prisma: unknown, tenantId: string, customerId: string, appointmentId: string | null, now: Date): Promise<Gain | null> {

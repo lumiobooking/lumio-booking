@@ -8,10 +8,11 @@
  */
 import { inPromoWindow, type PromoWindow } from '../settings/promo-window';
 import { visitRulesOf } from '../settings/settings.constants';
+import type { Two } from '../settings/trade-kit';
 
 type Win<T> = (T & PromoWindow & { enabled?: boolean; appliesTo?: string }) | null | undefined;
 /** What a neighbour of the salon gets, and whether this client is one. `ask`: how they join. */
-export interface NeighborDeal { member: boolean; ask: 'zip' | 'tick'; welcome: number; worthCents: number; double: boolean; fixDays: number; first: boolean }
+export interface NeighborDeal { member: boolean; ask: 'zip' | 'tick'; welcome: number; worthCents: number; double: boolean; fixDays: number; first: boolean; /** the repair in the words of a trade other than nails */ fixWords?: Two }
 export interface DealsInput {
   today: string;
   /** visits already made here, counted as a booking counts them */
@@ -25,9 +26,9 @@ export interface DealsInput {
   /** rt728 */
   neighbor?: NeighborDeal | null;
   /** rt727: a nail fixed free (`until` for a client just in), points for booking ahead (`by`) */
-  fix?: { days: number; until: string | null } | null; ahead?: { points: number; worthCents: number; by: string | null } | null;
+  fix?: { days: number; until: string | null; words?: Two } | null; ahead?: { points: number; worthCents: number; by: string | null } | null;
   /** rt729: what is left of "tặng lại", and a first set put right free (`until` only after that first visit) */
-  gain?: { cents: number; left: number; min: number; until: string } | null; redo?: { days: number; until: string | null } | null;
+  gain?: { cents: number; left: number; min: number; until: string } | null; redo?: { days: number; until: string | null; words?: Two } | null;
 }
 export type Deal =
   | { kind: 'first'; gift: string }
@@ -36,10 +37,10 @@ export type Deal =
   | { kind: 'weekday'; days: number[]; percent: number; online: boolean }
   | { kind: 'group'; tiers: { minSize: number; percent: number }[] }
   | { kind: 'birthday'; gift: string }
-  | { kind: 'fix'; days: number; until: string | null }
+  | { kind: 'fix'; days: number; until: string | null; words?: Two }
   | { kind: 'ahead'; points: number; worthCents: number; by: string | null }
   | { kind: 'gain'; cents: number; left: number; min: number; until: string }
-  | { kind: 'redo'; days: number; until: string | null };
+  | { kind: 'redo'; days: number; until: string | null; words?: Two };
 export interface Deals { visits: { made: number; tiers: { visit: number; percent: number }[]; next: { visit: number; percent: number; left: number } | null } | null; neighbor?: NeighborDeal | null; now: Deal[] }
 
 export function dealsFor(x: DealsInput): Deals {

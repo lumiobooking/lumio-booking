@@ -18,8 +18,8 @@ describe('rt712 the two kinds of programs', () => {
       expect(new Set(p.map((x) => x.key)).size).toBe(p.length);
       expect(p.every((x) => x.tasks.length > 0 && x.say && x.why && x.worst && x.rules)).toBe(true);
     }
-    expect(playGroup('REAL_ESTATE')).toBeNull();
-    expect(buildPlays('SERVICE', 'USD', cfg('NAIL', 'USD').nums)).toEqual([]);
+    expect(playGroup('GARDEN')).toBeNull(); // rt732: services and real estate have the board only
+    for (const t of ['SERVICE', 'REAL_ESTATE']) { expect(buildPlays(t, 'USD', cfg(t, 'USD').nums)).toEqual([]); expect(cleanPlays({ board: false }, t, 'USD').board).toBe(true); }
   });
 
   it('works the numbers out from the shop\'s own price and split (the approved nail example)', () => {

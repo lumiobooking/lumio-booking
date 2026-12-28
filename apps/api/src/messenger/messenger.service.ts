@@ -13,6 +13,8 @@ import { onSale, salePrice } from '../common/discount';
 import { discountRules, promoKnowledge, type PromoInputs } from './promo-knowledge';
 import { cleanPerks, NEARBY_PERKS_KEY } from '../settings/nearby-perks';
 import { cleanOffers, NEW_OFFERS_KEY, offerLines } from '../settings/new-client-offers';
+import { cleanHouse, HOUSE_KEY, houseLines } from '../settings/house-offers';
+import { kitOf } from '../settings/trade-kit';
 import { loadPromos } from '../promotions/promo-read';
 import { promotionLines } from '../promotions/promo-run';
 import { aiPriceText } from '../common/price-label';
@@ -7712,6 +7714,9 @@ ${aiInstruction || '(no facts loaded yet — capture the lead and let the team a
       const promoLines = await this.chatPromoLines(tenantId, services).catch(() => [] as string[]);
       if (!hidePrices) out.push(...discountRules(promoLines, promos.map((p) => `${p.name} −${(p.discountCents ?? 0) > 0 ? money(p.priceCents - salePrice(p), p.currency) : `${p.discountPercent}%`}`)));
     }
+    // rt732: offers the staff honour by hand. Said even where no menu is on file, as at a restaurant or a clinic.
+    const byHand = houseLines(cleanHouse((await Promise.resolve(this.prisma.setting.findUnique({ where: { tenantId_key: { tenantId, key: HOUSE_KEY } }, select: { value: true } })).catch(() => null))?.value), dayKeyTz(new Date(), await this.tzOf(tenantId).catch(() => 'UTC')));
+    if (byHand.length) out.push('WHAT THIS BUSINESS OFFERS NOW:', ...byHand);
     if (staff.length) {
       out.push(`TEAM (${staff.length}): ${staff.map((st) => `${st.firstName}${st.lastName ? ' ' + st.lastName : ''}`).join(', ')}.`);
     }
@@ -7783,7 +7788,7 @@ ${aiInstruction || '(no facts loaded yet — capture the lead and let the team a
     };
     const perks = cleanPerks(by.get(NEARBY_PERKS_KEY)); const fix = perks.fix; // rt727, rt728
     const newcomers = by.has(NEW_OFFERS_KEY) ? offerLines(cleanOffers(by.get(NEW_OFFERS_KEY)), (c) => formatMoneyShort(c, (by.get('booking_rules') as { currency?: string } | undefined)?.currency || 'USD')) : []; // rt729
-    return [...run, ...promoKnowledge(inputs, { today, categoryName: (id) => names.get(id) }, 'online'), ...newcomers, ...(perks.hood.enabled ? [`- Neighbor program: clients who live or work nearby${perks.hood.zips.length ? ` (postal codes ${perks.hood.zips.join(', ')})` : ''} join free, by ${perks.hood.zips.length ? 'entering their postal code' : 'ticking the box'} when they book online or in their account.${perks.hood.double ? ' They earn double points.' : ''}${perks.wait.enabled ? ' They hear first when a time opens up.' : ''}`] : []), ...(fix.enabled ? [`- Free repair${fix.only ? ' (neighbors only)' : ''}: one broken nail is fixed free within ${fix.days} days after a visit here (nail art and stones not included)`] : [])];
+    return [...run, ...promoKnowledge(inputs, { today, categoryName: (id) => names.get(id) }, 'online'), ...newcomers, ...(perks.hood.enabled ? [`- Neighbor program: clients who live or work nearby${perks.hood.zips.length ? ` (postal codes ${perks.hood.zips.join(', ')})` : ''} join free, by ${perks.hood.zips.length ? 'entering their postal code' : 'ticking the box'} when they book online or in their account.${perks.hood.double ? ' They earn double points.' : ''}${perks.wait.enabled ? ' They hear first when a time opens up.' : ''}`] : []), ...(fix.enabled ? [`- Free repair${fix.only ? ' (neighbors only)' : ''}: ${kitOf(fix.trade).fix!.chat.replace('{n}', String(fix.days))}`] : [])];
   }
 
   /**

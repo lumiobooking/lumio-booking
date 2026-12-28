@@ -598,7 +598,7 @@ export class ContentController {
 
   @Caps('marketing')
   @Post('programs/trade')
-  programTrade(@CurrentUser() user: AuthenticatedUser, @Body() body: { trade?: unknown }) { return this.playsOr().setTrade(user, body?.trade); }
+  programTrade(@CurrentUser() user: AuthenticatedUser, @Body() body: { trade?: unknown; extra?: unknown }) { return this.playsOr().setTrade(user, body?.trade, body?.extra); }
 
   @Caps('marketing')
   @Post('programs/tick')

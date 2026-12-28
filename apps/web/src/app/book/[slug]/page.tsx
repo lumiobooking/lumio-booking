@@ -25,13 +25,14 @@ import { useParams } from 'next/navigation';
 import dynamic from 'next/dynamic';
 // The restaurant form (57 KB of source) rode along with every nail salon's
 // booking page. Loaded only when the salon is a restaurant.
+const HouseCard = dynamic(() => import('../../../components/HouseCard').then((m) => m.HouseCard), { ssr: false, loading: () => null });
 const RestaurantReserve = dynamic(() => import('./RestaurantReserve').then((m) => m.RestaurantReserve), { ssr: false, loading: () => null });
 import { useIsMobile, subscribeViewport } from '../../../lib/responsive';
 import { useHorizontalScroll } from '../../../lib/useHorizontalScroll';
 import { InstallAppButton } from '../../../components/InstallAppButton';
 import { uiLocale } from '../../../lib/datetime';
 import { todayInZone } from '../../../lib/salon-clock';
-import { choiceWords, givenWords, offerCard, pageChoices, totalWith, visitOf, type NewOffers, type PageChoice, type PickKey, type VisitCtx } from '../../../lib/new-offers';
+import { choiceWords, givenWords, offerCard, openTries, pageChoices, totalWith, tryIds, visitOf, type NewOffers, type PageChoice, type PickKey, type VisitCtx } from '../../../lib/new-offers';
 import { planOpeningBar } from '../../../lib/opening-bar';
 import { bookLangForCountry, setBookLang, setBookIndustry, bt, btf, bookLocale, bookLang } from '../../../lib/i18n-book';
 import { cartCopy, type ArtKind } from '../../../lib/cart-art';
@@ -139,6 +140,8 @@ interface Salon {
   neighbor?: NeighborDeal | null;
   /** rt729: the offers for new clients; who is new is checked when they book. */
   newOffers?: NewOffers | null;
+  /** rt732: offers the staff honour in person (clinic, office, restaurant) */
+  houseOffers?: { title: string; sub: string }[];
   /** rt546: the salon sells gift cards online. */
   giftShop?: boolean;
   rating?: { value: number; count: number } | null;
@@ -520,8 +523,8 @@ export default function PublicBookingPage() {
   // The salon's own button colours (Settings → Branding); empty = the accent.
   const btnVars = buttonVars(salon?.branding, accent);
   // rt729: the free nail has its own button, it is not one more line of the menu
-  const tryId = salon?.newOffers?.tryNail?.serviceId ?? null; const trying = !!tryId && serviceId === tryId;
-  const listed = useMemo(() => (tryId ? services.filter((s) => s.id !== tryId) : services), [services, tryId]);
+  const tries = useMemo(() => tryIds(salon?.newOffers), [salon?.newOffers]); const trying = tries.includes(serviceId);
+  const listed = useMemo(() => (tries.length ? services.filter((s) => !tries.includes(s.id)) : services), [services, tries]);
   const service = services.find((s) => s.id === serviceId) ?? null;
   const employee = staff.find((s) => s.id === staffId) ?? null;
   // The "choose your tech" step only earns its place when there are at least two
@@ -1218,7 +1221,7 @@ export default function PublicBookingPage() {
   const offerCtx = (svcs: Service[], extra: number, now: number): VisitCtx => {
     const ticket = svcs.reduce((a, s) => a + svcNetCents(s), 0) + extra; const at = slot ? new Date(salon?.timezone ? wallTimeToISO(slot.start, salon.timezone) : slot.start.toISOString()).getTime() : now;
     const pg = salon?.promoGift; const d = slot ? dayKey(slot.start) : ''; const event = pg && d >= pg.startDate && d <= pg.endDate && (!pg.categoryId || svcs.some((s) => s.categoryId === pg.categoryId)) ? pg.gift : '';
-    return { sameDay: !!slot && d === dayKey(todayInZone(salon?.timezone)), lead: Math.max(0, (at - now) / 60_000), party: partyCount, ticket, pctCents: Math.max(0, ticket - svcs.reduce((a, s) => a + lineFor(s).priceCents, 0) - extra), eventGift: event, ...visitOf(svcs.map((s) => ({ name: s.name, cat: categories.find((c) => c.id === s.categoryId)?.name ?? null }))) };
+    return { sameDay: !!slot && d === dayKey(todayInZone(salon?.timezone)), lead: Math.max(0, (at - now) / 60_000), party: partyCount, ticket, pctCents: Math.max(0, ticket - svcs.reduce((a, s) => a + lineFor(s).priceCents, 0) - extra), eventGift: event, ...visitOf(svcs.map((s) => ({ name: s.name, cat: categories.find((c) => c.id === s.categoryId)?.name ?? null })), salon?.newOffers) };
   };
   const addonCents = selectedAddons.reduce((a, x) => a + x.priceCents, 0); const myCtx = offerCtx(cartServices, addonCents, Date.now());
   const offers: PageChoice[] = step === 4 && slot && !trying && visitCart.length === 0 && unpricedN === 0 ? pageChoices(salon?.newOffers, myCtx) : [];
@@ -1227,7 +1230,7 @@ export default function PublicBookingPage() {
   const friendsWith = isGroup && salon?.newOffers?.trio ? extraGuests.reduce((sum, g) => { const c = offerCtx(g.serviceIds.map((id) => services.find((s) => s.id === id)).filter((s): s is Service => !!s), guestPicked(g).reduce((a, x) => a + x.priceCents, 0), Date.now()); const t = pageChoices(salon.newOffers, c).find((x) => x.key === 'trio'); return sum + (t && t.cents > c.pctCents ? totalWith(t, c) : c.ticket - c.pctCents); }, 0) : guestCents;
   /** "$10", not "$10.00", in a line of words */
   const fmtShort = (c: number) => fmt(c).replace(/[.,]00(?=\D*$)/, (x) => ((rules.priceDecimals ?? 2) === 2 ? '' : x));
-  const startTry = () => { if (!tryId) return; setServiceId(tryId); setExtraServiceIds([]); setAddonIds([]); setStaffId(''); setSlot(null); setSelectedDate(todayInZone(salon?.timezone)); setStep(3); window.scrollTo({ top: 0, behavior: 'smooth' }); };
+  const startTry = (tryId: string) => { setServiceId(tryId); setExtraServiceIds([]); setAddonIds([]); setStaffId(''); setSlot(null); setSelectedDate(todayInZone(salon?.timezone)); setStep(3); window.scrollTo({ top: 0, behavior: 'smooth' }); };
   const removeFor = (who: number, id: string) => {
     if (who === 0) { removeLine(id); return; }
     setExtraGuests((gs) => gs.map((g, k) => (k === who - 1 ? { ...g, serviceIds: g.serviceIds.filter((x) => x !== id), addonIds: (g.addonIds ?? []).filter((x) => x !== id) } : g)));
@@ -1593,7 +1596,8 @@ export default function PublicBookingPage() {
                       </span>
                     </div>
                   )}
-                  {salon?.newOffers && <NewOffersCard o={salon.newOffers} fmt={fmtShort} accent={accent} hidePrices={hidePrices} onTry={salon.newOffers.tryNail && salon.newOffers.tryNail.left > 0 && !isGroup && visitCart.length === 0 ? startTry : undefined} />}
+                  {salon?.newOffers && <NewOffersCard o={salon.newOffers} fmt={fmtShort} accent={accent} hidePrices={hidePrices} onTry={!isGroup && visitCart.length === 0 ? startTry : undefined} />}
+                  <HouseCard list={salon?.houseOffers} />
                   <ProgramBanner near={salon?.neighbor} fixDays={salon?.freeFixDays} pg={salon?.promoGift} fv={salon?.newOffers?.off && salon.firstVisit ? { ...salon.firstVisit, gift: '' } : salon?.firstVisit} gr={salon?.groupDiscount} today={dayKey(todayInZone(salon?.timezone))} />
                   {salon?.giftShop && (
                     <a href={`/gift-shop/${encodeURIComponent(slug)}`} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, marginTop: 10, fontSize: 13, fontWeight: 600, color: 'var(--c7c5c22)', textDecoration: 'underline', textUnderlineOffset: 3 }}>
@@ -3904,19 +3908,19 @@ function windowSpan(w: PromoWindow | undefined, today: string): string {
 }
 
 /** rt729: "Khách mới" — what a first visit gets, and one nail to try. Folded after two lines so the menu stays in view. */
-function NewOffersCard({ o, fmt, accent, onTry, hidePrices }: { o: NewOffers; fmt: (c: number) => string; accent: string; onTry?: () => void; hidePrices: boolean }) {
+function NewOffersCard({ o, fmt, accent, onTry, hidePrices }: { o: NewOffers; fmt: (c: number) => string; accent: string; onTry?: (serviceId: string) => void; hidePrices: boolean }) {
   const vi = bookLang() === 'vi'; const [all, setAll] = useState(false); const T = (v: string, e: string) => (vi ? v : e);
-  const lines = offerCard(o, fmt, vi); const shown = all ? lines : lines.slice(0, 2);
-  if (!lines.length && !onTry) return null;
+  const lines = offerCard(o, fmt, vi); const shown = all ? lines : lines.slice(0, 2); const tries = onTry ? openTries(o, vi) : [];
+  if (!lines.length && !tries.length) return null;
   return (
     <section aria-label={T('Khách mới', 'New clients')} style={{ background: '#fff', border: `1px solid ${tint(accent, 0.28)}`, borderRadius: 14, padding: '14px 16px', margin: '0 0 12px', display: 'grid', gap: 10 }}>
       <div><b style={{ display: 'block', fontSize: 16, fontWeight: 600, color: INK, lineHeight: 1.35 }}>{T('Lần đầu đến tiệm?', 'New here?')}</b><span style={{ fontSize: 14, color: '#475569', lineHeight: 1.45 }}>{T('Mỗi lần đến, bạn chọn một ưu đãi.', 'One offer per visit, your choice.')}</span></div>
-      {onTry && (
-        <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', background: tint(accent, 0.07), borderRadius: 12, padding: '12px 14px' }}>
-          <span style={{ flex: '1 1 180px', minWidth: 0 }}><b style={{ display: 'block', fontSize: 15, fontWeight: 600, color: INK, lineHeight: 1.35 }}>{T('Thử một móng miễn phí hôm nay', 'Try one nail free today')}</b><span style={{ fontSize: 14, color: '#475569', lineHeight: 1.45 }}>{T(`Khoảng 10 phút, còn ${o.tryNail!.left} chỗ. Ưng rồi mới làm cả bộ.`, `About 10 minutes, ${o.tryNail!.left} left today. Like it? Then the full set.`)}</span></span>
-          <button type="button" onClick={onTry} style={{ font: 'inherit', fontSize: 14, fontWeight: 600, minHeight: 44, padding: '0 18px', borderRadius: 999, border: `1.5px solid ${accent}`, background: '#fff', color: accent, cursor: 'pointer' }}>{T('Chọn giờ', 'Pick a time')}</button>
+      {tries.map((t) => (
+        <div key={t.serviceId} style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', background: tint(accent, 0.07), borderRadius: 12, padding: '12px 14px' }}>
+          <span style={{ flex: '1 1 180px', minWidth: 0 }}><b style={{ display: 'block', fontSize: 15, fontWeight: 600, color: INK, lineHeight: 1.35 }}>{t.title}</b><span style={{ fontSize: 14, color: '#475569', lineHeight: 1.45 }}>{t.sub}</span></span>
+          <button type="button" onClick={() => onTry!(t.serviceId)} style={{ font: 'inherit', fontSize: 14, fontWeight: 600, minHeight: 44, padding: '0 18px', borderRadius: 999, border: `1.5px solid ${accent}`, background: '#fff', color: accent, cursor: 'pointer' }}>{T('Chọn giờ', 'Pick a time')}</button>
         </div>
-      )}
+      ))}
       {!hidePrices && shown.map((l, i) => <div key={l.title} style={{ borderTop: i ? '1px solid #eef1f6' : 0, paddingTop: i ? 10 : 0 }}><b style={{ display: 'block', fontSize: 15, fontWeight: 600, color: INK, lineHeight: 1.35 }}>{l.title}</b>{l.sub && <span style={{ fontSize: 14, color: '#64748b', lineHeight: 1.45 }}>{l.sub}</span>}</div>)}
       {!hidePrices && lines.length > 2 && <button type="button" aria-expanded={all} onClick={() => setAll(!all)} style={{ justifySelf: 'start', font: 'inherit', fontSize: 14, fontWeight: 600, minHeight: 36, padding: 0, border: 0, background: 'none', color: accent, cursor: 'pointer' }}>{all ? T('Thu gọn', 'Show less') : T(`Xem thêm ${lines.length - 2} ưu đãi`, `${lines.length - 2} more offers`)}</button>}
     </section>

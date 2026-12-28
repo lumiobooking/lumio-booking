@@ -4,6 +4,8 @@
  * points, and a freed time goes to the people already waiting for one.
  * One setting per salon, all of it off until the salon says yes. Pure.
  */
+import { isBeauty, kitOf, type BeautyKey } from './trade-kit';
+
 export const NEARBY_PERKS_KEY = 'nearby_perks';
 export interface NearbyPerks {
   /**
@@ -12,7 +14,7 @@ export interface NearbyPerks {
    */
   hood: { enabled: boolean; zips: string[]; welcome: number; double: boolean };
   /** one nail, free, for `days` after a completed visit; `only`: for neighbours */
-  fix: { enabled: boolean; days: number; only: boolean };
+  fix: { enabled: boolean; days: number; only: boolean; /** rt732: whose small repair it is: a nail, the bangs, a few lashes (trade-kit) */ trade: BeautyKey };
   /** the next visit booked before leaving, or within PREBOOK_HOURS: `points`, credited once that visit is done */
   prebook: { enabled: boolean; points: number };
   /** a cancelled time is offered to the waiting list by itself */
@@ -40,11 +42,11 @@ export function cleanZips(v: unknown): string[] {
 export function cleanPerks(raw: unknown): NearbyPerks {
   const o = (raw && typeof raw === 'object' ? raw : {}) as Record<string, Record<string, unknown> | undefined>;
   const n = (v: unknown, lo: number, hi: number, or: number) => { const x = Math.round(Number(v)); return v !== null && v !== undefined && Number.isFinite(x) ? Math.min(hi, Math.max(lo, x)) : or; };
-  const hood = o.hood?.enabled === true;
+  const hood = o.hood?.enabled === true; const trade = isBeauty(o.fix?.trade) ? (o.fix.trade as BeautyKey) : 'NAIL';
   return {
     hood: { enabled: hood, zips: cleanZips(o.hood?.zips), welcome: n(o.hood?.welcome, 0, 100_000, 0), double: hood && o.hood?.double === true },
     // for neighbours only, and nobody can be one: not offered at all
-    fix: { enabled: o.fix?.enabled === true && (o.fix?.only !== true || hood), days: n(o.fix?.days, 3, 30, 14), only: o.fix?.only === true },
+    fix: { enabled: o.fix?.enabled === true && (o.fix?.only !== true || hood) && !!kitOf(trade).fix, days: n(o.fix?.days, 3, 30, 14), only: o.fix?.only === true, trade },
     prebook: { enabled: o.prebook?.enabled === true && n(o.prebook?.points, 0, 100_000, 0) > 0, points: n(o.prebook?.points, 0, 100_000, 0) },
     wait: { enabled: o.wait?.enabled === true },
   };

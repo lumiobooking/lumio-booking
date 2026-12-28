@@ -1,5 +1,6 @@
 import { BadRequestException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { askedFromTranscript, askedNotBooked, CALL_ASK_OUTCOMES, dueForMessage, phoneKey, type AskRow } from './asked-not-booked';
+import { INDUSTRY_KEY, resolveIndustry } from '../common/industry';
 import { localeForCountry } from '../common/money';
 import { AppointmentStatus, NotificationChannel, Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
@@ -24,7 +25,7 @@ import {
   DEFAULT_OFFER,
   CAMPAIGN_KEYS,
   THANKS_GAP_DAYS,
-  thanksWords,
+  letterWords,
 } from './campaigns.constants';
 
 /** Per salon: which askers the desk already dealt with (key → when). */
@@ -280,7 +281,7 @@ export class CampaignsService {
     const transport = this.buildTransport(n, tenant.name);
     const accent = this.settings.brandingFrom(tenant.branding).accentColor || '#6366f1';
     const locale = await this.customerLocale(tenantId);
-    if (dto.campaign === 'thanks') msg = thanksWords(cs.thanks, locale);
+    msg = letterWords(dto.campaign, msg, locale, await this.tradeOf(tenantId));
     const pct: Record<string, string> = {
       salon_name: tenant.name,
       salon_contact: tenant.contactPhone || tenant.contactEmail || '',
@@ -369,11 +370,11 @@ export class CampaignsService {
       locale: await this.customerLocale(tenantId),
     };
     // Offer wording differs per campaign, so it is merged in per send below.
-    let used = 0;
+    let used = 0; const trade = await this.tradeOf(tenantId);
 
     // Counted from the last visit: come back (win-back, reactivation), and thank you the day after.
     for (const key of ['winBack', 'reactivation', 'thanks'] as const) {
-      const camp = key === 'thanks' ? thanksWords(cs.thanks, basePct.locale) : cs[key];
+      const camp = letterWords(key, cs[key], basePct.locale, trade);
       if (!camp.enabled || (!camp.email && !camp.sms) || used >= SEND_CAP_PER_RUN) continue;
       const ids = await this.lapsedCustomerIds(tenantId, camp.daysSince);
       if (ids.length === 0) continue;
@@ -398,14 +399,14 @@ export class CampaignsService {
         const b = c.birthDate!;
         if (b.getUTCMonth() + 1 !== month || b.getUTCDate() !== day) continue;
         if (await this.alreadySent(tenantId, 'birthday', c.id, yearStart)) continue;
-        if (await this.sendToCustomer(tenantId, c, cs.birthday, 'birthday', basePct, transport, n)) { counts.birthday++; used++; }
+        if (await this.sendToCustomer(tenantId, c, letterWords('birthday', cs.birthday, basePct.locale, trade), 'birthday', basePct, transport, n)) { counts.birthday++; used++; }
       }
     }
 
     // Asked but never booked — KNOWN customers only (email, or SMS with consent).
     // A stranger who only exists as a page-scoped id is on the list for the
     // desk, never on an automatic send.
-    const ask = cs.askedNotBooked;
+    const ask = letterWords('askedNotBooked', cs.askedNotBooked, basePct.locale, trade);
     if (ask.enabled && (ask.email || ask.sms) && used < SEND_CAP_PER_RUN) {
       const rows = dueForMessage(await this.askedRows(tenantId, ask.daysSince + 2), new Date(), ask.daysSince);
       const ids = new Set<string>(rows.map((r) => r.customerId).filter((x): x is string => !!x));
@@ -641,6 +642,13 @@ export class CampaignsService {
    * The language this salon's customers read, from the country it chose.
    * Unset answers en-US, i.e. what every campaign already sends today.
    */
+  /** rt732: this salon's own trade, for the words of its letters. */
+  private async tradeOf(tenantId: string): Promise<string> {
+    try {
+      const [t, row] = await Promise.all([this.prisma.tenant.findUnique({ where: { id: tenantId }, select: { businessType: true } }), this.prisma.setting.findFirst({ where: { tenantId, key: INDUSTRY_KEY }, select: { value: true } })]);
+      return resolveIndustry(row?.value ?? null, t?.businessType);
+    } catch { return 'NAIL'; }
+  }
   private async customerLocale(tenantId: string): Promise<string> {
     try {
       const [t, extra] = await Promise.all([

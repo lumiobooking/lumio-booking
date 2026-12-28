@@ -1,7 +1,7 @@
 'use client';
 
 /**
- * rt722 — THE NAIL SALON'S PROGRAM ON THE OWNER'S LINK: one page, four cards,
+ * rt722, rt732 — THE SHOP'S PROGRAM ON THE OWNER'S LINK, in the words of its own trade or trades: one page, four cards,
  * laid out as the picture the CEO approved. Nothing is ticked for them (rt731,
  * CEO: "không mặc định … chỉ mở khi họ xác nhận"): the owner ticks what they
  * want and says yes once; the team then switches each one on by hand. A tap on
@@ -23,7 +23,7 @@ const tickBox = (on: boolean): CSSProperties => ({ appearance: 'none', WebkitApp
 export function OwnerBoard({ view: v, vi, phone, preview = false, withName, onAnswer }: OwnerPlaysProps) {
   const T = (a: string, b: string) => (vi ? a : b);
   const d = v.decision; const settled = !!d?.picks && !v.changed;
-  const fixed = (p: PlayFace) => p.board?.how === 'ready';
+  const fixed = (p: PlayFace) => p.board?.how === 'ready'; const office = v.group === 'SERVICE' || v.group === 'REALTY'; const many = (v.trades?.length ?? 0) > 1; const gifts = v.plays.some((p) => ['off', 'art', 'pts', 'hstart'].includes(p.key));
   const start = useMemo(() => startPicks(v.plays, d?.picks), [v]); // eslint-disable-line react-hooks/exhaustive-deps
   const [pick, setPick] = useState(start);
   const [edit, setEdit] = useState(false); const [ask, setAsk] = useState(false); const [note, setNote] = useState(''); const [busy, setBusy] = useState(false); const [err, setErr] = useState('');
@@ -49,23 +49,23 @@ export function OwnerBoard({ view: v, vi, phone, preview = false, withName, onAn
   const tick = (p: PlayFace) => (fixed(p)
     ? <span role="img" aria-label={T('Có sẵn', 'Ready')} style={{ width: 18, flex: 'none', color: C.go, fontSize: 15, textAlign: 'center' }}>✓</span>
     : <label style={{ flex: 'none', display: 'grid', placeItems: 'center', minWidth: 44, minHeight: 48, margin: '0 -13px', cursor: 'pointer' }}><input type="checkbox" aria-label={lineWords(p, vi).title} checked={pick.includes(p.key)} onChange={(e) => setPick(e.target.checked ? [...pick, p.key] : pick.filter((k) => k !== p.key))} style={tickBox(pick.includes(p.key))} /></label>);
-  const more = (p: PlayFace) => { const w = lineWords(p, vi); const why = v.road?.why[p.key]; return <>{why && <div><b style={{ display: 'block', fontWeight: 600 }}>{T('Số liệu của tiệm', 'Your numbers')}</b>{vi ? why.vi : why.en}.</div>}<div><b style={{ display: 'block', fontWeight: 600 }}>{T('Chi phí cho tiệm', 'What it costs you')}</b>{w.worst}</div><div><b style={{ display: 'block', fontWeight: 600 }}>{T('Điều kiện áp dụng', 'Conditions')}</b>{w.rules}</div></>; };
+  const more = (p: PlayFace) => { const w = lineWords(p, vi); const why = v.road?.why[p.key]; const who = p.board?.who; return <>{who && <div><b style={{ display: 'block', fontWeight: 600 }}>{T('Dành cho', 'Who it is for')}</b>{vi ? who.vi : who.en}.</div>}{p.board?.house && p.big && <div><b style={{ display: 'block', fontWeight: 600 }}>{T('Khách sẽ đọc', 'What clients read')}</b>“{p.head}. {p.big}”</div>}{why && <div><b style={{ display: 'block', fontWeight: 600 }}>{T(`Số liệu của ${v.tradeWord}`, 'Your numbers')}</b>{vi ? why.vi : why.en}.</div>}<div><b style={{ display: 'block', fontWeight: 600 }}>{T(`Chi phí cho ${v.tradeWord}`, 'What it costs you')}</b>{w.worst}</div><div><b style={{ display: 'block', fontWeight: 600 }}>{T('Điều kiện áp dụng', 'Conditions')}</b>{w.rules}</div></>; };
   const count = v.plays.filter((p) => pick.includes(p.key) && !fixed(p)).length; const some = v.plays.some((p) => !fixed(p) && !p.board?.span && pick.includes(p.key));
 
   return (
     <div style={{ display: 'grid', gap: phone ? 12 : 16, color: C.ink, minWidth: 0, maxWidth: 1060, width: '100%', margin: '0 auto', textWrap: 'pretty' } as CSSProperties}>
       <header>
-        <h2 style={{ margin: 0, fontSize: phone ? 22 : 26, lineHeight: 1.3, fontWeight: 600 }}>{done ? T('Chương trình đã chốt', 'Your program is agreed') : T('Chương trình kéo khách cho tiệm nail', 'Bringing clients to your nail salon')}</h2>
-        <p style={{ margin: '4px 0 0', fontSize: 15, lineHeight: 1.5, color: C.mute }}>{done && d ? T(`${d.by} đã chốt ngày ${new Date(d.at).toLocaleDateString('vi-VN')}. Lumio bật từng phần và báo số liệu thực tế hằng tháng.`, `Agreed by ${d.by}, ${new Date(d.at).toLocaleDateString('en-US')}. We switch it on part by part and report the real numbers every month.`) : T('Khách gần tiệm thấy mình, đến lần đầu, rồi quay lại. Bấm vào từng dòng để xem chi phí, rồi chọn phần anh/chị muốn chạy.', 'People nearby find you, come once, then come back. Tap a line to see what it costs, then tick what you want to run.')}</p>
+        <h2 style={{ margin: 0, fontSize: phone ? 22 : 26, lineHeight: 1.3, fontWeight: 600 }}>{done ? T('Chương trình đã chốt', 'Your program is agreed') : T(`Chương trình kéo khách cho ${v.shopKind.vi}`, `Bringing clients to your ${v.shopKind.en}`)}</h2>
+        <p style={{ margin: '4px 0 0', fontSize: 15, lineHeight: 1.5, color: C.mute }}>{done && d ? T(`${d.by} đã chốt ngày ${new Date(d.at).toLocaleDateString('vi-VN')}. Lumio bật từng phần và báo số liệu thực tế hằng tháng.`, `Agreed by ${d.by}, ${new Date(d.at).toLocaleDateString('en-US')}. We switch it on part by part and report the real numbers every month.`) : T(`${office ? 'Người ở gần biết đến mình, liên hệ lần đầu, rồi giữ liên lạc.' : 'Khách ở gần thấy mình, đến lần đầu, rồi quay lại.'}${many ? ` Gồm ${v.trades!.map((t) => t.name.vi.toLowerCase()).join(', ')}.` : ''} Bấm vào từng dòng để xem chi phí, rồi chọn phần anh/chị muốn chạy.`, `${office ? 'People nearby hear of you, get in touch, and stay in touch.' : 'People nearby find you, come once, then come back.'}${many ? ` For ${v.trades!.map((t) => t.name.en.toLowerCase()).join(', ')}.` : ''} Tap a line to see what it costs, then tick what you want to run.`)}</p>
       </header>
       {v.ask && !preview && <div role="status" style={{ ...box, background: C.warnBg }}>{T('Lumio đã nhận được góp ý của anh/chị: ', 'We got your note: ')}“{v.ask.note}”</div>}
       {v.changed && <div role="status" style={{ ...box, background: C.warnBg, fontWeight: 600 }}>{T('Lumio vừa cập nhật chương trình. Anh/chị vui lòng xem lại và chốt giúp em.', 'We changed the program. Please look again and confirm.')}</div>}
 
-      {v.road && <ShopStrip road={v.road} vi={vi} phone={phone} />}
-      <BoardCards plays={shown} vi={vi} phone={phone} account={v.peek ? <AccountPeek peek={v.peek} lang={v.market === 'VN' ? 'vi' : 'en'} vi={vi} phone={phone} url={v.accountUrl} /> : undefined} start={done ? undefined : tick} end={done ? state : undefined} more={more} />
+      {v.road && <ShopStrip road={v.road} vi={vi} phone={phone} word={v.tradeWord} />}
+      <BoardCards plays={shown} group={v.group} trades={v.trades} vi={vi} phone={phone} account={v.peek ? <AccountPeek peek={v.peek} lang={v.market === 'VN' ? 'vi' : 'en'} vi={vi} phone={phone} url={v.accountUrl} /> : undefined} start={done ? undefined : tick} end={done ? state : undefined} more={more} />
 
-      {!done && v.road && <RoadSteps road={v.road} plays={some ? picked : v.plays} vi={vi} phone={phone} />}
-      <p style={{ margin: 0, fontSize: 14, lineHeight: 1.5, color: C.mute }}><b style={{ color: C.ink, fontWeight: 600 }}>{T('Luật chung: ', 'House rules: ')}</b>{T('mỗi lần đến, khách dùng một ưu đãi: một mức giảm hoặc một món quà.', 'one offer per visit: a discount or a gift.')}</p>
+      {!done && v.road && <RoadSteps road={v.road} plays={some ? picked : v.plays} vi={vi} phone={phone} word={v.tradeWord} />}
+      {gifts && <p style={{ margin: 0, fontSize: 14, lineHeight: 1.5, color: C.mute }}><b style={{ color: C.ink, fontWeight: 600 }}>{T('Luật chung: ', 'House rules: ')}</b>{T('mỗi lần đến, khách dùng một ưu đãi: một mức giảm hoặc một món quà.', 'one offer per visit: a discount or a gift.')}</p>}
 
       {done ? (!preview && <div><button type="button" onClick={() => setEdit(true)} style={btn(null)}>{T('Đổi lựa chọn', 'Change my choice')}</button></div>) : (
         <div style={{ display: 'grid', gap: 10 }}>
@@ -87,7 +87,7 @@ export function OwnerBoard({ view: v, vi, phone, preview = false, withName, onAn
               <button type="button" onClick={() => setAsk(false)} style={btn(null)}>{T('Quay lại', 'Back')}</button>
             </>
           )}
-          {v.estimate && <p style={{ margin: 0, fontSize: 14, lineHeight: 1.5, color: C.mute }}>{T(`Giá lấy từ menu của tiệm, phần chia cho thợ ${v.estimate.real ? 'theo cài đặt của tiệm' : 'tính ví dụ'} ${v.estimate.pct ?? 60}%. Lumio xác nhận lại với anh/chị trước khi bắt đầu.`, `Prices come from your menu; the technician share is ${v.estimate.real ? 'from your settings' : 'an example'}, ${v.estimate.pct ?? 60}%. We confirm both with you before anything starts.`)}</p>}
+          {v.estimate && v.estimate.pct !== null && <p style={{ margin: 0, fontSize: 14, lineHeight: 1.5, color: C.mute }}>{T(`Giá lấy từ menu của tiệm, phần chia cho thợ ${v.estimate.real ? 'theo cài đặt của tiệm' : 'tính ví dụ'} ${v.estimate.pct ?? 60}%. Lumio xác nhận lại với anh/chị trước khi bắt đầu.`, `Prices come from your menu; the staff share is ${v.estimate.real ? 'from your settings' : 'an example'}, ${v.estimate.pct ?? 60}%. We confirm both with you before anything starts.`)}</p>}
         </div>
       )}
     </div>

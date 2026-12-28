@@ -11,7 +11,7 @@ const NOW = d('2027-01-06T18:00:00Z');
 
 describe('rt727 what keeps somebody nearby', () => {
   it('everything is off until the salon says yes', () => {
-    expect(cleanPerks(null)).toEqual({ hood: { enabled: false, zips: [], welcome: 0, double: false }, fix: { enabled: false, days: 14, only: false }, prebook: { enabled: false, points: 0 }, wait: { enabled: false } });
+    expect(cleanPerks(null)).toEqual({ hood: { enabled: false, zips: [], welcome: 0, double: false }, fix: { enabled: false, days: 14, only: false, trade: 'NAIL' }, prebook: { enabled: false, points: 0 }, wait: { enabled: false } });
     expect(cleanPerks({ prebook: { enabled: true } }).prebook.enabled).toBe(false);
     expect(cleanPerks({ fix: { enabled: true, days: 900 } }).fix.days).toBe(30);
   });

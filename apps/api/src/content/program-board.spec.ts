@@ -1,6 +1,6 @@
 import { BadRequestException, ForbiddenException } from '@nestjs/common';
 import { UserRole } from '@prisma/client';
-import { autoConfig, autoRows, blockers, buildPlays, changedSince, cleanAnswer, cleanPlays, clientView, type PlaysConfig } from './program-plays';
+import { autoConfig, autoRows, blockers, buildPlays, changedSince, cleanAnswer, cleanPlays, clientView, playGroup, type PlaysConfig } from './program-plays';
 import { boardStates, boardWaiting, eventAsk, mothersDay, startLevels, visitPatch, visitTiers } from './program-board';
 import { ProgramPlaysService } from './program-plays.service';
 import { programsWaiting } from '../growth/today-board.service';
@@ -59,12 +59,13 @@ describe('rt722 the nail program in four parts', () => {
     for (const cur of ['USD', 'VND']) { expect(blockers('NAIL', cur, cfg(cur))).toEqual([]); expect(JSON.stringify(board(cur))).not.toMatch(/khỏi|giùm|tệ nhất|khách lạ|\bmáy\b(?! ai)/i); }
     expect(blockers('NAIL', 'USD', cfg('USD', { text: { rev: { sub: 'Viết đánh giá được tặng quà' } } })).join()).toMatch(/Google cấm/);
   });
-  it('only a nail shop has it; one that agreed to the older set keeps that set until it is moved', () => {
-    expect(cleanPlays({}, 'NAIL', 'USD').board).toBe(true);
-    for (const t of ['HAIR', 'LASH', 'SPA', 'RESTAURANT', 'DENTAL']) expect([t, cleanPlays({ board: true }, t, 'USD').board]).toEqual([t, false]);
-    const old = { group: 'NAIL', sent: true, decision: { at: 'x', by: 'Hoa', first: 'try', keep: 'wait', terms: {} } };
-    expect(cleanPlays(old, 'NAIL', 'USD').board).toBe(false); expect(cleanPlays({ ...old, board: true }, 'NAIL', 'USD').board).toBe(true);
-    expect(buildPlays('HAIR', 'USD', cleanPlays({}, 'HAIR', 'USD').nums, {}, { board: true }).some((p) => p.kind === 'item')).toBe(false);
+  it('every trade has one; a shop that agreed to the older set keeps that set until it is moved', () => {
+    for (const t of ['NAIL', 'HAIR', 'LASH', 'SPA', 'RESTAURANT', 'DENTAL']) {
+      expect([t, cleanPlays({}, t, 'USD').board]).toEqual([t, true]); const old = { group: playGroup(t), sent: true, text: { long: { title: 'cũ' } }, off: ['fix'], decision: { at: 'x', by: 'Hoa', first: 'try', keep: 'wait', terms: {} } };
+      expect(cleanPlays(old, t, 'USD').board).toBe(false); expect(cleanPlays({ ...old, board: true }, t, 'USD').board).toBe(true);
+    }
+    // words written for the older set of another trade are not carried onto the board
+    expect(cleanPlays({ group: 'SPA', text: { long: { title: 'Trả 60, tận hưởng 90' } }, off: ['long'] }, 'SPA', 'USD')).toMatchObject({ board: true, text: {}, off: [] });
   });
   it('the owner\'s yes holds the ticked lines and those always there; an old page is asked to reload', () => {
     const p = board(); const say = (o: object) => cleanAnswer(p, { choice: 'yes', name: 'Chị Hoa', ...o }, new Date());

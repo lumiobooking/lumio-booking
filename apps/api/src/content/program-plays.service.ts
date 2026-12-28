@@ -13,18 +13,20 @@ import { CampaignsService } from '../campaigns/campaigns.service';
 import { GiftCardsService } from '../gift-cards/gift-cards.service';
 import { currentRun, readStore, PROMO_RUNS_KEY } from '../promotions/promo-run';
 import { PromoRunService } from './promo-run.service';
-import { ART_GIFT, BOARD_SETTINGS, EVENT_AHEAD, boardStates, eventAsk, giftWords, pointsFor, tiersOf, visitPatch, visitTiers, type BoardState } from './program-board';
+import { birthGift, BOARD_SETTINGS, EVENT_AHEAD, RECALL_DAYS, boardStates, startLevels, eventAsk, giftWords, pointsFor, tiersOf, visitPatch, visitTiers, type BoardState } from './program-board';
 import { HOLDS, buildRoad, readFacts, seedLevels, type Need, type Road, type ShopFacts, type VisitRow } from './program-facts';
 import { GrowthService } from '../growth/growth.service';
 import { addDaysToKey, startOfDayTz } from '../common/salon-time';
 import { salonYmd } from '../settings/promo-window';
 import { cleanZips } from '../settings/nearby-perks';
-import { GAIN_DAYS, GAIN_TIMES, readTag } from '../settings/new-client-offers';
+import { GAIN_TIMES, readTag, type OffersPatch } from '../settings/new-client-offers';
+import { isBeauty, kitOf, splitKey, type BeautyKey } from '../settings/trade-kit';
+import { TRADE_LINES } from './trade-lines';
 import { parseAddress } from './region-events';
 import { bookingReady } from '../support/booking-ready';
 import { publicWebBase } from '../common/public-url.util';
 import {
-  CLIENT_PLAYS_KEY, NUM_HELP, autoConfig, autoRows, blockers, buildPlays, changedSince, chosenKeys, cleanAnswer, cleanPlays, clientView, guessFrom, lockedPlays, playGroup, runDay, seedNums, tradeShown, tradeState,
+  CLIENT_PLAYS_KEY, NUM_HELP, autoConfig, autoRows, blockers, buildPlays, changedSince, chosenKeys, cleanAnswer, cleanPlays, clientView, guessFor, guessFrom, lockedPlays, mainLabel, playGroup, runDay, seedNums, tradeShown, tradeState,
   type AutoRow, type Play, type Priced, type PlaysConfig, type TradeState,
 } from './program-plays';
 
@@ -116,8 +118,8 @@ export class ProgramPlaysService {
    * rt723 — what THIS shop's own rows say: visits by weekday, new clients, who came back, reviews, what is connected,
    * how it pays. One tenant's rows only; a table that cannot be read leaves its number out instead of guessing it.
    */
-  private async factsOf(tenantId: string, s: Shop, today: string): Promise<{ facts: ShopFacts; running: Map<string, unknown> } | null> {
-    if (playGroup(s.trade) !== 'NAIL' || !this.growth) return null;
+  private async factsOf(tenantId: string, s: Shop, today: string, extra: string[] = []): Promise<{ facts: ShopFacts; running: Map<string, unknown> } | null> {
+    if (!playGroup(s.trade) || !this.growth) return null;
     const z = async <T>(f: () => Promise<T> | undefined, d: T): Promise<T> => { try { return (await f()) ?? d; } catch { return d; } };
     const t: Row = await z(() => this.db.tenant.findUnique({ where: { id: tenantId }, select: { timezone: true, commissionPct: true } }), null as Row); const tz = t?.timezone || 'UTC';
     const from = addDaysToKey(today, -55); const far = startOfDayTz(addDaysToKey(today, -200), tz); const soon = new Date(Date.now() + 86_400_000);
@@ -144,6 +146,7 @@ export class ProgramPlaysService {
     const visit = (c: Row, at: Date, completed: boolean): VisitRow => ({ customerId: c?.customerId ?? null, day: salonYmd(new Date(at), tz), completed, email: !!c?.customer?.email, since: c?.customer?.createdAt ? salonYmd(new Date(c.customer.createdAt), tz) : null, imported: Number(c?.customer?.importedVisits) > 0 });
     const online = services.filter((x) => !x.walkInOnly); const total = Number(rating?._count?._all) || 0;
     const facts = readFacts({
+      trades: [s.trade, ...extra], ...(isBeauty(s.trade) ? { away: TRADE_LINES[s.trade].away } : {}),
       today, days: [...days].map(([day, m]) => ({ day, visits: m.visits, newClients: m.newClients, returning: m.returning, showed: m.showed, autoNoShow: m.autoNoShow, unclosed: m.unclosed, reviews: m.reviews })),
       visits: [...appts.map((a) => visit(a, a.startTime, a.status === 'COMPLETED')), ...walks.map((w) => visit(w, w.createdAt, false))],
       open: Array.isArray(hours) && hours.length === 7 ? hours.map((h: Row) => h?.closed !== true) : null,
@@ -157,11 +160,11 @@ export class ProgramPlaysService {
   }
   /** The saved program with this shop's own numbers where nobody has saved one, and its plan. */
   private async forShop(tenantId: string, s: Shop, c: PlaysConfig, menu: Priced[], today: string): Promise<{ config: PlaysConfig; facts: ShopFacts | null; road: Road | null }> {
-    const g = playGroup(s.trade)!; const guess = guessFrom(g, menu, s.currency); const read = c.board ? await this.factsOf(tenantId, s, today) : null;
-    const config = seedNums(c, s.currency, { ...guess, pct: read?.facts.pct?.value ?? null, lv: read ? (price, pct) => seedLevels(c.nums.lv, read.facts, price, pct, s.currency === 'VND', read.running) : null });
+    const g = playGroup(s.trade)!; const all = guessFrom(g, menu, s.currency); const guess = c.extra.length ? { ...all, main: guessFor(s.trade, menu, s.currency) ?? all.main } : all; const more = Object.fromEntries(c.extra.map((t) => [t, guessFor(t, menu, s.currency)])); const read = c.board ? await this.factsOf(tenantId, s, today, c.extra) : null;
+    const config = seedNums(c, s.currency, { ...guess, more, trade: s.trade, pct: read?.facts.pct?.value ?? null, lv: read ? (price, pct) => seedLevels(c.nums.lv, read.facts, price, pct, s.currency === 'VND', read.running) : null });
     if (!read) return { config, facts: null, road: null };
     const plays = this.playsOf(s, config, today).filter((p) => !config.off.includes(p.key) || chosenKeys(config.decision).includes(p.key));
-    return { config, facts: read.facts, road: buildRoad(plays, read.facts, boardStates(plays, read.running as Map<string, never>, config.nums.lv, today), today) };
+    return { config, facts: read.facts, road: buildRoad(plays, read.facts, boardStates(plays, read.running as Map<string, never>, config.nums.lv, today, s.trade), today, s.trade) };
   }
   /** rt725: the salon's public account page, so the owner can open what their clients open. */
   private withAccount<T extends { board: boolean } | null>(s: Shop, v: T): T { return v?.board && s.slug ? { ...v, accountUrl: `${publicWebBase()}/c/${s.slug}` } : v; }
@@ -182,7 +185,7 @@ export class ProgramPlaysService {
 
   private async tradeFor(tenantId: string, s: Shop, c: PlaysConfig): Promise<TradeState> {
     const beauty = ['NAIL', 'HAIR', 'LASH', 'SPA', 'MASSAGE'].includes(s.trade);
-    return tradeState(s.trade, s.picked, beauty ? (await this.menu(tenantId, false)).map((m) => m.name) : [], c.tradeOk);
+    return tradeState(s.trade, s.picked, beauty ? (await this.menu(tenantId, false)).map((m) => m.name) : [], c.tradeOk, c.extra);
   }
 
   private async oldTable(tenantId: string): Promise<Row> {
@@ -220,10 +223,10 @@ export class ProgramPlaysService {
     const running = chosen.filter((k) => c.run[k] && !c.run[k].to);
     const link = await this.shown(tenantId, s, saved, mine);
     return {
-      hood: c.board ? await this.hoodOf(tenantId).catch(() => null) : null,
-      board: c.board ? await this.boardOf(tenantId, s, c, plays, today) : null, older: group === 'NAIL' && !c.board, road: mine.road, read: mine.facts ? { pct: mine.facts.pct, closed: mine.facts.closed, silent: mine.facts.silent, perDay: mine.facts.perDay, word: mine.facts.word } : null,
+      hood: c.board && isBeauty(s.trade) ? await this.hoodOf(tenantId).catch(() => null) : null,
+      board: c.board ? await this.boardOf(tenantId, s, c, plays, today) : null, older: !c.board, road: mine.road, read: mine.facts ? { pct: mine.facts.pct, closed: mine.facts.closed, silent: mine.facts.silent, perDay: mine.facts.perDay, word: mine.facts.word } : null,
       link: link.on, linkWhy: link.why,
-      salon: s.name, trade: s.trade, tradeInfo: await this.tradeFor(tenantId, s, c), group, currency: s.currency, help: { main: help.main, side: help.side, pct: help.pct, gift: help.gift },
+      salon: s.name, trade: s.trade, tradeInfo: await this.tradeFor(tenantId, s, c), group, currency: s.currency, more: c.extra.map((t) => ({ key: t, vi: kitOf(t).name.vi, label: mainLabel(t) })), levels: isBeauty(s.trade), help: { main: c.extra.length ? mainLabel(s.trade) : help.main, side: help.side, pct: help.pct, gift: help.gift },
       sent: c.sent, sentAt: c.sentAt, ready: c.ready, nums: c.nums, off: c.off, text: c.text, plays, locked: lockedPlays(s.trade), auto, menu, blockers: blockers(s.trade, s.currency, c),
       decision: c.decision ? { ...c.decision, terms: undefined } : null, ask: c.ask, changed, done: c.done, run: Object.fromEntries(Object.entries(c.run).map(([k, r]) => [k, { ...r, day: runDay(r, today) }])),
       stage: !c.sent ? 'draft' : c.ask ? 'ask' : !chosen.length || changed.length ? 'sent' : running.length ? 'running' : 'setup',
@@ -247,17 +250,35 @@ export class ProgramPlaysService {
   }
 
   /** Confirm the trade, or put it right. A change moves the whole shop, exactly as in Settings; the old trade's offers go with it. */
-  async setTrade(user: AuthenticatedUser, raw: unknown) {
-    const tenantId = this.team(user); const s = await this.shop(tenantId); const key = String(raw ?? '').toUpperCase();
-    if (!(await this.tradeFor(tenantId, s, await this.read(tenantId, s))).options.some((o) => o.key === key)) throw new BadRequestException('Ngành này cần đổi trong Cài đặt của tiệm.');
+  async setTrade(user: AuthenticatedUser, raw: unknown, others: unknown = []) {
+    const tenantId = this.team(user); const s = await this.shop(tenantId); const key = String(raw ?? '').toUpperCase(); const before = await this.read(tenantId, s);
+    const extra = isBeauty(key) && Array.isArray(others) ? [...new Set(others.map((x) => String(x).toUpperCase()))].filter((x) => isBeauty(x) && x !== key) as BeautyKey[] : [];
+    if (!(await this.tradeFor(tenantId, s, before)).options.some((o) => o.key === key)) throw new BadRequestException('Ngành này cần đổi trong Cài đặt của tiệm.');
     if (key !== s.trade || !s.picked) {
       await writeIndustry(this.prisma as never, tenantId, key);
       await this.audit(tenantId, user.userId, 'settings.industry_updated', { from: s.trade, industry: key, by: 'programs' });
     }
     const now = await this.shop(tenantId);
-    await this.change(tenantId, now, (c) => ({ ...c, tradeOk: key }));
-    await this.audit(tenantId, user.userId, 'client_plays.trade_confirmed', { trade: key });
+    await this.dropOffers(user, tenantId, s.trade === key ? null : s.trade, extra);
+    await this.change(tenantId, now, (c) => ({ ...c, tradeOk: key, extra }));
+    await this.audit(tenantId, user.userId, 'client_plays.trade_confirmed', { trade: key, extra });
     return this.page(tenantId, now);
+  }
+
+  /** A trade the shop no longer does stops giving: its gifts, its pair and its try leave the booking page. What clients were promised for their next visits stays theirs. */
+  private async dropOffers(user: AuthenticatedUser, tenantId: string, was: string | null, extra: BeautyKey[]) {
+    const set = this.settings; if (!set?.getNewOffers) return;
+    if (was) { const h = await set.getHouseOffers(tenantId); if (Object.keys(h).length) await set.updateHouseOffers(user, Object.fromEntries(Object.keys(h).map((k) => [k, null]))); }
+    const o = await set.getNewOffers(tenantId); const shut = { enabled: false };
+    const gone = (Object.keys(o.more) as BeautyKey[]).filter((t) => !extra.includes(t) && [o.more[t]!.off, o.more[t]!.art, o.more[t]!.duo, o.more[t]!.tryNail, o.more[t]!.redo].some((x) => x.enabled)); const left = was && isBeauty(was) && o.trade === was;
+    if (!gone.length && !left) return;
+    const today = await salonDay(this.prisma, tenantId, new Date());
+    await set.updateNewOffers(user, {
+      ...(left ? { ...(o.gain.enabled ? { gain: { enabled: false, to: today } } : {}), trio: shut, soon: shut, duo: shut, art: shut, redo: shut, off: shut, tryNail: shut } : {}),
+      more: Object.fromEntries(gone.map((t) => [t, { off: shut, art: shut, duo: shut, tryNail: shut, redo: shut }])),
+    });
+    const ids = [...gone.map((t) => o.more[t]!.tryNail.serviceId), left ? o.tryNail.serviceId : null].filter((x): x is string => !!x);
+    if (ids.length) await this.db.service.updateMany({ where: { tenantId, id: { in: ids } }, data: { isActive: false } });
   }
 
   /** Show it on the client's link, or take it off. The old table steps aside the first time. */
@@ -316,10 +337,10 @@ export class ProgramPlaysService {
 
   // ------------------------------------------------------------ rt722: the nail board
 
-  private playsOf(s: Shop, c: PlaysConfig, today?: string): Play[] { return buildPlays(s.trade, s.currency, c.nums, c.text, { board: c.board, south: s.south, ...(today ? { today } : {}) }); }
+  private playsOf(s: Shop, c: PlaysConfig, today?: string): Play[] { return buildPlays(s.trade, s.currency, c.nums, c.text, { board: c.board, extra: c.extra, south: s.south, ...(today ? { today } : {}) }); }
   private async statesOf(tenantId: string, s: Shop, c: PlaysConfig, plays: Play[], today: string): Promise<Record<string, BoardState>> {
     const rows: Row[] = await this.db.setting.findMany({ where: { tenantId, key: { in: BOARD_SETTINGS } }, select: { key: true, value: true } }).catch(() => []);
-    return boardStates(plays, new Map(rows.map((r) => [r.key, r.value])), c.nums.lv, today);
+    return boardStates(plays, new Map(rows.map((r) => [r.key, r.value])), c.nums.lv, today, s.trade);
   }
   /** Each line's real state, and where each event stands. */
   private async boardOf(tenantId: string, s: Shop, c: PlaysConfig, plays: Play[], today: string) {
@@ -329,7 +350,7 @@ export class ProgramPlaysService {
     ]);
     const cur = currentRun(readStore(promo?.value), today);
     const events = Object.fromEntries(plays.filter((p) => p.board?.span).map((p) => {
-      const sp = p.board!.span!; const mine = !!cur && cur.kind === eventAsk(p, today)?.body.kind && cur.startDate <= sp.to && cur.endDate >= sp.from && (cur.kind === 'card' || cur.gift.toLowerCase() === p.head.toLowerCase());
+      const sp = p.board!.span!; const mine = !!cur && cur.kind === eventAsk(p, today, s.trade)?.body.kind && cur.startDate <= sp.to && cur.endDate >= sp.from && (cur.kind === 'card' || cur.gift.toLowerCase() === p.head.toLowerCase());
       const wait = Math.round((Date.parse(sp.from) - Date.parse(today)) / 86_400_000) - EVENT_AHEAD;
       return [p.key, mine ? cur!.status : wait > 0 ? 'later' : cur ? 'busy' : 'make'];
     }));
@@ -339,7 +360,7 @@ export class ProgramPlaysService {
   /** rt729: visits given each new-client offer in the last 30 days, so nobody has to guess which one brings people in. Cancelled ones and no-shows do not count. */
   private async usedOf(tenantId: string): Promise<Record<string, number>> {
     const rows: Row[] = await Promise.resolve(this.db.appointment?.findMany?.({ where: { tenantId, newOffer: { not: null }, status: { notIn: ['CANCELLED', 'REJECTED', 'NO_SHOW'] }, createdAt: { gte: new Date(Date.now() - 30 * 86_400_000) } }, select: { newOffer: true }, take: 5000 })).catch(() => []) ?? [];
-    const out: Record<string, number> = {}; for (const r of rows) { const t = readTag(r.newOffer)?.key; if (t) { const k = t === 'try' ? 'try1' : t; out[k] = (out[k] ?? 0) + 1; } }
+    const out: Record<string, number> = {}; for (const r of rows) { const t = readTag(r.newOffer)?.key; if (t) { const k = t.replace(/^try/, 'try1'); out[k] = (out[k] ?? 0) + 1; } }
     return out;
   }
 
@@ -366,30 +387,42 @@ export class ProgramPlaysService {
     return this.page(tenantId, s);
   }
   private async write(user: AuthenticatedUser, tenantId: string, s: Shop, c: PlaysConfig, plays: Play[], key: string, on: boolean, today: string) {
-    const v = c.nums.lv; const vn = s.currency === 'VND'; const set = this.settings;
+    const v = c.nums.lv; const vn = s.currency === 'VND'; const set = this.settings; const line = plays.find((p) => p.key === key); const main = isBeauty(s.trade) ? s.trade : 'NAIL';
     const need = <T>(x: T | undefined): T => { if (!x) throw new BadRequestException('Vui lòng bấm Mở để bật ở đúng mục.'); return x; };
     const fresh = { startDate: null, endDate: null }; const give = plays.find((p) => p.key === key)?.board?.give ?? { cents: 0, min: 0 };
-    if (key === 'off' || key === 'visits') {
+    const offers = (patch: OffersPatch) => need(set).updateNewOffers(user, { trade: main, ...patch });
+    const other = splitKey(key);
+    if (line?.board?.house) {
+      // the staff honour it: the same words as agreed, on the booking page and in the chat
+      await need(set).updateHouseOffers(user, { [key]: on ? { title: line.head, sub: line.big, from: line.board.span?.from ?? null, to: line.board.span?.to ?? null } : null });
+    } else if (other.trade) {
+      const t = other.trade; const s0 = startLevels(vn, t); const kit = kitOf(t); const say = (x: { vi: string; en: string }) => (vn ? x.vi : x.en);
+      const x = other.base === 'off' ? { off: { enabled: on, gift: say(kit.off), min: give.min } } : other.base === 'art' ? { art: { enabled: on, gift: say(kit.art), min: give.min } } : other.base === 'duo' ? { duo: { enabled: on, cents: give.cents, min: give.min } }
+        : other.base === 'redo' ? { redo: { enabled: on, days: s0.redo } } : { tryNail: { enabled: on, perDay: s0.tries, serviceId: await this.tryService(user, tenantId, s, on, t) } };
+      await offers({ more: { [t]: x } });
+    } else if (key === 'recall') {
+      await need(this.campaigns).updateSettings(user, { reactivation: on ? { enabled: true, email: true, sms: false, daysSince: RECALL_DAYS, offer: { enabled: false } } : { enabled: false } } as never);
+    } else if (key === 'off' || key === 'visits') {
       const cur = await need(set).getFirstVisitDiscount(tenantId);
       await need(set).updateFirstVisitDiscount(user, visitPatch(cur, today, key === 'off' ? { gift: on ? giftWords(plays.find((p) => p.key === 'off')) : '' } : { tiers: on ? visitTiers(v) : [] }, vn));
-      if (key === 'off') await need(set).updateNewOffers(user, { off: { enabled: on, min: give.min } });
+      if (key === 'off') await offers({ off: { enabled: on, min: give.min } });
     } else if (key === 'gain') {
       // stopped: whoever came in while it ran still gets what they were told
       const cur = await need(set).getNewOffers(tenantId);
-      await need(set).updateNewOffers(user, { gain: on ? { enabled: true, each: give.cents, min: give.min, times: GAIN_TIMES, days: GAIN_DAYS, from: cur.gain.from ?? today, to: null } : { enabled: false, to: today } });
+      await offers({ gain: on ? { enabled: true, each: give.cents, min: give.min, times: GAIN_TIMES, days: TRADE_LINES[main].gainDays, from: cur.gain.from ?? today, to: null } : { enabled: false, to: today } });
     } else if (key === 'trio') {
-      await need(set).updateNewOffers(user, { trio: { enabled: on, each: give.cents, min: give.min } });
+      await offers({ trio: { enabled: on, each: give.cents, min: give.min } });
     } else if (key === 'soon') {
-      await need(set).updateNewOffers(user, { soon: { enabled: on, cents: give.cents, hours: 2, min: give.min } });
+      await offers({ soon: { enabled: on, cents: give.cents, hours: 2, min: give.min } });
     } else if (key === 'duo') {
-      await need(set).updateNewOffers(user, { duo: { enabled: on, cents: give.cents, min: give.min } });
+      await offers({ duo: { enabled: on, cents: give.cents, min: give.min } });
     } else if (key === 'art') {
-      await need(set).updateNewOffers(user, { art: { enabled: on, gift: vn ? ART_GIFT.vi : ART_GIFT.en, min: give.min } });
+      await offers({ art: { enabled: on, gift: vn ? kitOf(main).art.vi : kitOf(main).art.en, min: give.min } });
     } else if (key === 'redo') {
-      await need(set).updateNewOffers(user, { redo: { enabled: on, days: v.redo } });
+      await offers({ redo: { enabled: on, days: v.redo } });
     } else if (key === 'try1') {
-      const serviceId = await this.tryService(user, tenantId, s, on);
-      await need(set).updateNewOffers(user, { tryNail: { enabled: on, perDay: v.tries, serviceId } });
+      const serviceId = await this.tryService(user, tenantId, s, on, main);
+      await offers({ tryNail: { enabled: on, perDay: v.tries, serviceId } });
     } else if (key === 'quiet') {
       await need(set).updateWeekdayDiscounts(user, on ? { enabled: true, rules: v.days.map((day) => ({ day, categoryId: null, percent: v.quiet })), appliesTo: 'online', message: vn ? 'Ngày thoáng, giá nhẹ hơn' : 'Book on a quieter day and save!', ...fresh } : { enabled: false });
     } else if (key === 'two') {
@@ -406,12 +439,12 @@ export class ProgramPlaysService {
     } else if (key === 'gc') {
       const sale = await need(this.giftCards).getSale(user);
       if (on && !sale.paymentReady) throw new BadRequestException('Tiệm chưa kết nối thanh toán online nên chưa bán được gift card trên mạng.');
-      await need(this.giftCards).setSale(user, on ? { enabled: true, bonusPercent: v.card, amounts: [...new Set([...sale.amounts, 10_000])] } : { enabled: false });
+      await need(this.giftCards).setSale(user, on ? { enabled: true, bonusPercent: v.card, amounts: [...new Set([...sale.amounts, give.cents || 10_000])] } : { enabled: false });
     } else if (key === 'birth' || key === 'back') {
       const field = key === 'birth' ? 'birthday' : 'winBack';
       // email only: a text needs the client's own consent, and that is switched on by hand on its own screen
       const code = on ? await this.codeOf(tenantId, field, key === 'back' ? 'BACK' : 'BDAY') : {};
-      await need(this.campaigns).updateSettings(user, { [field]: on ? { enabled: true, email: true, sms: false, ...(key === 'back' ? { daysSince: v.away } : {}), offer: key === 'back' ? { enabled: true, kind: 'amount', value: v.back, expiryDays: 21, ...code } : { enabled: true, kind: 'gift', gift: 'free nail art on 2 nails', expiryDays: 30, ...code } } : { enabled: false } } as never);
+      await need(this.campaigns).updateSettings(user, { [field]: on ? { enabled: true, email: true, sms: false, ...(key === 'back' ? { daysSince: v.away } : {}), offer: key === 'back' ? { enabled: true, kind: 'amount', value: v.back, expiryDays: 21, ...code } : { enabled: true, kind: 'gift', gift: birthGift(s.trade, vn), expiryDays: 30, ...code } } : { enabled: false } } as never);
     } else if (key === 'remind') {
       await need(set).updateReminderSettings(user, on ? { enabled: true, hoursBefore1: 24, hoursBefore2: 3 } : { enabled: false });
     } else if (key === 'refill') {
@@ -422,7 +455,7 @@ export class ProgramPlaysService {
       await need(this.campaigns).updateSettings(user, { reactivation: on ? { enabled: true, email: true, sms: false, daysSince: 120, offer: { enabled: true, kind: 'amount', value: v.back, expiryDays: 21, ...await this.codeOf(tenantId, 'reactivation', 'HELLO') } } : { enabled: false } } as never);
     } else if (key === 'fix') {
       if (on) await this.needHood(tenantId);
-      await need(set).updateNearbyPerks(user, { fix: { enabled: on, days: v.fix, only: true } });
+      await need(set).updateNearbyPerks(user, { fix: { enabled: on, days: v.fix, only: true, trade: main } });
     } else if (key === 'hood') {
       // off = nobody can join and nothing is given; who joined stays on file for the day it comes back
       if (!on) { await need(set).updateNearbyPerks(user, { hood: { enabled: false } }); return; }
@@ -447,11 +480,11 @@ export class ProgramPlaysService {
     } else throw new NotFoundException('Không tìm thấy chương trình này.');
   }
   /** rt729: the free nail is a line of its own on this salon's menu, so it takes a real chair, a real technician and the usual reminders. One per salon; off = taken off the menu, kept for the visits that point at it. */
-  private async tryService(user: AuthenticatedUser, tenantId: string, s: Shop, on: boolean): Promise<string | null> {
-    const id = (await this.settings!.getNewOffers(tenantId)).tryNail.serviceId; const vn = s.currency === 'VND';
+  private async tryService(user: AuthenticatedUser, tenantId: string, s: Shop, on: boolean, trade: BeautyKey): Promise<string | null> {
+    const o = await this.settings!.getNewOffers(tenantId); const id = o.trade === trade ? o.tryNail.serviceId : o.more[trade]?.tryNail.serviceId ?? null; const kit = kitOf(trade).try; const vn = s.currency === 'VND';
     const have: Row = id ? await this.db.service.findFirst({ where: { id, tenantId }, select: { id: true } }) : null;
     if (!on) { if (have) await this.db.service.updateMany({ where: { id: have.id, tenantId }, data: { isActive: false } }); }
-    const data = { name: vn ? 'Thử một móng miễn phí' : 'Try one nail free', description: vn ? 'Dành cho khách mới, trong hôm nay. Khoảng 10 phút.' : 'For new clients, today only. About 10 minutes.', durationMinutes: 15, priceCents: 0, isFree: true, isActive: true, archivedAt: null };
+    const data = { name: vn ? kit.title.vi : kit.title.en, description: vn ? kit.desc.vi : kit.desc.en, durationMinutes: kit.minutes, priceCents: 0, isFree: true, isActive: true, archivedAt: null };
     if (on && have) await this.db.service.updateMany({ where: { id: have.id, tenantId }, data });
     const made: Row = on && !have ? await this.db.service.create({ data: { ...data, tenantId, currency: s.currency, sortOrder: 9999, turnValue: 0 }, select: { id: true } }) : null;
     // the chat, the calls and the booking page read the menu again
@@ -483,7 +516,7 @@ export class ProgramPlaysService {
   async makeEvent(user: AuthenticatedUser, body: { key?: unknown }) {
     const tenantId = this.team(user); const s = await this.shop(tenantId); this.needGroup(s);
     const key = String(body?.key ?? ''); const today = await salonDay(this.prisma, tenantId, new Date()); const c = await this.read(tenantId, s);
-    this.agreed(s, c, key); const plays = this.playsOf(s, c, today); const play = plays.find((p) => p.key === key)!; const ask = eventAsk(play, today);
+    this.agreed(s, c, key); const plays = this.playsOf(s, c, today); const play = plays.find((p) => p.key === key)!; const ask = eventAsk(play, today, s.trade);
     if (!ask || !this.promos) throw new BadRequestException('Chương trình này không phải sự kiện.');
     const where = (await this.boardOf(tenantId, s, c, plays, today)).events[key];
     if (where === 'busy') throw new BadRequestException('Tiệm đang có một khuyến mãi khác. Vui lòng hoàn tất hoặc dừng khuyến mãi đó trước.');
@@ -498,11 +531,12 @@ export class ProgramPlaysService {
     return this.page(tenantId, s);
   }
 
-  /** A nail shop that agreed to the older set moves to the board. The old yes stays on file until the owner answers again. */
+  /** A shop that agreed to the older set moves to the board. The old yes stays on file until the owner answers again. */
   async moveToBoard(user: AuthenticatedUser) {
     const tenantId = this.team(user); const s = await this.shop(tenantId);
-    if (playGroup(s.trade) !== 'NAIL') throw new BadRequestException('Chương trình này chỉ dành cho tiệm nail.');
-    await this.change(tenantId, s, (c) => ({ ...c, board: true }));
+    this.needGroup(s);
+    // ticks and words of the older set say nothing about the board's lines
+    await this.change(tenantId, s, (c) => ({ ...c, board: true, ...(playGroup(s.trade) !== 'NAIL' && !c.board ? { off: [], text: {}, run: {}, done: {} } : {}) }));
     await this.audit(tenantId, user.userId, 'client_plays.board_on', {});
     return this.page(tenantId, s);
   }

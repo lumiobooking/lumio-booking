@@ -7,6 +7,7 @@
  */
 import { samePersonOf } from '../common/same-person';
 import type { NeighborDeal } from '../customer-account/deals';
+import { kitOf } from '../settings/trade-kit';
 import { cleanPerks, NEARBY_PERKS_KEY, sameArea, type NearbyPerks } from '../settings/nearby-perks';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -31,5 +32,6 @@ export function neighborDeal(p: NearbyPerks, member: boolean, points: boolean, c
   return {
     member, ask: p.hood.zips.length ? 'zip' : 'tick', welcome: points ? p.hood.welcome : 0, worthCents: points ? p.hood.welcome * centsPerPoint : 0,
     double: points && p.hood.double, fixDays: p.fix.enabled && p.fix.only ? p.fix.days : 0, first: p.wait.enabled,
+    ...(p.fix.enabled && p.fix.only && p.fix.trade !== 'NAIL' ? { fixWords: kitOf(p.fix.trade).fix!.short } : {}),
   };
 }

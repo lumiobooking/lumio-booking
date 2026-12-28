@@ -1,6 +1,6 @@
-import { pageChoices, totalWith, visitOf as pageVisitOf } from '../../../web/src/lib/new-offers';
+import { offerCard, openTries, pageChoices, totalWith, visitOf as pageVisitOf } from '../../../web/src/lib/new-offers';
 import { busyToday, offerAtTill, redoFor, standingOf, triedBefore, triesToday } from '../promotions/new-offer-read';
-import { choicesOf, cleanOffers, minSpend, offerLines, offerNote, publicOffers, readTag, safeCut, spread, takeOffer, visitOf, withoutToday, type OfferCtx } from './new-client-offers';
+import { choicesOf, cleanOffers, minSpend, offerLines, offerNote, patchOffers, publicOffers, readTag, redoNotes, safeCut, spread, takeOffer, triesOf, visitOf, withoutToday, type OfferCtx } from './new-client-offers';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const ON = { gain: { enabled: true, each: 1000, times: 3, days: 120, min: 5500, from: '2027-01-01' }, trio: { enabled: true, each: 1000, min: 5500 }, soon: { enabled: true, cents: 1000, hours: 2, min: 5500 }, duo: { enabled: true, cents: 1500, min: 9500 }, off: { enabled: true, min: 7000 }, art: { enabled: true, gift: 'Free art on 2 nails', min: 5000 }, tryNail: { enabled: true, serviceId: 'try', perDay: 3 }, redo: { enabled: true, days: 3 } };
@@ -34,7 +34,7 @@ describe('rt729 one offer a visit', () => {
   it('a nearly full day gives nothing that was meant to fill it', () => { expect(choicesOf(o, ctx({ busy: true, party: 3 })).map((x) => x.key)).toEqual(['off']); expect(choicesOf(o, ctx({ sameDay: false, party: 3 })).map((x) => x.key)).toEqual(['off']); });
   it('three together: each of them, a regular too; two are not three', () => { expect(takeOffer(o, ctx({ isNew: false, party: 3 })).take?.key).toBe('trio'); expect(choicesOf(o, ctx({ isNew: false, party: 2 }))).toEqual([]); });
   it('hands and feet, also when one line says both', () => {
-    expect(visitOf([{ name: 'Gel X Full Set' }, { name: 'Spa Pedicure' }])).toEqual({ pedi: true, hands: true, sets: true }); expect(visitOf([{ name: 'Classic Mani & Pedi' }])).toEqual({ pedi: true, hands: true, sets: false }); expect(visitOf([{ name: 'Gel Pedicure' }])).toEqual({ pedi: true, hands: false, sets: false });
+    expect(visitOf([{ name: 'Gel X Full Set' }, { name: 'Spa Pedicure' }])).toMatchObject({ pedi: true, hands: true, sets: true }); expect(visitOf([{ name: 'Classic Mani & Pedi' }])).toMatchObject({ pedi: true, hands: true, sets: false }); expect(visitOf([{ name: 'Gel Pedicure' }])).toMatchObject({ pedi: true, hands: false, sets: false });
     expect(visitOf([{ name: 'Đắp bột' }, { name: 'Chăm sóc chân' }])).toMatchObject({ pedi: true, hands: true });
     expect(takeOffer(o, ctx({ pedi: true, ticket: 12000, sameDay: false })).take).toMatchObject({ key: 'duo', cents: 1500 });
   });
@@ -53,6 +53,39 @@ describe('rt729 one offer a visit', () => {
     expect(n).toBe(1024); for (const s of ['Gel X', 'Spa Pedicure', 'Mani & Pedi', 'Đắp bột', 'Sơn gel chân']) expect(pageVisitOf([{ name: s }])).toEqual(visitOf([{ name: s }]));
   });
   it('the page gets no id but the free nail\'s, which is a line of its own menu', () => { expect(JSON.stringify(publicOffers(o, { busy: true, tryUsed: 1, gift: '' }))).not.toMatch(/tenant|customer/i); expect(publicOffers(o, { busy: true, tryUsed: 1, gift: '' })!.tryNail).toEqual({ serviceId: 'try', left: 0 }); });
+});
+
+describe('rt732 one salon, several trades', () => {
+  const HAIR = cleanOffers({ trade: 'HAIR', soon: { enabled: true, cents: 1000, hours: 2, min: 5500 }, off: { enabled: true, min: 6000 }, art: { enabled: true, gift: 'Free styling finish', min: 3000 }, duo: { enabled: true, cents: 1500, min: 9000 }, redo: { enabled: true, days: 7 },
+    more: { NAIL: { off: { enabled: true, gift: 'Free removal of your old set', min: 5000 }, art: { enabled: true, gift: 'Free art on 2 nails', min: 4000 }, duo: { enabled: true, cents: 1500, min: 9500 }, tryNail: { enabled: true, serviceId: 'tn', perDay: 2 }, redo: { enabled: true, days: 3 } }, HAIR: { off: { enabled: true, gift: 'x' } }, PIZZA: { off: { enabled: true, gift: 'x' } } } });
+  const MENU: { name: string; cat?: string }[] = [{ name: 'Root Touch Up', cat: 'Color' }, { name: 'Haircut' }, { name: 'Gel X Full Set', cat: 'Nails' }, { name: 'Spa Pedicure', cat: 'Nails' }, { name: 'Blowout' }];
+  const visit = (...i: number[]) => ctx({ offGift: 'Free conditioning treatment', lead: 300, ...visitOf(i.map((n) => MENU[n]), HAIR) });
+  it('keeps the trades it knows, each once', () => { expect(Object.keys(HAIR.more)).toEqual(['NAIL']); expect(triesOf(HAIR)).toEqual([{ trade: 'NAIL', enabled: true, serviceId: 'tn', perDay: 2 }]); });
+  it('each visit is offered what goes with what was booked, not the other trade\'s gift', () => {
+    expect(choicesOf(HAIR, visit(0)).map((x) => x.key)).toEqual(['off']); expect(choicesOf(HAIR, visit(1)).map((x) => x.key)).toEqual(['art']); expect(choicesOf(HAIR, visit(2)).map((x) => x.key)).toEqual(['offnail', 'artnail']);
+    expect(choicesOf(HAIR, { ...visit(2, 3), ticket: 12000 }).map((x) => x.key)).toEqual(['duonail', 'offnail', 'artnail']); expect(choicesOf(HAIR, { ...visit(0, 1), ticket: 12000 }).map((x) => x.key)).toEqual(['duo', 'off', 'art']); expect(choicesOf(HAIR, visit(4))).toEqual([]);
+    expect(takeOffer(HAIR, visit(2), 'offnail')).toMatchObject({ take: { key: 'offnail', gift: 'Free removal of your old set' } }); expect(takeOffer(HAIR, visit(0), 'offnail').take?.key).toBe('off');
+  });
+  it('the booking page says and offers the same, in each trade\'s words', () => {
+    const pub = publicOffers(HAIR, { busy: false, tryUsed: { tn: 1 }, gift: 'Free conditioning treatment' })!;
+    for (const pick of [[0], [1], [2], [3], [4], [0, 1], [2, 3], [0, 2], [1, 3]]) for (const ticket of [3500, 6500, 12000]) for (const sameDay of [true, false]) {
+      const lines = pick.map((i) => MENU[i]); const c = ctx({ offGift: 'Free conditioning treatment', ticket, sameDay, ...visitOf(lines, HAIR) }); const page = { ...c, ...pageVisitOf(lines, pub as any) };
+      expect(pageChoices(pub as any, page as any).map((x) => x.key).sort()).toEqual(choicesOf(HAIR, c).map((x) => x.key).sort());
+    }
+    const say = offerCard(pub as any, (c) => `$${c / 100}`, false).map((x) => `${x.title}|${x.sub}`).join('\n'); expect(say).toContain('Free conditioning treatment|With your color'); expect(say).toContain('Cut and color together: $15 off'); expect(say).toContain('Free removal of your old set|With a new set'); expect(say).toContain('Color not even? We correct it free|Within 7 days');
+    expect(openTries(pub as any, false)).toEqual([{ serviceId: 'tn', title: 'Try one nail free today', sub: 'About 10 minutes, 1 left today. Like it? Then the full set.' }]);
+  });
+  it('the desk and the chat read the right trade', () => {
+    expect(redoNotes(HAIR, visitOf([MENU[0]], HAIR))).toEqual(['Màu chưa đều, chỉnh lại miễn phí trong 7 ngày']); expect(redoNotes(HAIR, visitOf([MENU[2]], HAIR))).toEqual(['Không ưng, sửa lại miễn phí trong 3 ngày']);
+    expect(offerNote(takeOffer(HAIR, { ...visit(0, 1), ticket: 12000 }), (c) => `$${c / 100}`, 'HAIR')).toContain('bớt $15 (cắt và nhuộm cùng lần)'); expect(offerLines(HAIR, String).join('\n')).toMatch(/cut and color together[^]*new set/);
+    expect(withoutToday('🎁 Ưu đãi: x', 'artnail:0')).toEqual({ cents: 0, notes: null }); expect(withoutToday('🎁 Ưu đãi: x', 'offnail:0')).toBeNull();
+    const who = { isNew: false, visits: 1, gain: null }; const at = new Date('2027-01-18T18:00:00Z'); const now = new Date('2027-01-20T18:00:00Z');
+    expect(redoFor(HAIR, who, at, now, 'UTC', [MENU[2]])).toEqual({ days: 3, until: '2027-01-21', trade: 'NAIL' }); expect(redoFor(HAIR, who, at, now, 'UTC', [MENU[0]])).toEqual({ days: 7, until: '2027-01-25', trade: 'HAIR' }); expect(redoFor(HAIR, who, at, now, 'UTC', [MENU[4]])).toBeNull();
+  });
+  it('a change on one trade leaves the others as they were', () => {
+    const a = patchOffers(HAIR, { more: { NAIL: { art: { enabled: false } } } }); expect([a.more.NAIL!.art.enabled, a.more.NAIL!.off.enabled, a.off.enabled, a.trade]).toEqual([false, true, true, 'HAIR']);
+    const b = patchOffers(a, { more: { LASH: { off: { enabled: true, gift: 'g', min: 1 } } } }); expect([Object.keys(b.more).sort(), b.more.LASH!.art.enabled]).toEqual([['LASH', 'NAIL'], false]);
+  });
 });
 
 describe('rt729 the rows of one salon', () => {
@@ -102,7 +135,7 @@ describe('rt729 the rows of one salon', () => {
     w.appts.push({ id: 'v2', tenantId: 'B', customerId: 'b1', status: 'ARRIVED', newOffer: 'gain:1000', startTime: NOW, priceCents: 6500 }); expect(await offerAtTill(w.db, 'B', 'b1', 'v2', NOW)).toBeNull();
   });
   it('a set put right free: for a new client, and three days after the first visit', () => {
-    const s = (visits: number, isNew = false) => ({ isNew, visits, gain: null }); expect(redoFor(o, s(0, true), null, NOW, TZ)).toEqual({ days: 3, until: null }); expect(redoFor(o, s(1), at('2027-01-18T18:00:00Z'), NOW, TZ)).toEqual({ days: 3, until: '2027-01-21' });
+    const s = (visits: number, isNew = false) => ({ isNew, visits, gain: null }); expect(redoFor(o, s(0, true), null, NOW, TZ)).toEqual({ days: 3, until: null, trade: 'NAIL' }); expect(redoFor(o, s(1), at('2027-01-18T18:00:00Z'), NOW, TZ)).toEqual({ days: 3, until: '2027-01-21', trade: 'NAIL' });
     expect(redoFor(o, s(1), at('2027-01-10T18:00:00Z'), NOW, TZ)).toBeNull(); expect(redoFor(o, s(2), at('2027-01-19T18:00:00Z'), NOW, TZ)).toBeNull();
   });
 });

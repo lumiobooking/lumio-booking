@@ -5,9 +5,9 @@
  */
 import type { CSSProperties, ReactNode } from 'react';
 
-export type PlayGroup = 'NAIL' | 'HAIR' | 'LASH' | 'SPA' | 'FOOD' | 'CAFE' | 'DENTAL';
+export type PlayGroup = 'NAIL' | 'HAIR' | 'LASH' | 'SPA' | 'FOOD' | 'CAFE' | 'DENTAL' | 'SERVICE' | 'REALTY';
 /** rt722: a line of the nail board. */
-export interface BoardLine { part: 1 | 2 | 3 | 4 | 5; how: 'ready' | 'switch' | 'open' | 'event'; href: string | null; en: { title: string; sub: string; worst: string; rules: string }; span: { from: string; to: string } | null }
+export interface BoardLine { part: 1 | 2 | 3 | 4 | 5; how: 'ready' | 'switch' | 'open' | 'event'; href: string | null; en: { title: string; sub: string; worst: string; rules: string }; span: { from: string; to: string } | null; /** rt732: a line of another trade the shop also does; who it is for; honoured by the staff */ trade?: string; who?: { vi: string; en: string }; house?: boolean }
 export interface Peek { visit: number; percent: number; points: string; card: string; friend: string }
 export type Two = { vi: string; en: string };
 /** rt723: this shop's own plan, read from its own rows (api content/program-facts). */
@@ -23,7 +23,7 @@ export interface PlayFace {
 }
 export interface OwnerPlay extends PlayFace { state: 'pick' | 'setup' | 'running' | 'ended'; day: number | null }
 export interface OwnerPlaysView {
-  group: PlayGroup; tradeWord: string; shopKind: { vi: string; en: string }; advice: string; market: 'VN' | 'EN'; plays: OwnerPlay[]; auto: { type: 1 | 2; short: string; when: string; does: string; on: boolean }[];
+  group: PlayGroup; tradeWord: string; shopKind: { vi: string; en: string }; /** rt732: the trades of a beauty shop, the main one first */ trades?: { key: string; name: { vi: string; en: string } }[]; advice: string; market: 'VN' | 'EN'; plays: OwnerPlay[]; auto: { type: 1 | 2; short: string; when: string; does: string; on: boolean }[];
   /** nail: one program in four parts */ board?: boolean;
   decision: { picks?: string[]; rush: string[]; first: string | null; keep: string | null; card: boolean; auto: boolean; by: string; at: string; note: string } | null;
   ask: { note: string; by: string; at: string } | null;
@@ -32,7 +32,7 @@ export interface OwnerPlaysView {
   peek?: Peek | null; accountUrl?: string | null;
 }
 
-const TRADE: Record<PlayGroup, string> = { NAIL: '#8f2a56', HAIR: '#0f5f5b', LASH: '#5b3a75', SPA: '#6b4423', FOOD: '#9a3412', CAFE: '#3f6212', DENTAL: '#1e4d8c' };
+const TRADE: Record<PlayGroup, string> = { NAIL: '#8f2a56', HAIR: '#0f5f5b', LASH: '#5b3a75', SPA: '#6b4423', FOOD: '#9a3412', CAFE: '#3f6212', DENTAL: '#1e4d8c', SERVICE: '#3f6212', REALTY: '#0f5f5b' };
 export const KEEP = '#1c1917';
 export const CARD_GREEN = '#1f4d3a';
 /** The large figure on a poster. The poster's own dark ground is the same by day and by night, so this ink is fixed too. */

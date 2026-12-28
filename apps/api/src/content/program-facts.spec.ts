@@ -41,7 +41,7 @@ describe('rt723 reading one shop', () => {
     expect(readFacts(shop([0, 9, 9, 9, 9, 9, 9], { visits: many(40, { imported: true }) })).returned).toBeNull();
   });
   it('the invitation follows the shop\'s own rhythm', () => {
-    expect([null, 14, 21, 28, 50, 90].map(awayFrom)).toEqual([45, 30, 30, 40, 75, 90]);
+    expect([null, 14, 21, 28, 50, 90].map((x) => awayFrom(x))).toEqual([45, 30, 30, 40, 75, 90]);
     const v = Array.from({ length: 35 }, (_, i) => [visit(`c${i}`, ago(60)), visit(`c${i}`, ago(32))]).flat();
     const x = road(shop([0, 9, 9, 9, 9, 9, 9], { visits: v })); expect([x.f.gap, x.plays.find((p) => p.key === 'back')!.title]).toEqual([28, 'Vắng 40 ngày, $10 mời về']);
   });

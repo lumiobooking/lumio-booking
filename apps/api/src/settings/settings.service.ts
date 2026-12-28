@@ -1,5 +1,6 @@
 import { cleanPerks, NEARBY_PERKS_KEY, type NearbyPerks } from './nearby-perks';
-import { cleanOffers, NEW_OFFERS_KEY, type NewOffers } from './new-client-offers';
+import { cleanHouse, HOUSE_KEY, type HouseOffer, type HouseOffers } from './house-offers';
+import { cleanOffers, NEW_OFFERS_KEY, patchOffers, type NewOffers, type OffersPatch } from './new-client-offers';
 import { currencyCode, moneyLookOnChange } from '../common/money';
 import { windowProblem } from './booking-window';
 import { cleanRate } from '../pos/order-tax';
@@ -1489,11 +1490,20 @@ export class SettingsService implements OnApplicationBootstrap {
 
   /** rt729: the offers for new clients (settings/new-client-offers.ts). */
   async getNewOffers(tenantId: string): Promise<NewOffers> { return cleanOffers(await this.readKey<unknown>(tenantId, NEW_OFFERS_KEY, {})); }
-  async updateNewOffers(user: AuthenticatedUser, patch: { [K in keyof NewOffers]?: Partial<NewOffers[K]> }): Promise<NewOffers> {
+  async updateNewOffers(user: AuthenticatedUser, patch: OffersPatch): Promise<NewOffers> {
     const tenantId = this.tenantId(user); const cur = await this.getNewOffers(tenantId);
-    const next = cleanOffers(Object.fromEntries(Object.entries(cur).map(([k, v]) => [k, { ...v, ...(patch[k as keyof NewOffers] ?? {}) }])));
+    const next = patchOffers(cur, patch);
     await this.writeKey(tenantId, NEW_OFFERS_KEY, next);
     await this.audit.log({ tenantId, userId: user.userId, action: 'settings.new_offers_updated', resourceType: 'tenant', resourceId: tenantId, metadata: JSON.parse(JSON.stringify(patch)) });
+    return next;
+  }
+
+  /** rt732: what the staff honour by hand, in the words the owner agreed to (settings/house-offers.ts). null takes a line off. */
+  async getHouseOffers(tenantId: string): Promise<HouseOffers> { return cleanHouse(await this.readKey<unknown>(tenantId, HOUSE_KEY, {})); }
+  async updateHouseOffers(user: AuthenticatedUser, patch: Record<string, HouseOffer | null>): Promise<HouseOffers> {
+    const tenantId = this.tenantId(user); const next = cleanHouse({ ...(await this.getHouseOffers(tenantId)), ...patch });
+    await this.writeKey(tenantId, HOUSE_KEY, next);
+    await this.audit.log({ tenantId, userId: user.userId, action: 'settings.house_offers_updated', resourceType: 'tenant', resourceId: tenantId, metadata: { on: Object.keys(patch).filter((k) => patch[k]), off: Object.keys(patch).filter((k) => !patch[k]) } });
     return next;
   }
 

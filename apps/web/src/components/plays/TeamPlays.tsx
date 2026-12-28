@@ -18,18 +18,20 @@ import { HoodZips, LevelFields, TeamBoardDo, TeamBoardRead, type BoardInfo, type
 import { HeadCard, PlayFacts, Poster, Tag, daysOf, playColor, type OwnerPlaysView, type PlayFace, type PlayGroup, type Road } from './play-ui';
 
 interface Priced { name: string; cents: number; min: number }
-interface Nums { main: Priced | null; side: Priced | null; pct: number; gift: number; cardPay: number; cardKeep: number; ads: number; lv: Levels }
+interface Nums { main: Priced | null; side: Priced | null; pct: number; gift: number; cardPay: number; cardKeep: number; ads: number; lv: Levels; more?: Record<string, Priced | null> }
 interface Play extends PlayFace { say: string; tasks: { key: string; text: string; href: string | null }[]; loss: string | null }
 type Texts = Record<string, Partial<Record<'title' | 'head' | 'sub' | 'rules', string>>>;
-interface TradeInfo { key: string; options: { key: string; vi: string }[]; sure: boolean; menuSays: string | null }
+interface TradeInfo { key: string; options: { key: string; vi: string }[]; sure: boolean; menuSays: string | null; /** rt732: the other trades confirmed, and what the menu shows */ extra?: string[]; seen?: { key: string; n: number }[] }
 export interface TeamPlaysData {
   tradeInfo: TradeInfo;
   /** rt722, nail: the one program in four parts, and what is really on */
   board?: BoardInfo | null;
   /** rt723: this shop's own plan, and what was read to make it */
   road?: Road | null; read?: ReadInfo | null;
-  /** a nail shop still on the set it agreed to before */
+  /** a shop still on the set it agreed to before */
   older?: boolean;
+  /** rt732: the price each other trade needs; false = a trade with no levels to set */
+  more?: { key: string; vi: string; label: string }[]; levels?: boolean;
   salon: string; trade: string; group: PlayGroup | null; currency: string; help: { main: string; side: string | null; pct: boolean; gift: boolean };
   /** rt728: the postal codes of the neighbours' programme */ hood?: { zips: string[]; tick: boolean; saved: boolean } | null;
   sent: boolean; sentAt: string | null; ready: boolean; nums: Nums; off: string[]; text: Texts; plays: Play[]; locked: { title: string; needs: string }[];
@@ -99,25 +101,33 @@ function PriceOf({ label, value, menu, vnd, onChange }: { label: string; value: 
   );
 }
 
-/** One link, one trade. The team sees which one, and settles it before anything reaches the client. */
-function TradeBox({ t, salon, busy, onTrade }: { t: TradeInfo; salon: string; busy: string; onTrade: (k: string) => Promise<boolean> }) {
-  const [k, setK] = useState(t.menuSays ?? t.key);
+const BEAUTY = ['NAIL', 'HAIR', 'LASH', 'SPA', 'MASSAGE'];
+/**
+ * What this place does. The team settles it before anything reaches the client. rt732: a beauty shop may do several
+ * things at once; the one it lives on comes first, the others add their own offers. Only what it really does.
+ */
+function TradeBox({ t, salon, busy, onTrade }: { t: TradeInfo; salon: string; busy: string; onTrade: (k: string, extra: string[]) => Promise<boolean> }) {
+  const many = t.options.length > 1 && t.options.every((o) => BEAUTY.includes(o.key)); const seen = t.seen ?? []; const extra = t.extra ?? [];
+  const first = () => (t.sure ? [t.key, ...extra] : many && seen.length ? seen.map((x) => x.key) : [t.menuSays ?? t.key]);
+  const [on, setOn] = useState<string[]>(first); const [main, setMain] = useState(() => first()[0]);
   const [open, setOpen] = useState(!t.sure);
-  useEffect(() => { setK(t.menuSays ?? t.key); setOpen(!t.sure); }, [t]);
-  const name = (x: string) => t.options.find((o) => o.key === x)?.vi ?? x;
+  useEffect(() => { const x = first(); setOn(x); setMain(x[0]); setOpen(!t.sure); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [t]);
+  const name = (x: string) => t.options.find((o) => o.key === x)?.vi ?? x; const lines = (x: string) => seen.find((y) => y.key === x)?.n ?? 0; const said = (xs: string[]) => xs.map(name).join(', ');
+  const lead = on.includes(main) ? main : on[0]; const missed = seen.filter((x) => x.key !== t.key && !extra.includes(x.key));
+  const flip = (k: string) => { if (!many) { setOn([k]); setMain(k); return; } setOn(on.includes(k) ? on.filter((x) => x !== k) : [...on, k]); };
   if (!open) {
-    return <div style={{ display: 'flex', gap: 14, alignItems: 'center', flexWrap: 'wrap', fontSize: 16 }}><span>Ngành của tiệm: <b>{name(t.key)}</b>. <span style={mute}>Link gửi khách chỉ có chương trình của ngành này.</span></span>{t.options.length > 1 && <button type="button" style={link} onClick={() => setOpen(true)}>Đổi ngành</button>}</div>;
+    return <div style={{ display: 'flex', gap: '4px 14px', alignItems: 'center', flexWrap: 'wrap', fontSize: 16 }}><span>{extra.length ? 'Các ngành của tiệm: ' : 'Ngành: '}<b>{said([t.key, ...extra])}</b>. <span style={mute}>Link gửi khách chỉ có chương trình của {extra.length ? 'các ngành' : 'ngành'} này.{missed.length ? ` Menu còn có ${missed.map((x) => `${name(x.key)} (${x.n} dịch vụ)`).join(', ')}.` : ''}</span></span>{t.options.length > 1 && <button type="button" style={link} onClick={() => setOpen(true)}>{missed.length ? 'Thêm ngành' : 'Đổi'}</button>}</div>;
   }
+  const chip = (k: string, sel: boolean, press: () => void, role: 'checkbox' | 'radio', more = '') => <button key={k} type="button" role={role} aria-checked={sel} onClick={press} style={{ ...plain, border: `2px solid ${sel ? 'var(--ink-link)' : 'var(--c334155)'}`, color: sel ? 'var(--ink-link)' : 'var(--ce2e8f0)' }}>{sel && role === 'checkbox' ? '✓ ' : ''}{name(k)}{more && <span style={{ fontWeight: 500, fontSize: 14, marginLeft: 6, ...mute }}>{more}</span>}</button>;
   return (
-    <section style={{ ...card, borderColor: t.sure ? 'var(--line)' : 'var(--ink-warn)', display: 'grid', gap: 12 }}>
-      <div><h2 style={h2}>{salon} thuộc ngành nào?</h2><p style={{ margin: '4px 0 0', fontSize: 15, lineHeight: 1.5, ...mute }}>{t.menuSays ? `Hệ thống đang ghi là ${name(t.key)}, nhưng menu giống ngành ${name(t.menuSays)}. ` : t.sure ? '' : 'Tiệm chưa chọn ngành. '}Vui lòng xác nhận để khách nhận đúng chương trình.</p></div>
-      <div role="radiogroup" aria-label="Ngành của tiệm" style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-        {t.options.map((o) => <button key={o.key} type="button" role="radio" aria-checked={k === o.key} onClick={() => setK(o.key)} style={{ ...plain, border: `2px solid ${k === o.key ? 'var(--ink-link)' : 'var(--c334155)'}`, color: k === o.key ? 'var(--ink-link)' : 'var(--ce2e8f0)' }}>{o.vi}</button>)}
-      </div>
-      {k !== t.key && <p style={{ margin: 0, fontSize: 15, lineHeight: 1.5, color: 'var(--ink-warn)' }}>Thay đổi này áp dụng cho toàn bộ phần mềm của tiệm. Chương trình đang soạn sẽ được làm lại từ đầu.</p>}
+    <section style={{ ...card, borderColor: t.sure ? 'var(--line)' : 'var(--ink-warn)', display: 'grid', gap: 14 }}>
+      <div><h2 style={h2}>{many ? `${salon} làm những dịch vụ nào?` : `${salon} thuộc ngành nào?`}</h2><p style={{ margin: '4px 0 0', fontSize: 15, lineHeight: 1.5, ...mute }}>{many ? `Chọn tất cả ngành tiệm đang làm.${seen.length ? ' Hệ thống đã đọc menu và chọn sẵn, vui lòng kiểm tra lại.' : ''}` : 'Vui lòng xác nhận để khách nhận đúng chương trình.'}</p></div>
+      <div role={many ? 'group' : 'radiogroup'} aria-label="Ngành của tiệm" style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>{t.options.map((o) => chip(o.key, on.includes(o.key), () => flip(o.key), many ? 'checkbox' : 'radio', lines(o.key) ? `${lines(o.key)} dịch vụ` : ''))}</div>
+      {on.length > 1 && <div style={{ display: 'grid', gap: 8 }}><span style={{ fontSize: 15, lineHeight: 1.5 }}><b>Ngành chính</b> <span style={mute}>là dịch vụ đông khách nhất, dùng để tính giá và lịch nhắc khách.</span></span><div role="radiogroup" aria-label="Ngành chính" style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>{on.map((k) => chip(k, lead === k, () => setMain(k), 'radio'))}</div></div>}
+      {!!lead && lead !== t.key && <p style={{ margin: 0, fontSize: 15, lineHeight: 1.5, color: 'var(--ink-warn)' }}>Ngành chính đổi từ {name(t.key)} sang {name(lead)}, áp dụng cho toàn bộ phần mềm của tiệm. Chương trình đang soạn sẽ được làm lại từ đầu.</p>}
       <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
-        <button type="button" disabled={!!busy} style={solid} onClick={() => void onTrade(k)}>{k === t.key ? `Xác nhận ngành ${name(k)}` : `Đổi sang ngành ${name(k)}`}</button>
-        {t.sure && <button type="button" style={plain} onClick={() => setOpen(false)}>Hủy</button>}
+        <button type="button" disabled={!!busy || !lead} style={{ ...solid, opacity: lead ? 1 : 0.5 }} onClick={() => void onTrade(lead, on.filter((x) => x !== lead))}>{lead ? `Xác nhận: ${said([lead, ...on.filter((x) => x !== lead)])}` : 'Chọn ít nhất một ngành'}</button>
+        {t.sure && <button type="button" style={plain} onClick={() => { const x = first(); setOn(x); setMain(x[0]); setOpen(false); }}>Hủy</button>}
         <Link href="/salon/settings" style={{ ...link, fontSize: 14 }}>Ngành khác: đổi trong Cài đặt</Link>
       </div>
     </section>
@@ -139,13 +149,13 @@ export function TeamPlays() {
   useEffect(() => { void call('', 'GET'); }, [call]);
   if (!d) return <div style={{ padding: 20, ...mute }}>{err || 'Đang mở…'}</div>;
   return <TeamPlaysView d={d} err={err} busy={busy} shareLink={<PlanLinkButton token={token} vi salonName={d.salon} label="Lấy link gửi khách" />}
-    onSave={(b) => call('', 'PATCH', b, 'save')} onZips={(zips) => call('/neighbors', 'POST', { zips }, 'save')} onSend={(on) => call('/send', 'POST', { on }, 'send')} onTrade={(trade) => call('/trade', 'POST', { trade }, 'trade')} onTick={(play, task, done) => call('/tick', 'POST', { play, task, done }, `${play}:${task}`)} onRun={(play, on) => call('/run', 'POST', { play, on }, `run:${play}`)}
+    onSave={(b) => call('', 'PATCH', b, 'save')} onZips={(zips) => call('/neighbors', 'POST', { zips }, 'save')} onSend={(on) => call('/send', 'POST', { on }, 'send')} onTrade={(trade, extra) => call('/trade', 'POST', { trade, extra }, 'trade')} onTick={(play, task, done) => call('/tick', 'POST', { play, task, done }, `${play}:${task}`)} onRun={(play, on) => call('/run', 'POST', { play, on }, `run:${play}`)}
     onLine={(key, on) => call('/line', 'POST', { key, on }, `line:${key}`)} onEvent={async (key) => { const ok = await call('/event', 'POST', { key }, `event:${key}`); if (ok) window.location.assign('/salon/content?tab=queue&promo=1'); return ok; }} onBoard={() => call('/board', 'POST', {}, 'board')} />;
 }
 
 export function TeamPlaysView({ d, err, busy, shareLink, onSave, onZips, onSend, onTrade, onTick, onRun, onLine, onEvent, onBoard, startTab }: {
   d: TeamPlaysData; err: string; busy: string; shareLink?: ReactNode; startTab?: Tab;
-  onZips?: (zips: string) => Promise<boolean>; onSave: (b: { nums: Nums; off: string[]; text: Texts }) => Promise<boolean>; onSend: (on: boolean) => Promise<boolean>; onTrade: (k: string) => Promise<boolean>;
+  onZips?: (zips: string) => Promise<boolean>; onSave: (b: { nums: Nums; off: string[]; text: Texts }) => Promise<boolean>; onSend: (on: boolean) => Promise<boolean>; onTrade: (k: string, extra: string[]) => Promise<boolean>;
   onTick: (play: string, task: string, done: boolean) => Promise<boolean>; onRun: (play: string, on: boolean) => Promise<boolean>;
   onLine?: (key: string, on: boolean) => Promise<boolean>; onEvent?: (key: string) => Promise<boolean>; onBoard?: () => Promise<boolean>;
 }) {
@@ -183,8 +193,8 @@ export function TeamPlaysView({ d, err, busy, shareLink, onSave, onZips, onSend,
   const facts: [string, string, string] = ['Vì sao nên làm', 'Chi phí cho tiệm', 'Điều kiện áp dụng'];
 
   const sayBox = (p: Play) => (
-          <div style={{ borderLeft: '3px solid var(--ink-link)', paddingLeft: 12, fontSize: 16, lineHeight: 1.5 }}><b style={{ display: 'block', fontSize: 14, ...mute }}>Gợi ý tư vấn cho chủ tiệm</b>“{p.say}”</div>
-  );
+          <div style={{ borderLeft: '3px solid var(--ink-link)', paddingLeft: 12, fontSize: 16, lineHeight: 1.5 }}><b style={{ display: 'block', fontSize: 14, ...mute }}>Gợi ý tư vấn cho khách</b>“{p.say}”</div>
+  ); const word = d.preview?.tradeWord ?? (g === 'FOOD' || g === 'CAFE' ? 'quán' : g === 'DENTAL' ? 'phòng khám' : 'tiệm'); const noPrice = g === 'DENTAL' || g === 'SERVICE' || g === 'REALTY'; const has = d.plays.map((p) => p.key); const levels = ['quiet', 'two', 'visits', 'back', 'invite', 'gc', 'refill', 'fix', 'pre', 'hood', 'gain', 'soon'].some((k) => has.includes(k));
   /** Loss, show or hide, edit the words: the same under every card. */
   const controls = (p: Play) => {
     const hidden = off.includes(p.key); const e = text[p.key] ?? {};
@@ -249,7 +259,7 @@ export function TeamPlaysView({ d, err, busy, shareLink, onSave, onZips, onSend,
   const offAuto = d.auto.filter((a) => a.on === false && (a.key !== 'giftshop' || !!d.decision?.card));
   const boardDo = !!d.board && agreed && !!d.decision!.picks;
   const setup = boardDo ? (
-    <TeamBoardDo plays={d.plays} road={d.road} info={d.board!} picks={d.decision!.picks!} run={d.run} stale={d.changed} by={d.decision!.by} at={d.decision!.at} busy={busy} phone={phone}
+    <TeamBoardDo word={word} plays={d.plays} road={d.road} info={d.board!} picks={d.decision!.picks!} run={d.run} stale={d.changed} by={d.decision!.by} at={d.decision!.at} busy={busy} phone={phone}
       onLine={(k, on) => void onLine?.(k, on)} onDone={(k, on) => void onRun(k, on)} onEvent={(k) => void onEvent?.(k)} />
   ) : !agreed || d.board ? (
     <div style={{ ...card, display: 'grid', gap: 8 }}>
@@ -330,10 +340,12 @@ export function TeamPlaysView({ d, err, busy, shareLink, onSave, onZips, onSend,
 
       {tab === 'read' && (
         <>
-          <section style={{ ...card, display: 'grid', gap: 14 }}>
-              <div><h2 style={h2}>Giá của tiệm</h2><p style={{ margin: '4px 0 0', fontSize: 15, lineHeight: 1.5, ...mute }}>Hệ thống lấy giá từ menu. Vui lòng kiểm tra và bấm Lưu, các con số bên dưới được tính theo giá này.</p></div>
+          {(!noPrice || g === 'DENTAL' || !d.board) && <section style={{ ...card, display: 'grid', gap: 14 }}>
+              <div><h2 style={h2}>Giá của {word}</h2><p style={{ margin: '4px 0 0', fontSize: 15, lineHeight: 1.5, ...mute }}>Hệ thống lấy giá từ menu. Vui lòng kiểm tra và bấm Lưu, các con số bên dưới được tính theo giá này.</p></div>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(160px, 100%), 1fr))', gap: 14, alignItems: 'start' }}>
                 <PriceOf label={d.help.main} value={nums.main} menu={d.menu} vnd={vnd} onChange={(main) => num({ main })} />
+                {g === 'DENTAL' && d.board && !nums.main?.cents && <span style={{ fontSize: 14, lineHeight: 1.45, ...mute }}>Có giá khám lần đầu thì chương trình có thêm một dòng về giá này.</span>}
+                {(d.more ?? []).map((x) => <PriceOf key={x.key} label={x.label} value={nums.more?.[x.key] ?? null} menu={d.menu} vnd={vnd} onChange={(p) => num({ more: { ...nums.more, [x.key]: p } })} />)}
                 {d.help.side && !d.board && <PriceOf label={d.help.side} value={nums.side} menu={d.menu} vnd={vnd} onChange={(side) => num({ side })} />}
                 {d.help.pct && <label style={lab}>Phần chia cho thợ (%)<input style={field} inputMode="numeric" value={nums.pct} onChange={(e) => num({ pct: Math.min(90, Number(e.target.value.replace(/\D/g, '')) || 0) })} />{d.read?.pct && d.read.pct.value === nums.pct && <span style={{ fontSize: 13, fontWeight: 500, ...mute }}>{d.read.pct.from === 'shop' ? 'Lấy từ cài đặt của tiệm' : 'Lấy từ phần chia của thợ trong tiệm'}</span>}</label>}
                 {d.help.gift && !d.board && <Money label="Ưu đãi lần hẹn thứ hai" value={nums.gift} vnd={vnd} onChange={(gift) => num({ gift })} />}
@@ -341,10 +353,10 @@ export function TeamPlaysView({ d, err, busy, shareLink, onSave, onZips, onSend,
                 {g !== 'DENTAL' && !d.board && <Money label="Giá trị gift card" value={nums.cardPay} vnd={vnd} onChange={(cardPay) => num({ cardPay })} />}
                 {g !== 'DENTAL' && !d.board && <Money label="Người mua được giữ" value={nums.cardKeep} vnd={vnd} onChange={(cardKeep) => num({ cardKeep })} />}
               </div>
-              {d.board && <Fold title="Mức ưu đãi"><LevelFields lv={nums.lv} vnd={vnd} read={d.read} onChange={(lv) => num({ lv })} />{d.hood && <div style={{ marginTop: 14 }}><HoodZips key={d.hood.zips.join()} hood={d.hood} onSave={async (z) => { if (dirty && !(await save())) return; await onZips?.(z); }} /></div>}</Fold>}
+              {d.board && levels && <Fold title="Mức ưu đãi"><LevelFields keys={has} lv={nums.lv} vnd={vnd} read={d.read} onChange={(lv) => num({ lv })} />{d.hood && <div style={{ marginTop: 14 }}><HoodZips key={d.hood.zips.join()} hood={d.hood} onSave={async (z) => { if (dirty && !(await save())) return; await onZips?.(z); }} /></div>}</Fold>}
               {!dirty && d.blockers.length > 0 && <div role="alert" style={{ color: 'var(--ink-bad)', fontSize: 15, fontWeight: 600 }}>{d.blockers[0]}</div>}
-          </section>
-          {d.board ? <TeamBoardRead plays={d.plays} off={off} phone={phone} road={d.road} controls={(p) => controls(p as Play)} /> : <>
+          </section>}
+          {d.board ? <TeamBoardRead group={g} trades={d.preview?.trades} word={word} plays={d.plays} off={off} phone={phone} road={d.road} controls={(p) => controls(p as Play)} /> : <>
           {rush.length > 0 && (
             <section style={{ display: 'grid', gap: 12 }}>
               <div style={{ display: 'flex', gap: 10, alignItems: 'baseline', flexWrap: 'wrap' }}><Tag bg={playColor(rush[0], g)}>7 ngày đầu</Tag><h2 style={h2}>Cần khách ngay</h2><span style={{ fontSize: 15, ...mute }}>Tiệm đang vắng, chạy cả ba cùng lúc</span></div>

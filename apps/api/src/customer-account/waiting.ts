@@ -13,7 +13,8 @@ import { DEFAULT_LOYALTY_SETTINGS } from '../settings/settings.constants';
 import { cleanPerks, NEARBY_PERKS_KEY, perksAfter } from '../settings/nearby-perks';
 import { salonYmd } from '../settings/promo-window';
 import { cleanOffers, NEW_OFFERS_KEY } from '../settings/new-client-offers';
-import { redoFor, standingById } from '../promotions/new-offer-read';
+import { kitOf, type Two } from '../settings/trade-kit';
+import { lineOf, redoFor, redoSaid, standingById } from '../promotions/new-offer-read';
 import { cardIsTheirs, pointsView } from './customer-account';
 import { dealsFor } from './deals';
 
@@ -26,6 +27,8 @@ export interface Waiting {
   fixUntil?: Date | null; ahead?: { points: number; worthCents: number; by: Date } | null; tz?: string | null;
   /** rt729: what is left of "tặng lại"; a first set put right free until (salon days) */
   gain?: { left: number; each: number; min: number; until: string } | null; redoUntil?: string | null;
+  /** rt732: the words of a trade other than nails */
+  fixWords?: Two; redoWords?: Two;
 }
 
 export async function loadWaiting(prisma: unknown, tenantId: string, customerId: string, now = new Date()): Promise<Waiting | null> {
@@ -38,7 +41,7 @@ export async function loadWaiting(prisma: unknown, tenantId: string, customerId:
       db.appointment.count({ where: { tenantId, customerId, status: { in: ['ARRIVED', 'COMPLETED'] } } }),
       samePersonOf(db, tenantId, customerId),
       db.giftCard.findMany({ where: { tenantId, status: 'ACTIVE', balanceCents: { gt: 0 }, recipientContact: { not: null } }, select: { balanceCents: true, expiresAt: true, recipientContact: true }, take: 2000 }),
-      Promise.resolve(db.appointment.findFirst?.({ where: { tenantId, customerId, status: 'COMPLETED' }, orderBy: { endTime: 'desc' }, select: { endTime: true } })).catch(() => null),
+      Promise.resolve(db.appointment.findFirst?.({ where: { tenantId, customerId, status: 'COMPLETED' }, orderBy: { endTime: 'desc' }, select: { endTime: true, service: { select: { name: true, category: { select: { name: true } } } } } })).catch(() => null),
     ]);
     if (!me) return null;
     const by = new Map<string, any>(rows.map((r: any) => [String(r.key), r.value]));
@@ -49,8 +52,9 @@ export async function loadWaiting(prisma: unknown, tenantId: string, customerId:
     const mine = (cards as any[]).filter((g) => (!g.expiresAt || new Date(g.expiresAt) > now) && (person?.contacts ?? []).some((c) => cardIsTheirs(g.recipientContact, c, c)));
     const perks = cleanPerks(by.get(NEARBY_PERKS_KEY)); const still = perksAfter(perks, last?.endTime ? new Date(last.endTime) : null, now);
     const offers = cleanOffers(by.get(NEW_OFFERS_KEY)); const who = by.has(NEW_OFFERS_KEY) ? await standingById(db, tenantId, offers, customerId, now, tenant?.timezone ?? null) : null;
+    const redo = redoSaid(redoFor(offers, who, last?.endTime ? new Date(last.endTime) : null, now, tenant?.timezone ?? null, lineOf(last)));
     return {
-      gain: who?.gain ?? null, redoUntil: redoFor(offers, who, last?.endTime ? new Date(last.endTime) : null, now, tenant?.timezone ?? null)?.until ?? null,
+      gain: who?.gain ?? null, redoUntil: redo?.until ?? null, ...(redo?.until && redo.words ? { redoWords: redo.words } : {}), ...(perks.fix.trade !== 'NAIL' && perks.fix.enabled ? { fixWords: kitOf(perks.fix.trade).fix!.title } : {}),
       fixUntil: perks.fix.only && !me.neighborAt ? null : still.fixUntil, tz: tenant?.timezone ?? null,
       ahead: still.bookBy && loyalty.enabled ? { points: perks.prebook.points, worthCents: perks.prebook.points * loyalty.redeemCentsPerPoint, by: still.bookBy } : null,
       next: next ? { percent: next.percent, left: next.left, online: fv?.appliesTo === 'online' } : null,
@@ -66,7 +70,7 @@ export function waitingLines(w: Waiting | null, locale: string, reward: boolean)
   const vi = locale.startsWith('vi'); const L = (a: string, b: string) => (vi ? a : b); const m = (c: number) => formatMoneyShort(c, w.currency, locale); const out: string[] = [];
   const ymd = (d: string) => new Intl.DateTimeFormat(locale, { timeZone: 'UTC', month: 'long', day: 'numeric' }).format(new Date(`${d}T12:00:00Z`));
   if (reward && w.gain) { const g = w.gain; const bill = g.min > 0 ? L(`, cho hóa đơn từ ${m(g.min)}`, ` on a bill of ${m(g.min)} or more`) : ''; out.push(L(`Bớt ${m(g.each)} ${g.left === 1 ? 'cho lần tới' : `mỗi lần, ${g.left} lần tới`}${bill}, đến hết ${ymd(g.until)}`, `${m(g.each)} off ${g.left === 1 ? 'your next visit' : `each of your next ${g.left} visits`}${bill}, until ${ymd(g.until)}`)); }
-  if (w.redoUntil) out.push(L(`Bộ móng chưa ưng? Tiệm sửa lại miễn phí đến hết ${ymd(w.redoUntil)}`, `Not happy with your set? We fix it free until ${ymd(w.redoUntil)}`));
+  if (w.redoUntil) { const r = w.redoWords ?? kitOf('NAIL').redo.still!; out.push(L(`${r.vi} đến hết ${ymd(w.redoUntil)}`, `${r.en} until ${ymd(w.redoUntil)}`)); }
   // one discount a visit: with an amount off already waiting for the next one, the percent is said only when it comes later
   if (reward && w.next && !(w.gain && w.next.left === 0)) {
     const on = w.next.online ? L(' khi đặt lịch online', ' when you book online') : '';
@@ -74,7 +78,7 @@ export function waitingLines(w: Waiting | null, locale: string, reward: boolean)
   }
   const day = (d: Date) => new Intl.DateTimeFormat(locale, { timeZone: w.tz || 'UTC', month: 'long', day: 'numeric' }).format(d);
   if (reward && w.ahead) { const worth = w.ahead.worthCents > 0 ? ` (${m(w.ahead.worthCents)})` : ''; out.push(L(`Đặt lịch lần tới trước hết ngày ${day(w.ahead.by)}, được thêm ${w.ahead.points} điểm${worth}`, `Book your next visit by ${day(w.ahead.by)} and get ${w.ahead.points} points${worth}`)); }
-  if (w.fixUntil) out.push(L(`Gãy một móng, tiệm sửa miễn phí đến ${day(w.fixUntil)}`, `One broken nail fixed free until ${day(w.fixUntil)}`));
+  if (w.fixUntil) { const f = w.fixWords; out.push(L(`${f?.vi ?? 'Gãy một móng, tiệm sửa miễn phí'} đến ${day(w.fixUntil)}`, `${f?.en ?? 'One broken nail fixed free'} until ${day(w.fixUntil)}`)); }
   if (w.points) out.push(w.points.worthCents > 0 ? L(`${w.points.points} điểm, dùng được ${m(w.points.worthCents)}`, `${w.points.points} points, worth ${m(w.points.worthCents)}`) : L(`${w.points.points} điểm, thêm ${w.points.toNext} điểm nữa là dùng được`, `${w.points.points} points so far, ${w.points.toNext} more before you can use them`));
   if (w.cardCents > 0) out.push(L(`Gift card còn ${m(w.cardCents)}`, `${m(w.cardCents)} left on your gift card`));
   return out;

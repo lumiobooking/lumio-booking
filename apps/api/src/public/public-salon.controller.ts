@@ -28,7 +28,8 @@ import { INDUSTRY_KEY, resolveIndustry } from '../common/industry';
 import { seoTrade } from './seo-trade';
 import { appliesOn, dateRulesFor, programFor } from '../settings/promo-channel';
 import { partyGuests } from './party-guests';
-import { publicOffers } from '../settings/new-client-offers';
+import { housePublic } from '../settings/house-offers';
+import { publicOffers, triesOf } from '../settings/new-client-offers';
 import { busyToday, loadOffers, triesToday } from '../promotions/new-offer-read';
 import { PictureCache, decodeRaster, pictureVersion, publicPicture } from './public-images';
 import { pageContact, type ListingAddress } from './listing-contact';
@@ -292,10 +293,15 @@ export class PublicSalonController {
     return r ? { gift: r.gift, categoryId: r.categoryId, categoryName: r.categoryName, startDate: r.startDate, endDate: r.endDate } : null;
   }
 
+  /** Free tries taken today, for each trade that gives one. */
+  private async triesNow(tenantId: string, o: Awaited<ReturnType<typeof loadOffers>>, now: Date, tz: string): Promise<Record<string, number>> {
+    return Object.fromEntries(await Promise.all(triesOf(o).filter((t) => t.enabled).map(async (t) => [t.serviceId, await triesToday(this.prisma, tenantId, o, now, tz, t.serviceId).catch(() => 0)])));
+  }
+
   /** rt729: this salon's offers in the shape the page needs. Nothing about any client: who is new is checked when they book. */
   private async newOffersOf(tenantId: string, tz: string, gift: string) {
     const o = await loadOffers(this.prisma, tenantId); if (!publicOffers(o, { busy: false, tryUsed: 0, gift })) return null;
-    const now = new Date(); const [busy, tryUsed] = await Promise.all([busyToday(this.prisma, tenantId, now, tz), o.tryNail.enabled ? triesToday(this.prisma, tenantId, o, now, tz).catch(() => 0) : 0]);
+    const now = new Date(); const [busy, tryUsed] = await Promise.all([busyToday(this.prisma, tenantId, now, tz), this.triesNow(tenantId, o, now, tz)]);
     return publicOffers(o, { busy, tryUsed, gift });
   }
 
@@ -374,9 +380,11 @@ export class PublicSalonController {
       // rt711: the running promotion's gift, as the page shows it (a % promotion is already in dateDiscounts)
       promoGift: await this.promoGiftFor(tenant.id, tenant.timezone),
       // rt727: a broken nail is fixed free for this many days after a visit
-      freeFixDays: await Promise.resolve(this.settings.getNearbyPerks?.(tenant.id)).then((p) => (p?.fix.enabled && !p.fix.only ? p.fix.days : 0)).catch(() => 0),
+      freeFixDays: await Promise.resolve(this.settings.getNearbyPerks?.(tenant.id)).then((p) => (p?.fix.enabled && !p.fix.only && p.fix.trade === 'NAIL' ? p.fix.days : 0)).catch(() => 0),
       // rt729: the offers for new clients, and how many free nails are left today
       newOffers: await this.newOffersOf(tenant.id, tenant.timezone, firstVisit.enabled && appliesOn(firstVisit, 'online') ? String(firstVisit.gift ?? '') : '').catch(() => null),
+      // rt732: what the staff honour by hand, in the words the owner agreed to
+      houseOffers: await Promise.resolve(this.settings.getHouseOffers?.(tenant.id)).then((h) => (h ? housePublic(h, salonYmd(new Date(), tenant.timezone)) : [])).catch(() => []),
       // rt728: the neighbours' programme: what it gives and the postal codes around the salon
       neighbor: await this.neighborOf(tenant.id).catch(() => null),
       // rt546: the salon sells gift cards online (its shop link shows on the page).

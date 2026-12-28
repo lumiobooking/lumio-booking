@@ -19,6 +19,8 @@
  */
 import type { Play } from './program-plays';
 import type { BoardLevels, BoardState } from './program-board';
+import { fitOf, isBeauty, keyFor, splitKey, type Fit } from '../settings/trade-kit';
+import { TRADE_LINES } from './trade-lines';
 
 export interface DayRow { day: string; visits: number; newClients: number; returning: number; showed: number; autoNoShow: number; unclosed: number; reviews: number }
 export interface VisitRow { customerId: string | null; day: string; completed: boolean; email: boolean; since: string | null; imported: boolean }
@@ -36,6 +38,8 @@ export interface FactRows {
   google: boolean; chat: boolean; voice: boolean; pay: boolean;
   birthdays: number;
   pct: { value: number; from: 'shop' | 'staff' } | null;
+  /** rt732: the trades this shop does, the main one first; and how long its clients stay away when its own rhythm is not known */
+  trades?: string[]; away?: number;
 }
 export interface ShopFacts {
   /** visits in the weeks that count, and what one is: a visit, or a booking when nobody marks arrivals */
@@ -54,7 +58,7 @@ export interface ShopFacts {
   booked60: number; bookable: boolean;
   reviews: { total: number; avg: number; last30: number } | null;
   google: boolean; chat: boolean; voice: boolean; pay: boolean;
-  birthdays: number; reach: { days: number; n: number }; pedi: boolean; sets: boolean; pct: FactRows['pct'];
+  birthdays: number; reach: { days: number; n: number }; pedi: boolean; sets: boolean; pct: FactRows['pct']; /** what the menu has, trade by trade */ fit?: Record<string, Fit>;
 }
 
 const wd = (day: string) => new Date(`${day}T12:00:00Z`).getUTCDay();
@@ -101,7 +105,7 @@ export function readFacts(r: FactRows): ShopFacts {
     for (let i = 1; i < p.days.length; i++) { const g = gapOf(p.days[i - 1], p.days[i]); if (g >= 5 && g <= 120) gaps.push(g); }
   }
   gaps.sort((a, b) => a - b); const gap = gaps.length >= ENOUGH_GAPS ? gaps[Math.floor(gaps.length / 2)] : null;
-  const away = awayFrom(gap);
+  const away = awayFrom(gap, r.away);
   return {
     total, weeks, word: blind ? 'booking' : 'visit', perDay, silent, closed, quiet,
     new30: showed > 0 && !blind ? sum('newClients', last30) : null, returning30: showed > 0 && !blind ? sum('returning', last30) : null,
@@ -111,10 +115,11 @@ export function readFacts(r: FactRows): ShopFacts {
     google: r.google, chat: r.chat, voice: r.voice, pay: r.pay, birthdays: r.birthdays,
     reach: { days: away, n: [...people.values()].filter((p) => p.email && p.last && gapOf(p.last, r.today) < away).length },
     pedi: r.menu.some((m) => PEDI.test(`${m.name} ${m.cat ?? ''}`)), sets: r.menu.some((m) => SETS.test(`${m.name} ${m.cat ?? ''}`)), pct: r.pct,
+    fit: Object.fromEntries((r.trades ?? ['NAIL']).filter(isBeauty).map((t) => [t, fitOf(r.menu, t)])),
   };
 }
 /** Away = one and a half of this shop's own rhythm, to the nearest five days; 45 when the rhythm is not known. */
-export const awayFrom = (gap: number | null): number => (gap === null ? 45 : Math.min(90, Math.max(30, Math.round((gap * 1.5) / 5) * 5)));
+export const awayFrom = (gap: number | null, base = 45): number => (gap === null ? base : Math.min(90, Math.max(30, Math.round((gap * 1.5) / 5) * 5)));
 
 // ------------------------------------------------------------------ the levels
 
@@ -160,24 +165,32 @@ export function daysWords(days: number[], start = true): Two {
 }
 const num = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1));
 
-export function buildRoad(plays: Play[], f: ShopFacts, on: Record<string, BoardState>, today: string): Road {
+export function buildRoad(plays: Play[], f: ShopFacts, on: Record<string, BoardState>, today: string, trade = 'NAIL'): Road {
   const has = (k: string) => plays.some((p) => p.key === k);
   const hide: Record<string, string> = {}; const why: Record<string, Two> = {}; const blocked: Record<string, Need['key']> = {};
-  if (!f.pedi && has('evToes')) hide.evToes = 'Menu của tiệm chưa có dịch vụ làm chân';
-  if (!f.sets && has('fix')) hide.fix = 'Menu của tiệm chưa có dịch vụ làm bộ móng';
-  if (!f.sets) for (const k of ['off', 'art', 'try1', 'redo']) if (has(k)) hide[k] = 'Menu của tiệm chưa có dịch vụ làm bộ móng';
-  if (!f.pedi && has('duo')) hide.duo = 'Menu của tiệm chưa có dịch vụ làm chân';
+  if (trade === 'NAIL' && !f.pedi && has('evToes')) hide.evToes = 'Menu của tiệm chưa có dịch vụ làm chân';
+  // rt732: each trade of the shop against its own part of the menu
+  const beauty = isBeauty(trade);
+  for (const [t, x] of beauty ? Object.entries(f.fit ?? { NAIL: { sets: f.sets, today: f.sets, pedi: f.pedi, hands: true } }) : []) {
+    if (!isBeauty(t)) continue; const D = TRADE_LINES[t]; const own = t === trade; const k = (b: string) => (own ? b : keyFor(b, t)); const no = (b: string, why: string) => { if (has(k(b))) hide[k(b)] = why; };
+    if (!x.sets) { no('off', D.off.none); no('try1', D.off.none); no('redo', D.off.none); }
+    if (!x.today) no('art', D.art.none);
+    if (own && D.fixLine && !x.today) no('fix', D.art.none);
+    if (!(x.pedi && (x.hands || t === 'NAIL'))) no('duo', D.pair.none);
+  }
   // rt729: this shop's price and pay split leave nothing on it
   for (const p of plays) if (p.board?.thin && !hide[p.key]) hide[p.key] = p.board.thin;
 
   // what has to be there first
-  const counted = ['off', 'visits', 'back', 'gain', 'soon', 'art', 'duo', 'try1'];
-  if (!f.bookable) for (const k of ['quiet', 'two', 'photo', 'invite', 'pts', 'birth', 'remind', 'asked', 'refill', 'long', 'thanks', 'hood', 'dbl', 'hqr', 'fix', 'pre', 'wait', 'app', 'trio', 'redo', ...counted]) blocked[k] = 'services';
+  const counted = ['off', 'visits', 'back', 'gain', 'soon', 'art', 'duo', 'try1', ...plays.filter((p) => p.board?.trade && splitKey(p.key).base !== 'redo').map((p) => p.key)];
+  // food, clinics and services: only what really stands on bookings waits for them
+  if (!beauty) { if (!f.bookable && (trade === 'DENTAL' || trade === 'SERVICE' || trade === 'REAL_ESTATE')) for (const k of ['remind', 'recall', 'asked', 'thanks', 'wait']) blocked[k] = 'services'; }
+  else if (!f.bookable) for (const k of ['quiet', 'two', 'photo', 'invite', 'pts', 'birth', 'remind', 'asked', 'refill', 'long', 'thanks', 'hood', 'dbl', 'hqr', 'fix', 'pre', 'wait', 'app', 'trio', 'redo', ...counted, ...plays.filter((p) => p.board?.trade).map((p) => p.key)]) blocked[k] = 'services';
   else if (f.booked60 === 0 && f.total === 0) for (const k of ['visits', 'back', 'pts', 'birth', 'refill', 'long', 'thanks', 'hood', 'dbl', 'fix', 'pre']) blocked[k] = 'take';
   else if (f.blind) for (const k of counted) blocked[k] = 'mark';
   // these three count from a visit marked as completed
-  if (f.bookable && !blocked.back && !f.completes && f.total > 0) blocked.back = 'finish';
-  if (f.bookable && !f.completes && f.total > 0) for (const k of ['refill', 'long', 'thanks', 'hood', 'fix', 'pre']) blocked[k] = 'finish';
+  if (beauty && f.bookable && !blocked.back && !f.completes && f.total > 0) blocked.back = 'finish';
+  if (beauty && f.bookable && !f.completes && f.total > 0) for (const k of ['refill', 'long', 'thanks', 'hood', 'fix', 'pre']) blocked[k] = 'finish';
   if (!f.google) { blocked.rev = 'google'; }
   if (!f.chat && !f.voice) blocked.ans = 'chat';
   if (!f.pay) blocked.gc = 'pay';
@@ -193,6 +206,9 @@ export function buildRoad(plays: Play[], f: ShopFacts, on: Record<string, BoardS
 
   // how much each line matters here, and the number that says so
   const score: Record<string, number> = { off: 74, visits: 72, rev: 60, ans: 62, quiet: 52, two: 46, invite: 44, photo: 42, hood: 70, dbl: 67, fix: 65, pre: 63, hqr: 45, wait: 38, pts: 34, gc: 32, back: 30, birth: 14, remind: 58, refill: 56, thanks: 66, app: 47, asked: 40, long: 26, gain: 69, soon: 68, try1: 64, trio: 61, redo: 57, duo: 54, art: 53 };
+  // rt732: another trade's lines follow the main one's; the lines of food, clinics and services stand in the order they are written
+  for (const p of plays) if (p.board?.trade) score[p.key] = (score[splitKey(p.key).base] ?? 50) - 6;
+  if (!beauty) { const from = { 1: 74, 2: 90, 3: 62, 4: 52, 5: 20 }; const seen: Record<number, number> = {}; for (const p of plays) if (p.board) { const n = p.board.part; seen[n] = (seen[n] ?? 0) + 1; score[p.key] = from[n] - seen[n] * 2; } }
   const say = (k: string, s: number, vi: string, en: string) => { score[k] = s; why[k] = { vi, en }; };
   if (f.new30 !== null) {
     const all = f.new30 + (f.returning30 ?? 0);
@@ -200,7 +216,7 @@ export function buildRoad(plays: Play[], f: ShopFacts, on: Record<string, BoardS
     else say('off', 74, `30 ngày qua có ${f.new30} khách mới`, `${f.new30} new client${f.new30 === 1 ? '' : 's'} in the last 30 days`);
   }
   // rt729: a shop with hardly anyone in it needs people today, before anything that works on those it has
-  const empty = f.total < ENOUGH_VISITS; if (empty) Object.assign(score, { gain: 98, soon: 97, try1: 96, trio: 94, duo: 82, art: 81 });
+  const empty = f.total < ENOUGH_VISITS; if (empty && beauty) Object.assign(score, { gain: 98, soon: 97, try1: 96, trio: 94, duo: 82, art: 81 });
   if (f.returned) {
     const { pct, of } = f.returned;
     say('visits', pct < 40 ? 95 : pct < 60 ? 72 : 48, `${pct}% khách mới quay lại trong 45 ngày, tính trên ${of} khách`, `${pct}% of new clients came back within 45 days, out of ${of}`);

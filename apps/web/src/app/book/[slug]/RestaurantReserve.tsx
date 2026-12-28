@@ -19,6 +19,7 @@ import { createPortal } from 'react-dom';
 import { useIsMobile } from '../../../lib/responsive';
 import { bt, btf, bookLocale } from '../../../lib/i18n-book';
 import { payDepositOnline } from '../../../lib/deposit-checkout';
+import { HouseCard } from '../../../components/HouseCard';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:8005/api';
 const INK = '#0f2a52';
@@ -50,6 +51,8 @@ interface DayHoursPublic { closed: boolean; openMinutes: number; closeMinutes: n
 interface Salon {
   name: string; slug: string; timezone: string; address?: string | null; contactPhone?: string | null;
   areas?: string[]; branding?: { accentColor?: string; logoUrl?: string; logoScale?: number };
+  /** rt732: what the restaurant offers today, honoured at the table */
+  houseOffers?: { title: string; sub: string }[];
   deposit?: Deposit; rating?: { value: number; count: number } | null;
   /** Per-guest deposit for big parties — present only when an online provider can take it. */
   partyDeposit?: { enabled: boolean; fromParty: number; perPersonCents: number };
@@ -323,6 +326,7 @@ export function RestaurantReserve({ slug, salon }: { slug: string; salon: Salon 
 
             {step === 1 && (
               <div>
+                <HouseCard list={salon.houseOffers} />
                 <SectionLabel accent={accent}>{bt('Party size')}</SectionLabel>
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', gap: 7 }}>
                   {[1, 2, 3, 4, 5, 6].map((n) => <button key={n} className="lumio-row" onClick={() => setParty(n)} style={pill(party === n, accent)}>{n}</button>)}

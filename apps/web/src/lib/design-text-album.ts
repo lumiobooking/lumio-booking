@@ -181,7 +181,7 @@ function cover(ctx: Ctx, pic: AlbumPic, x: number, y: number, w: number, h: numb
  * each plainly labelled; how the shop handles it. Same grounds, faces and turning as the album of words, so a shop's
  * two kinds of album read as one hand.
  */
-export function drawBeforeAfterSlide(ctx: Ctx, W: number, H: number, ba: BeforeAfterAlbum, i: number, words: AlbumWords, pics: { before: AlbumPic; after: AlbumPic }): void {
+export function drawBeforeAfterSlide(ctx: Ctx, W: number, H: number, ba: BeforeAfterAlbum, i: number, words: AlbumWords, pics: { before: AlbumPic; after: AlbumPic }, /** rt719: no "2 / 3" on the sheets — they go out as four pictures there */ uncounted = false): void {
   const k = W / 1080; const u = (n: number) => n * k;
   const all = albumGrounds(words); const t = ((Math.floor(ba.turn ?? 0) % 3) + 3) % 3;
   const g = i === 0 ? [all.paper, all.deep, all.tint][t] : i === 2 ? [all.tint, all.paper, all.hot][t] : all.deep;
@@ -190,7 +190,7 @@ export function drawBeforeAfterSlide(ctx: Ctx, W: number, H: number, ba: BeforeA
   const LH = words.sig?.voice === 'bold' ? 1.16 : 1.1;
   const pad = u(90); const inner = W - pad * 2;
   ctx.save(); ctx.textBaseline = 'alphabetic'; ctx.textAlign = 'left';
-  const count = (ink: string) => { ctx.fillStyle = ink; ctx.font = bodyFont(u(28), 700); tracked(ctx, `${i + 1} / ${BA_SHEETS}`, W - pad, pad + u(22), u(4.5), 'right'); };
+  const count = (ink: string) => { if (uncounted) return; ctx.fillStyle = ink; ctx.font = bodyFont(u(28), 700); tracked(ctx, `${i + 1} / ${BA_SHEETS}`, W - pad, pad + u(22), u(4.5), 'right'); };
   const plate = (text: string, x: number, y: number, bg: string, ink: string, px: number, font: (n: number) => string) => {
     ctx.font = font(px); const w = ctx.measureText(text).width + px * 1.1; const h = px * 1.7;
     ctx.fillStyle = bg; roundRect(ctx, x, y, w, h, u(14)); ctx.fill();
@@ -206,6 +206,7 @@ export function drawBeforeAfterSlide(ctx: Ctx, W: number, H: number, ba: BeforeA
     plate(ba.after.slice(0, 14), u(50), half + gap + u(50), all.hot.bg, all.hot.ink, u(54), head);
     const credit = `${ba.credit}${ba.credit && words.salon ? ' · ' : ''}${words.salon}`.slice(0, 60);
     plate(credit, u(50), H - u(50) - u(32) * 1.7, all.deep.bg, all.deep.ink, u(32), (n) => bodyFont(n, 700));
+    if (uncounted) { ctx.restore(); return; }
     ctx.font = bodyFont(u(28), 700); const c = `${i + 1} / ${BA_SHEETS}`; const cw = ctx.measureText(c).width + u(40);
     ctx.fillStyle = all.deep.bg; roundRect(ctx, W - u(50) - cw, u(50), cw, u(56), u(14)); ctx.fill();
     ctx.fillStyle = all.deep.ink; ctx.fillText(c, W - u(50) - cw + u(20), u(50) + u(38));

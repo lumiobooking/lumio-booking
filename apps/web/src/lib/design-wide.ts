@@ -104,7 +104,9 @@ export function drawBrandMark(ctx: Ctx, W: number, H: number, brand?: string, fo
   const text = markText(brand); if (!text) return;
   // rt627: Facebook's photo grid cuts each tile from the middle of its picture (a sixth of the width in the three-picture
   // grid, a fifth of the height in the square ones) — the signature sits an eighth in from the edges, so it is never cut
-  const s = W / 1080; const m = W * 0.125; const my = H * 0.125; const corner = markCorner(focus);
+  // rt719: a square picture is shown whole (four squares), so there it sits in the corner, off the work itself
+  const inset = Math.abs(W - H) < 2 ? 0.05 : 0.125;
+  const s = W / 1080; const m = W * inset; const my = H * inset; const corner = markCorner(focus);
   const right = corner === 'br' || corner === 'tr'; const top = corner === 'tr' || corner === 'tl';
   ctx.save();
   let px = 30 * s; const track = 0.3; const rule = 34 * s; const gap = 14 * s;

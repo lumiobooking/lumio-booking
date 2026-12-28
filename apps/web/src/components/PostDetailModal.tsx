@@ -138,7 +138,7 @@ export function PostDetailModal({
   /** rt606: use another of the drawn design options for this post */
   onChoose?: ((opt: number) => Promise<string | null>) | null;
   /** rt717: the pictures as Facebook will be sent them (its grid, and opened large) */
-  onFacebookView?: (() => Promise<string[]>) | null;
+  onFacebookView?: (() => Promise<{ pictures: string[]; whole: boolean }>) | null;
   busy?: boolean;
 }) {
   // rt604: every picture of the post can be looked at, one at a time, and the wide one Google gets
@@ -151,7 +151,7 @@ export function PostDetailModal({
   // rt710: the approval's own answer
   const [ok, setOk] = useState<{ busy: boolean; note: string }>({ busy: false, note: '' });
   // rt717: the post as Facebook shows it — asked for, never fetched by itself; gone when the post's pictures change
-  const [fb, setFb] = useState<{ busy: boolean; pictures?: string[]; note?: string }>({ busy: false });
+  const [fb, setFb] = useState<{ busy: boolean; pictures?: string[]; whole?: boolean; note?: string }>({ busy: false });
   const mediaKey = (post.media ?? []).map((m) => m.url).join('|');
   useEffect(() => { setFb({ busy: false }); }, [mediaKey]);
   // rt679: which channel's text is being read
@@ -256,11 +256,12 @@ export function PostDetailModal({
           {onFacebookView && hasFacebookGrid(post) && (
             <div style={{ display: 'grid', gap: 6, justifyItems: 'center' }}>
               <button type="button" disabled={fb.busy}
-                onClick={async () => { if (fb.pictures) { setFb({ busy: false }); return; } setFb({ busy: true }); try { setFb({ busy: false, pictures: await onFacebookView() }); } catch (e) { setFb({ busy: false, note: e instanceof Error ? e.message : T('Chưa xem được, thử lại.', 'Could not load, try again.') }); } }}
+                onClick={async () => { if (fb.pictures) { setFb({ busy: false }); return; } setFb({ busy: true }); try { setFb({ busy: false, ...(await onFacebookView()) }); } catch (e) { setFb({ busy: false, note: e instanceof Error ? e.message : T('Chưa xem được, thử lại.', 'Could not load, try again.') }); } }}
                 style={{ minHeight: 40, padding: '0 16px', borderRadius: 10, border: '1px solid var(--c334155)', background: 'transparent', color: 'var(--cf1f5f9)', fontWeight: 600, fontSize: 13, cursor: fb.busy ? 'default' : 'pointer', fontFamily: 'inherit' }}>
                 {fb.busy ? T('Đang mở…', 'Opening…') : fb.pictures ? T('Quay lại từng hình', 'Back to single pictures') : T('Xem trên Facebook', 'See it on Facebook')}
               </button>
               {fb.pictures && <span style={{ fontSize: 12, color: 'var(--c94a3b8)' }}>{T('Bấm vào một hình để xem khi khách mở lớn.', 'Tap a picture to see it opened large.')}</span>}
+              {fb.pictures && fb.whole === false && <span style={{ fontSize: 12, lineHeight: 1.5, color: 'var(--ink-warn)', textAlign: 'center', maxWidth: 340 }}>{T('Bài này Facebook sẽ cắt bớt hình khi xem trên trang. Muốn hiện đủ: dùng 1 hình, hoặc 4 hình vuông.', 'Facebook will trim these pictures on the page. To show them whole, use 1 picture or 4 square ones.')}</span>}
               {fb.note && <span role="alert" style={{ fontSize: 12, color: 'var(--ink-bad)' }}>{fb.note}</span>}
             </div>
           )}

@@ -14,34 +14,34 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import { checkRecipe } from './recipe-check';
-import { samePicture } from './fb-tiles';
+import { SQUARE, samePicture, toTile } from './fb-tiles';
 
 export interface DrawWords { headline: string; sub: string; salon: string; link: string; accent: string; focus?: [number, number]; occasion?: string; lang?: string; /** rt621: the shop's own lettering and paper */ sig?: { voice?: string; paper?: string } }
 /** A look: a built-in recipe's key, or (rt613) a recipe that travels with the post as data. */
 export type Look = string | Record<string, unknown>;
-/** The page an album's sheets are set on: 4:5 as ever, or one of Facebook's tile shapes. */
-export type AlbumSheet = 'feed' | 'tall' | 'square';
-export const ALBUM_H: Record<AlbumSheet, number> = { feed: 1350, tall: 1620, square: 1080 };
+/** The page an album's sheets are set on: 4:5 as ever, or the square of a Facebook tile. */
+export type AlbumSheet = 'feed' | 'square';
+export const ALBUM_H: Record<AlbumSheet, number> = { feed: 1350, square: 1080 };
 export interface Drawer {
   /** can this look be drawn here, with this many photos? */
   has(recipe: Look, photos: number): boolean;
-  /** the finished JPEG: the feed sheet (1080×1350), the wide one (1200×900) or the tall one (1080×1620, a Facebook tile) */
-  draw(recipe: Look, shape: 'feed' | 'wide' | 'tall', photos: Buffer[], words: DrawWords): Promise<Buffer>;
+  /** the finished JPEG: the feed sheet (1080×1350), the wide one (1200×900) or the square one (1080×1080, a Facebook tile) */
+  draw(recipe: Look, shape: 'feed' | 'wide' | 'square', photos: Buffer[], words: DrawWords): Promise<Buffer>;
   /** rt613: one album picture cut to the cover's shape (1080×1350), no words on it */
-  slide(photo: Buffer, focus?: [number, number], brand?: string, shape?: 'feed' | 'tall'): Promise<Buffer>;
+  slide(photo: Buffer, focus?: [number, number], brand?: string, shape?: 'feed' | 'square'): Promise<Buffer>;
   /** rt651: an album made of words (no photo): every sheet, in order, as JPEGs of 1080×1350. Absent where the drawing code for it is not built. */
   textAlbum?(album: Record<string, unknown>, words: { salon: string; accent: string; sig?: { voice?: string; paper?: string }; industry?: string }, sheet?: AlbumSheet): Promise<Buffer[]>;
   /** rt654: a finished JPEG with the shop's logo laid on it as a faint seal, in the calmest corner. Absent where it is not built. */
   seal?(jpeg: Buffer, logo: Buffer): Promise<Buffer>;
-  /** rt653: the before/after album — three sheets around the shop's own two photos. Absent where it is not built. */
+  /** rt653: the before/after album — three sheets around the shop's own two photos (four squares for Facebook: each photo its own). Absent where it is not built. */
   beforeAfter?(ba: Record<string, unknown>, words: { salon: string; accent: string; sig?: { voice?: string; paper?: string }; industry?: string }, before: Buffer, after: Buffer, sheet?: AlbumSheet): Promise<Buffer[]>;
   /** rt717: a photo put right (levels, cast, tilt) exactly as the browser does it before drawing; a good one comes back as it was. Absent where it is not built. */
   fix?(photo: Buffer): Promise<Buffer>;
-  /** rt717: does the post's stored picture still show this original, and does a 2:3 cut keep nearly all of it? Only then is it cut again for a Facebook tile. */
+  /** rt719: a finished cover made square by carrying its background on — for artwork that cannot be laid out again. */
+  square?(picture: Buffer): Promise<Buffer>;
+  /** rt717: does the post's stored picture still show this original? Only then is it cut again for a Facebook tile. */
   recut?(photo: Buffer, stored: Buffer, focus?: [number, number]): Promise<boolean>;
 }
-/** The least a 2:3 cut may keep of a photo (a phone's 3:4 keeps 0.89, a 4:5 one 0.83); a square or wide one stays as it is. */
-export const RECUT_KEEPS = 0.8;
 
 /** A photo is never drawn from more pixels than this on its long side — a phone photo decoded whole is ~50 MB each. */
 export const PHOTO_MAX_SIDE = 2000;
@@ -108,15 +108,15 @@ export function loadDrawer(log: (m: string) => void = () => undefined, dirs: { l
       has: (look, photos) => { const r = find(look); return !!r && recipe.recipeFits(r, photos); },
       slide: async (photo, focus, brand, shape) => {
         if (!wide?.drawSlide) throw new Error('slides are not built');
-        const sheet = shape === 'tall' ? recipe.TALL_SHEET : recipe.SHEET;
+        const sheet = shape === 'square' ? recipe.SQUARE_SHEET : recipe.SHEET;
         const out = canvas.createCanvas(sheet.w, sheet.h);
         wide.drawSlide(out.getContext('2d'), sheet.w, sheet.h, await picOf(photo), focus, brand);
         return out.toBuffer('image/jpeg', 92) as Buffer;
       },
+      square: async (picture) => (await toTile(canvas, picture, SQUARE, { balanced: true })) ?? picture,
       recut: async (photo, stored, focus) => {
         if (!wide?.drawSlide) return false;
-        const p = await picOf(photo); const k = Math.max(2 / p.w, 3 / p.h);
-        if (6 / (p.w * k * p.h * k) < RECUT_KEEPS) return false;
+        const p = await picOf(photo);
         const c = canvas.createCanvas(recipe.SHEET.w, recipe.SHEET.h); wide.drawSlide(c.getContext('2d'), recipe.SHEET.w, recipe.SHEET.h, p, focus);
         return (await samePicture(canvas, c.toBuffer('image/jpeg', 80), stored)) || samePicture(canvas, photo, stored);
       },
@@ -133,11 +133,14 @@ export function loadDrawer(log: (m: string) => void = () => undefined, dirs: { l
       } : {}),
       ...(albumLib?.drawBeforeAfterSlide ? {
         beforeAfter: async (ba: any, words: any, before: Buffer, after: Buffer, sheet: AlbumSheet = 'feed') => {
-          const pics = { before: await picOf(before), after: await picOf(after) }; const out: Buffer[] = [];
+          const pics = { before: await picOf(before), after: await picOf(after) }; const out: Buffer[] = []; const W = recipe.SHEET.w;
           for (let i = 0; i < albumLib.BA_SHEETS; i += 1) {
-            const c = canvas.createCanvas(recipe.SHEET.w, ALBUM_H[sheet]);
-            albumLib.drawBeforeAfterSlide(c.getContext('2d'), recipe.SHEET.w, ALBUM_H[sheet], ba, i, words, pics);
-            out.push(c.toBuffer('image/jpeg', 92) as Buffer);
+            // rt719: for Facebook the sheet of two photos is drawn double height and cut at its middle line, so each photo is a square of its own
+            const both = sheet === 'square' && i === 1; const H = both ? W * 2 + 14 : ALBUM_H[sheet];
+            const c = canvas.createCanvas(W, H);
+            albumLib.drawBeforeAfterSlide(c.getContext('2d'), W, H, ba, i, words, pics, sheet === 'square');
+            if (!both) { out.push(c.toBuffer('image/jpeg', 92) as Buffer); continue; }
+            for (const y of [0, W + 14]) { const h = canvas.createCanvas(W, W); h.getContext('2d').drawImage(c, 0, y, W, W, 0, 0, W, W); out.push(h.toBuffer('image/jpeg', 92) as Buffer); }
           }
           return out;
         },
@@ -172,7 +175,7 @@ export function loadDrawer(log: (m: string) => void = () => undefined, dirs: { l
         if (!r || !recipe.recipeFits(r, photos.length)) throw new Error(`recipe ${typeof key === 'string' ? key : String(key.key)}`);
         const pics: { el: unknown; w: number; h: number }[] = [];
         for (const b of photos.slice(0, r.photos[1])) pics.push(await picOf(b));
-        const sheet = shape === 'wide' ? recipe.WIDE_SHEET : shape === 'tall' ? recipe.TALL_SHEET : recipe.SHEET;
+        const sheet = shape === 'wide' ? recipe.WIDE_SHEET : shape === 'square' ? recipe.SQUARE_SHEET : recipe.SHEET;
         const out = canvas.createCanvas(sheet.w, sheet.h);
         recipe.drawRecipe(out.getContext('2d'), sheet.w, sheet.h, r, pics, words, shape);
         return out.toBuffer('image/jpeg', 92) as Buffer;

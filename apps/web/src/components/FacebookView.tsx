@@ -1,9 +1,11 @@
 'use client';
 
 /**
- * rt717 — THE POST AS FACEBOOK SHOWS IT. A post of three photos is a grid on
- * the page and one large picture when a customer taps it; the person who
- * approves it sees both here, with the very pictures that will be sent.
+ * rt717 — THE POST AS FACEBOOK SHOWS IT. An album is a grid on the page and
+ * one large picture when a customer taps it; the person who approves it sees
+ * both here, with the very pictures that will be sent (rt719: four squares
+ * for a designed post). Three photos put up by hand are drawn the way the
+ * Page itself cuts them: a tall half and two squares.
  */
 import { useState } from 'react';
 
@@ -33,7 +35,7 @@ export function FacebookGrid({ pictures, vi, maxHeight }: { pictures: string[]; 
     );
   }
   return (
-    <div style={{ width: `min(100%, ${maxHeight})`, aspectRatio: '1 / 1', display: 'grid', gap: 2, background: '#ffffff', gridTemplateColumns: three ? '2fr 1fr' : '1fr 1fr', gridTemplateRows: '1fr 1fr' }}>
+    <div style={{ width: `min(100%, ${maxHeight})`, aspectRatio: '1 / 1', display: 'grid', gap: 2, background: '#ffffff', gridTemplateColumns: '1fr 1fr', gridTemplateRows: '1fr 1fr' }}>
       {three ? <>{tile(0, { gridRow: '1 / span 2' })}{tile(1, {})}{tile(2, {})}</> : pictures.map((_, i) => tile(i, {}))}
     </div>
   );

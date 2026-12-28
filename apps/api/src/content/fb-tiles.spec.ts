@@ -1,9 +1,9 @@
 import * as path from 'path';
 import { ALL_RECIPES } from '../../../web/src/lib/design-recipes';
-import { SHEET, TALL_SHEET, tallLayers } from '../../../web/src/lib/design-recipe';
+import { SHEET, SQUARE_SHEET, sheetLayers } from '../../../web/src/lib/design-recipe';
 import { AutopilotService } from './autopilot.service';
 import { loadDrawer } from './design-server';
-import { carryOn, clearDepth, edgeCost, fitAlbum, fitTile, shareOf, tileFor, toTile, wordsCut } from './fb-tiles';
+import { SQUARE, carryOn, clearDepth, edgeCost, fitTile, shareOf, toTile } from './fb-tiles';
 import { SocialPublishService } from './social-publish.service';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -12,26 +12,19 @@ const lib: any = (() => { try { return require('@napi-rs/canvas'); } catch { ret
 const DIRS = { lib: path.join(__dirname, '..', '..', 'dist', 'design-lib'), fonts: path.join(__dirname, '..', '..', 'assets', 'design-fonts') };
 const withCanvas = lib ? it : it.skip;
 
-/** What Facebook does to a picture in a grid: a cut of the tile's shape out of its middle. Returns how much is lost, each side, in picture pixels. */
+/** What a grid tile leaves out of a picture, each side: Facebook cuts the tile's shape out of its middle. */
 const lost = (w: number, h: number, t: { w: number; h: number }) => { const k = Math.max(t.w / w, t.h / h); return { x: (w - t.w / k) / 2, y: (h - t.h / k) / 2 }; };
 const picture = (w: number, h: number, paint: (c: any) => void): Buffer => { const c = lib.createCanvas(w, h); paint(c.getContext('2d')); return c.toBuffer('image/png'); };
 const flat = (colour: string, mark?: (c: any) => void) => picture(1080, 1350, (c) => { c.fillStyle = colour; c.fillRect(0, 0, 1080, 1350); mark?.(c); });
 
-describe('rt716 the shape of a Facebook tile', () => {
-  it('three photos: 2:3, or 3:2 when the first one lies on its side; other numbers: square; one photo: no grid', () => {
-    expect(tileFor(3, { w: 1080, h: 1350 })).toEqual({ w: 2, h: 3 }); expect(tileFor(3, { w: 1080, h: 1080 })).toEqual({ w: 2, h: 3 });
-    expect(tileFor(3, { w: 1600, h: 900 })).toEqual({ w: 3, h: 2 }); expect(tileFor(4, { w: 1080, h: 1350 })).toEqual({ w: 1, h: 1 });
-    expect(tileFor(1, { w: 1080, h: 1350 })).toBeNull();
+describe('rt719 why four squares', () => {
+  it('no picture is whole in both forms of the three-photo grid; a square one is whole in the four-photo grid', () => {
+    const forms = [{ w: 2, h: 3 }, { w: 1, h: 2 }];
+    for (const [w, h] of [[1080, 1350], [1080, 1620], [1080, 2160]]) expect(Math.max(...forms.map((t) => Math.max(lost(w, h, t).x / w, lost(w, h, t).y / h)))).toBeGreaterThan(0.08);
+    const l = lost(1080, 1080, SQUARE); expect([l.x, l.y].map(Math.round)).toEqual([0, 0]);
   });
-  it('a 4:5 picture loses a twelfth of its width each side today, and nothing once it is fitted', () => {
-    const t = tileFor(3, { w: 1080, h: 1350 })!; expect(lost(1080, 1350, t).x).toBeCloseTo(90, 5);
-    const f = fitTile(1080, 1350, t); expect(f).toMatchObject({ w: 1080, h: 1620, how: 'extend' });
-    const l = lost(f.w, f.h, t); expect(l.x).toBeCloseTo(0, 5); expect(l.y).toBeCloseTo(0, 5);
-  });
-  it('every shape a shop sends ends up whole inside its tile', () => {
-    for (const [w, h] of [[1080, 1350], [3024, 4032], [1080, 1920], [1200, 1200], [1600, 1200], [2000, 900]]) for (const t of [{ w: 2, h: 3 }, { w: 3, h: 2 }, { w: 1, h: 1 }]) {
-      const f = fitTile(w, h, t); expect(f.w).toBeGreaterThanOrEqual(w); expect(f.h).toBeGreaterThanOrEqual(h); expect(Math.abs(f.w / f.h / (t.w / t.h) - 1)).toBeLessThan(0.013);
-    }
+  it('a finished cover of any shape is squared with all of it kept', () => {
+    for (const [w, h] of [[1080, 1350], [3024, 4032], [1200, 1200], [1600, 1200]]) { const f = fitTile(w, h, SQUARE); expect(f.w).toBeGreaterThanOrEqual(w); expect(f.h).toBeGreaterThanOrEqual(h); expect(f.w / f.h).toBeCloseTo(1, 1); }
   });
 });
 
@@ -53,43 +46,34 @@ describe('rt716 carrying the background on', () => {
   });
 });
 
-describe('rt716 whole pictures — the stand-in for artwork that cannot be laid out again', () => {
-  const words = (c: any) => { c.fillStyle = '#ffffff'; for (let y = 60; y < 1290; y += 24) c.fillRect(8, y, 60, 12); };
-  withCanvas('everything in the 4:5 picture is still there, edge to edge, in the fitted one', async () => {
-    const src = flat('#e8e2d8', (c) => { c.fillStyle = '#c01020'; c.fillRect(0, 600, 30, 100); c.fillRect(1050, 600, 30, 100); });
-    const out = await toTile(lib, src, { w: 2, h: 3 }); const im = await lib.loadImage(out); expect([im.width, im.height]).toEqual([1080, 1620]);
-    const c = lib.createCanvas(1080, 1620); const x = c.getContext('2d'); x.drawImage(im, 0, 0);
-    for (const px of [10, 1070]) { const d = x.getImageData(px, 135 + 650, 1, 1).data; expect(d[0]).toBeGreaterThan(150); expect(d[1]).toBeLessThan(70); }
-  });
-  withCanvas('rt717: only a picture whose WORDS the grid would cut gets room; a plain photo is sent as it is, so it opens full', async () => {
-    const plain = flat('#c9a48f', (c) => { c.fillStyle = '#7a3040'; c.fillRect(300, 300, 400, 600); }); const poster = flat('#202020', words);
-    expect(await wordsCut(lib, plain, { w: 2, h: 3 })).toBe(false); expect(await wordsCut(lib, poster, { w: 2, h: 3 })).toBe(true);
-    const got = await fitAlbum(lib, [poster, plain, plain]); expect(got.map(Boolean)).toEqual([true, false, false]);
-    expect(await fitAlbum(lib, [poster, poster, poster, poster])).toEqual([null, null, null, null]);
+describe('rt719 squaring a cover that cannot be laid out again', () => {
+  withCanvas('everything in the 4:5 picture is still there, edge to edge', async () => {
+    const src = flat('#e8e2d8', (c) => { c.fillStyle = '#c01020'; c.fillRect(500, 0, 100, 30); c.fillRect(500, 1320, 100, 30); });
+    const im = await lib.loadImage(await toTile(lib, src, SQUARE)); expect([im.width, im.height]).toEqual([1350, 1350]);
+    const c = lib.createCanvas(1350, 1350); const x = c.getContext('2d'); x.drawImage(im, 0, 0);
+    for (const py of [10, 1340]) { const d = x.getImageData(135 + 550, py, 1, 1).data; expect(d[0]).toBeGreaterThan(150); expect(d[1]).toBeLessThan(70); }
   });
 });
 
-describe('rt717 every design laid out again for the tall page', () => {
-  it('fills it: photos and cards grow, what has its own shape keeps it, and nothing leaves the page', () => {
+describe('rt719 every design laid out again on a square page', () => {
+  it('nothing that stood on the page leaves it; photos take the new height, round ones stay round', () => {
     for (const r of ALL_RECIPES) {
-      const tall = tallLayers(r.layers); expect(tall).toHaveLength(r.layers.length);
+      const sq = sheetLayers(r.layers, SQUARE_SHEET.h); expect(sq).toHaveLength(r.layers.length);
       r.layers.forEach((l: any, i: number) => {
-        const t = tall[i] as any; expect(t.k).toBe(l.k); if ('x' in l) expect(t.x).toBe(l.x); if ('w' in l) expect(t.w).toBe(l.w);
-        if (l.k === 'photo' && l.shape !== 'circle') expect(t.h).toBeCloseTo(l.h * 1.2, 0);
-        if (l.k === 'photo' && l.shape === 'circle') expect(t.h).toBe(l.h);
-        // a part that ran off the bottom may still do so; one that stood on the page still stands on it
-        if ('h' in l && l.y + l.h <= SHEET.h) expect(t.y + t.h).toBeLessThanOrEqual(TALL_SHEET.h + 1);
-        if ('h' in l && l.y >= 0) expect(t.y).toBeGreaterThanOrEqual(-1);
+        const t = sq[i] as any; expect(t.k).toBe(l.k);
+        if (l.k === 'photo') expect(t.h).toBeCloseTo(l.h * 0.8, 0);
+        if (l.k === 'photo' && l.shape === 'circle') expect(t.w / t.h).toBeCloseTo(l.w / l.h, 1);
+        if (l.k === 'text' && l.y >= 0 && l.y + l.h <= SHEET.h && Math.abs(l.rot ?? 0) !== 90) { expect(t.y).toBeGreaterThanOrEqual(-l.h * 0.15); expect(t.y + t.h).toBeLessThanOrEqual(SQUARE_SHEET.h + l.h * 0.15); }
       });
     }
   });
   it('type on a tag goes with the tag', () => {
-    const [tag, text] = tallLayers([{ k: 'tag', c: 'paper', x: 100, y: 900, w: 500, h: 120 }, { k: 'text', role: 'headline', face: 'hand', c: 'ink', max: 60, x: 140, y: 920, w: 420, h: 80 }]) as any[];
+    const [tag, text] = sheetLayers([{ k: 'tag', c: 'paper', x: 100, y: 900, w: 500, h: 120 }, { k: 'text', role: 'headline', face: 'hand', c: 'ink', max: 60, x: 140, y: 920, w: 420, h: 80 }], 1080) as any[];
     expect(text.h).toBe(80); expect(text.y - tag.y).toBeCloseTo(20, 1);
   });
 });
 
-describe('rt717 what is sent to Facebook', () => {
+describe('rt719 what is sent to Facebook', () => {
   const real = global.fetch; afterEach(() => { global.fetch = real; });
   const store = { publicBase: async () => null, deletePaths: async () => ({ deleted: 0, failed: 0 }) };
   const user = (tenantId: string) => ({ userId: 'u', tenantId, role: 'SALON_ADMIN' }) as any;
@@ -115,27 +99,39 @@ describe('rt717 what is sent to Facebook', () => {
   };
   const size = async (body: any) => { const im = await lib.loadImage(Buffer.from(await (body.get('source') as Blob).arrayBuffer())); return [im.width, im.height]; };
 
-  drawn('a designed post goes up laid out at 2:3 — the look it carries and its photos cut from the shop\'s originals — as one unpublished set on its own Page', async () => {
-    const { send, sent, seen } = await setup(); const out = await send(); expect(out.error).toBeNull(); expect(sent).toHaveLength(4);
-    for (const s of sent.slice(0, 3)) { expect(s.url).toMatch(/\/PAGE_A\/photos$/); expect(s.body.get('published')).toBe('false'); expect(await size(s.body)).toEqual([1080, 1620]); }
-    expect(String(sent[3].body.get('attached_media[2]'))).toContain('F3'); for (const w of seen) expect(w.tenantId).toBe('T1');
+  const isFile = (s: { body: any }) => s.body instanceof FormData;
+  drawn('a designed post of three photos goes up as four squares — the look it carries, its photo without words, the other two — unpublished, on its own Page, then one post', async () => {
+    const { send, sent, seen } = await setup(); const out = await send(); expect(out.error).toBeNull(); expect(sent).toHaveLength(5);
+    for (const s of sent.slice(0, 4)) { expect(s.url).toMatch(/\/PAGE_A\/photos$/); expect(s.body.get('published')).toBe('false'); expect(await size(s.body)).toEqual([1080, 1080]); }
+    expect(sent[4].url).toMatch(/\/PAGE_A\/feed$/); expect(String(sent[4].body.get('attached_media[3]'))).toContain('F4'); for (const w of seen) expect(w.tenantId).toBe('T1');
   });
-  drawn('a photo or a cover someone put on the post by hand is never replaced', async () => {
-    const a = await setup({ swap: true }); await a.send(); expect(a.sent[0].body).toBeInstanceOf(FormData); expect(a.sent[1].body).toBeInstanceOf(FormData); expect(a.sent[2].body.get('url')).toBe('https://cdn.x/T1/s2.jpg');
-    const b = await setup({ cover: 'https://cdn.x/T1/mine.jpg' }); await b.send(); expect(b.sent.slice(0, 3).map((s) => s.body.get('url'))).toEqual(b.row.media.map((m) => m.url));
+  drawn('a cover made from a designer\'s template is squared as it is, not replaced by another look', async () => {
+    const { send, sent } = await setup({ cover: 'https://cdn.x/T1/c0.jpg', template: true }); await send(); expect(sent.slice(0, 4).every(isFile)).toBe(true); expect(await size(sent[0].body)).toEqual([1350, 1350]);
+  });
+  drawn('a photo someone swapped in by hand is sent as it is; a post whose cover a person chose is left alone', async () => {
+    const a = await setup({ swap: true }); await a.send(); expect(a.sent.slice(0, 3).every(isFile)).toBe(true); expect(a.sent[3].body.get('url')).toBe('https://cdn.x/T1/s2.jpg');
+    const b = await setup({ cover: 'https://cdn.x/T1/mine.jpg' }); await b.send(); expect(b.sent.slice(0, 3).map((s) => s.body.get('url'))).toEqual(b.row.media.map((m) => m.url)); expect(b.sent).toHaveLength(4);
   });
   drawn('another salon\'s originals are never read: its post naming this salon\'s photos goes out as stored', async () => {
     const x = await setup({ tenant: 'T2' }); await x.send(); expect(x.sent.slice(0, 3).map((s) => s.body.get('url'))).toEqual(x.row.media.map((m) => m.url)); for (const w of x.seen) expect(w.tenantId).toBe('T2');
   });
-  drawn('the person approving sees the same pictures; another salon cannot open them', async () => {
-    const { social } = await setup(); const v = await social.facebookView(user('T1'), 'p1'); expect(v.pictures).toHaveLength(3); for (const p of v.pictures) { expect(p).toMatch(/^data:image\/jpeg;base64,/); const im = await lib.loadImage(Buffer.from(p.split(',')[1], 'base64')); expect(im.width / im.height).toBeCloseTo(2 / 3, 2); }
+  drawn('the person approving sees the same four pictures; another salon cannot open them; a hand-made three says it will be trimmed', async () => {
+    const { social } = await setup(); const v = await social.facebookView(user('T1'), 'p1'); expect(v.whole).toBe(true); expect(v.pictures).toHaveLength(4);
+    for (const p of v.pictures) { const im = await lib.loadImage(Buffer.from(p.split(',')[1], 'base64')); expect(im.width).toBe(im.height); }
     await expect(social.facebookView(user('T2'), 'p1')).rejects.toThrow(/Không tìm thấy/);
+    const h = await setup({ cover: 'https://cdn.x/T1/mine.jpg' }); expect(await h.social.facebookView(user('T1'), 'p1')).toMatchObject({ whole: false, pictures: h.row.media.map((m) => m.url) });
   });
-  it('a file Facebook refuses is sent again as the stored picture, and a layout that fails never stops the post', async () => {
+  drawn('a before/after album gives each of its two photos a square of its own', async () => {
+    const ba = { kicker: 'Problem', question: 'My nails keep breaking', lead: 'See it', steps: [{ head: 'Look', line: 'We check.' }, { head: 'Fix', line: 'We rebuild.' }], before: 'Before', after: 'After', credit: '', how: 'How', cta: 'Book', turn: 0 };
+    const out = await drawer!.beforeAfter!(ba, { salon: 'S', accent: '#2F6F5E' }, photo(10), photo(200), 'square'); expect(out).toHaveLength(4);
+    for (const b of out) { const im = await lib.loadImage(b); expect([im.width, im.height]).toEqual([1080, 1080]); }
+    expect(await drawer!.beforeAfter!(ba, { salon: 'S', accent: '#2F6F5E' }, photo(10), photo(200))).toHaveLength(3);
+  });
+  it('a set Facebook refuses is sent again as the post\'s own pictures, and a layout that fails never stops the post', async () => {
     const media = ['a', 'b', 'c'].map((k) => ({ url: `https://cdn.x/T1/${k}.png`, kind: 'image' })); const sent: any[] = [];
-    global.fetch = (async (url: unknown, init?: { body?: unknown }) => { if (String(url).startsWith('https://cdn.x/')) return new Response('', { status: 404 }); sent.push(init?.body); return init?.body instanceof FormData ? { ok: false, status: 400, json: async () => ({ error: { message: 'no' } }) } : { ok: true, status: 200, json: async () => ({ id: `F${sent.length}` }) }; }) as never;
+    global.fetch = (async (_url: unknown, init?: { body?: unknown }) => { sent.push(init?.body); return init?.body instanceof FormData ? { ok: false, status: 400, json: async () => ({ error: { message: 'no' } }) } : { ok: true, status: 200, json: async () => ({ id: `F${sent.length}` }) }; }) as never;
     const s = new SocialPublishService({} as never, store) as any; const f = Buffer.from('x');
-    expect((await s.toFacebook('P', 't', 'Hi', media, [f, null, null])).error).toBeNull(); expect(sent.filter((b) => !(b instanceof FormData)).slice(0, 3).map((b) => b.get('url'))).toEqual(media.map((m) => m.url));
-    s.layoutForFacebook = async () => { throw new Error('boom'); }; expect(await s.forFacebookGrid({ tenantId: 'T1', media, designSpec: {} }, media)).toEqual([null, null, null]);
+    expect((await s.toFacebook('P', 't', 'Hi', media, [f, f, f, f])).error).toBeNull(); expect(sent.filter((b) => !(b instanceof FormData)).slice(0, 3).map((b) => b.get('url'))).toEqual(media.map((m) => m.url));
+    s.layoutForFacebook = async () => { throw new Error('boom'); }; expect(await s.forFacebookGrid({ tenantId: 'T1', media, designSpec: {} }, media)).toBeNull();
   });
 });

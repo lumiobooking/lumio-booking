@@ -29,8 +29,12 @@ export const SHEET = { w: 1080, h: 1350 } as const;
 /** rt608: the wide sheet (4:3, for Google). A phone shows its middle 16:9 band, so type stays between y 112 and 788. */
 export const WIDE_SHEET = { w: 1200, h: 900 } as const;
 
-/** rt717: the tall sheet (2:3): the shape of a tile in Facebook's three-photo grid, so the grid cuts nothing. */
-export const TALL_SHEET = { w: 1080, h: 1620 } as const;
+/**
+ * rt719: the square sheet, for Facebook. Its three-photo grid comes in two forms (a 2:3 first tile, or a 1:2 one with
+ * two squares; both measured on the same Page on 28/12/2026), so no one shape fits it. Four square pictures are shown
+ * as four equal squares, and nothing is cut.
+ */
+export const SQUARE_SHEET = { w: 1080, h: 1080 } as const;
 
 /** A colour: a hex, or a name the renderer fills in from the post (`accent`) or its photo (`tone`). */
 export type Tone = 'accent' | 'accentDeep' | 'accentSoft' | 'onAccent' | 'tone' | 'toneDeep' | 'paper' | 'ink' | 'cream' | 'white' | 'black' | `#${string}`;
@@ -372,15 +376,13 @@ function drawCraft(ctx: Ctx, l: Layer, s: number, W: number, H: number, pal: Rec
 }
 
 /**
- * rt717 — THE SAME LOOK, LAID OUT FOR THE TALL SHEET. Not the finished 4:5
- * picture with room added above and below (opened large, that sits lost in the
- * middle): every part is set again for the taller page. Photos, cards and
- * frames grow with it, so the picture fills it; what has a shape of its own (a
- * circle, a badge, tape, a pen mark, a line) keeps its size and moves with the
- * part it belongs to. Type keeps its size and gets the extra air. Pure.
+ * rt717/rt719 — THE SAME LOOK, LAID OUT FOR A SHEET OF ANOTHER HEIGHT. Not the finished 4:5 picture with room added
+ * around it (opened large, that sits lost in the middle), and not cut either: every part is set again for the page.
+ * Photos, cards and frames take the new height; what has a shape of its own (a circle, a badge, tape, a pen mark, a
+ * line) keeps it and moves with the part it belongs to. Pure.
  */
-export function tallLayers(layers: readonly Layer[]): Layer[] {
-  const q = TALL_SHEET.h / SHEET.h; const r1 = (v: number) => Math.round(v * 10) / 10;
+export function sheetLayers(layers: readonly Layer[], h: number): Layer[] {
+  const q = h / SHEET.h; const r1 = (v: number) => Math.round(v * 10) / 10;
   const grow = <T extends { y: number; h: number }>(l: T): T => ({ ...l, y: r1(l.y * q), h: r1(l.h * q) });
   const keep = <T extends { y: number; h: number }>(l: T): T => ({ ...l, y: r1((l.y + l.h / 2) * q - l.h / 2) });
   // type set on a thing (a tag, a badge, the white foot of a polaroid) goes where that thing goes
@@ -388,9 +390,10 @@ export function tallLayers(layers: readonly Layer[]): Layer[] {
     const cx = t.x + t.w / 2; const cy = t.y + t.h / 2;
     for (let i = at - 1; i >= 0; i -= 1) {
       const b = layers[i];
-      if (b.k === 'dot') { if (Math.hypot(cx - b.x, cy - b.y) < b.r) return b.y * (q - 1); continue; }
+      if (b.k === 'dot') { if (b.r <= 180 && Math.hypot(cx - b.x, cy - b.y) < b.r) return b.y * (q - 1); continue; }
       if (b.k !== 'tag' && b.k !== 'stub' && b.k !== 'blob' && b.k !== 'photo' && b.k !== 'rect') continue;
       if (!(cx > b.x && cx < b.x + b.w && cy > b.y && cy < b.y + b.h)) continue;
+      if (b.k === 'blob' && !(t.x >= b.x && t.x + t.w <= b.x + b.w && t.y >= b.y && t.y + t.h <= b.y + b.h)) continue; // a shape behind the page, not a label
       if (b.k === 'photo') return b.polaroid && cy > b.y + b.h - b.w * 0.24 ? (b.y + b.h) * (q - 1) : null;
       return b.k === 'rect' ? null : (b.y + b.h / 2) * (q - 1); // a card grows, and its type with it
     }
@@ -401,9 +404,11 @@ export function tallLayers(layers: readonly Layer[]): Layer[] {
     switch (l.k) {
       case 'fill': case 'grain': return l;
       case 'scrim': return l.side === 'left' ? l : { ...l, size: r1(l.size * q) };
-      case 'photo': return l.shape === 'circle' ? keep(l) : grow(l);
+      case 'photo': return l.shape !== 'circle' ? grow(l) : q >= 1 ? keep(l) : { ...l, x: r1(l.x + (l.w * (1 - q)) / 2), w: r1(l.w * q), y: r1(l.y * q), h: r1(l.h * q) };
       case 'rect': return l.h <= 16 || (l.r && Math.abs(l.w - l.h) < 8 && l.r >= l.h / 2 - 2) ? keep(l) : grow(l);
       case 'text': return Math.abs(l.rot ?? 0) === 90 ? keep(l) : grow(l);
+      // a large disc or ring goes with the round photo it sits behind; a badge keeps its size
+      case 'ring': case 'dot': return { ...l, y: r1(l.y * q), r: q < 1 && l.r > 180 ? r1(l.r * q) : l.r };
       case 'holes': return { ...l, y: r1(l.y * q), h: r1(l.h * q), n: Math.round(l.n * q) };
       case 'checker': case 'plaid': case 'sheet': case 'corners': return grow(l);
       case 'doodle': case 'tag': case 'stub': case 'blob': return keep(l);
@@ -417,8 +422,8 @@ export function tallLayers(layers: readonly Layer[]): Layer[] {
  * 'wide' the wide one (4:3). For an occasion the season's colour stands in for
  * the shop's and the seal goes where the recipe says.
  */
-export function drawRecipe(ctx: Ctx, W: number, H: number, recipe: Recipe, pics: Pic[], words: ComposeWords, shape: 'feed' | 'wide' | 'tall' = 'feed') {
-  const wide = shape === 'wide'; const layers = wide ? recipe.wide : shape === 'tall' ? tallLayers(recipe.layers) : recipe.layers;
+export function drawRecipe(ctx: Ctx, W: number, H: number, recipe: Recipe, pics: Pic[], words: ComposeWords, shape: 'feed' | 'wide' | 'square' = 'feed') {
+  const wide = shape === 'wide'; const layers = wide ? recipe.wide : shape === 'square' ? sheetLayers(recipe.layers, SQUARE_SHEET.h) : recipe.layers;
   const s = W / (wide ? WIDE_SHEET.w : SHEET.w); const pal = paletteOf(occasionAccent(words.occasion, words.accent), pics[0] ? averageOf(pics[0]) : null, words.sig?.paper);
   ctx.save(); ctx.textBaseline = 'alphabetic'; ctx.textAlign = 'left';
   for (const l of layers) {

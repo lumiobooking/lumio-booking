@@ -116,7 +116,7 @@ export function pickBin(items: BinItem[], e: Pick<PlanEntry, 'pillar' | 'topic' 
   const seen = (o.recent ?? []).map(subjectKey).filter((k) => k.size >= 2);
   const shownBefore = (a: BinItem) => { const k = subjectKey(a.subject); return k.size >= 2 && seen.some((r) => sameSubject(k, r)) ? 1 : 0; };
   const video = /video|reel|clip/i.test(e.format);
-  // rt716: an album is three pictures, not four: the three-photo grid is the one Facebook shows without cutting (fb-tiles.ts)
+  // rt716/rt719: an album takes three photos; on Facebook they become four squares (the cover, its photo without words, the other two)
   const many = /album|carousel/i.test(e.format) ? 3 : 1;
   const want = wantedCategories(e);
   const rank = (c: string) => { const i = want.indexOf(c); return i < 0 ? want.length : i; };

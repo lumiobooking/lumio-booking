@@ -1033,16 +1033,17 @@ export class AutopilotService {
   }
 
   /**
-   * rt717 — ONE POST'S PICTURES, LAID OUT FOR FACEBOOK'S GRID, as it is sent.
-   * Three photos: the look the post carries is set again on a 2:3 page (the
-   * tile's own shape) and its other photos are cut from the shop's ORIGINALS
-   * at 2:3, so nothing is lost in the grid and the picture fills the screen
-   * when it is opened. A before/after album likewise; the four sheets of an
-   * album of words go square. A picture someone put on the post by hand is
-   * never replaced: null means "send what the post holds". Only this salon's
-   * own files are read; nothing is stored and no AI is asked.
+   * rt719 — ONE POST'S PICTURES FOR FACEBOOK: FOUR SQUARES, as it is sent.
+   *
+   * Facebook shows three photos in a grid of two different forms, depending on where the post is looked at, and each
+   * cuts another part of the picture; four square ones are four equal squares. So the look the post carries is set
+   * again on a square page, followed by its own photos cut square around their subject: the cover's photo without
+   * words, then the other two. The same three photos of the shop make the four. An album of words is four squares
+   * already; a before/after gives each of its photos a square. A picture someone put on the post by hand is sent as it
+   * is (its address, not a file). Null: this post cannot be laid out here. Only this salon's own files are read;
+   * nothing is stored and no AI is asked.
    */
-  async facebookAlbum(post: { tenantId: string; media: unknown; designSpec?: unknown }): Promise<(Buffer | null)[] | null> {
+  async facebookAlbum(post: { tenantId: string; media: unknown; designSpec?: unknown }): Promise<(Buffer | string)[] | null> {
     const drawer = this.getDrawer(); const spec = (post.designSpec ?? {}) as Record<string, unknown>; const tenantId = String(post.tenantId);
     const media = (Array.isArray(post.media) ? post.media : []) as { url: string; kind: string }[];
     if (!drawer || spec.kind !== 'photo' || media.length < 3 || media.length > 4 || media.some((m) => m?.kind !== 'image')) return null;
@@ -1070,35 +1071,40 @@ export class AutopilotService {
     const ba = cleanBeforeAfter(spec.ba);
     if (ba) {
       if (!drawer.beforeAfter || !mine || photos.length < 2) return null;
-      const sheets = await drawer.beforeAfter(ba as unknown as Record<string, unknown>, albumWords, await read(photos[0]), await read(photos[1]), 'tall');
-      if (sheets.length !== 3) return null;
-      sheets[1] = await seal(sheets[1]); return sheets;
+      const sheets = await drawer.beforeAfter(ba as unknown as Record<string, unknown>, albumWords, await read(photos[0]), await read(photos[1]), 'square');
+      if (sheets.length !== 4) return null;
+      sheets[2] = await seal(sheets[2]); return sheets;
     }
     // which of the drawn looks the post carries now; none of them → its cover was put there by a person
     const rendered = Array.isArray(spec.rendered) ? (spec.rendered as unknown[]) : [];
     const at = rendered.length > 1 ? rendered.indexOf(media[0].url) : mine || rendered[0] === media[0].url ? 0 : -1;
     const o = at >= 0 && Array.isArray(spec.options) ? (spec.options as { recipe?: unknown; template?: unknown; data?: unknown }[])[at] : undefined;
     const look: Look | null = !o || o.template || typeof o.recipe !== 'string' ? null : o.data && typeof o.data === 'object' ? (o.data as Record<string, unknown>) : o.recipe;
-    if (!look || !photos.length || !drawer.has(look, photos.length)) return null;
+    // a cover the machine made from a designer's template (or an older layout) cannot be laid out again: it is squared as it is
+    if (at < 0 || !photos.length || (!look && !drawer.square) || (look && !drawer.has(look, photos.length))) return null;
     // a browser draws from the photo put right, the API from the photo as shot (rt612): each picture is cut from whichever
     // the post shows now, so what goes to Facebook has the colours that were approved
     const shot: Buffer[] = []; const bufs: Buffer[] = []; for (const a of photos.slice(0, 4)) { const b = await read(a); shot.push(b); bufs.push(await putRight(b)); }
     const words = { ...signed, headline: String(spec.headline ?? ''), sub: String(spec.sub ?? ''), link: String(spec.link ?? ''), focus: Array.isArray(spec.focus) ? spec.focus as [number, number] : undefined, occasion: typeof spec.occasion === 'string' ? spec.occasion : undefined, lang: typeof spec.lang === 'string' ? spec.lang : undefined };
-    const out: (Buffer | null)[] = [null, null, null]; let asShot = false;
+    if (photos.length !== media.length || !drawer.recut) return null;
+    const focusOf = (a: Row) => { const f = cleanFraming(a.framing); return f ? [Math.round(f.fx * 100) / 100, Math.round(f.fy * 100) / 100] as [number, number] : undefined; };
+    const rest: (Buffer | string)[] = []; let asShot = false;
     for (const i of [1, 2]) {
-      const a = photos[i]; if (!a || !bufs[i] || photos.length !== media.length || !drawer.recut) continue;
-      const f = cleanFraming(a.framing); const focus = f ? [Math.round(f.fx * 100) / 100, Math.round(f.fy * 100) / 100] as [number, number] : undefined;
-      // only when the post still shows THIS photo (someone may have swapped it), and only when 2:3 keeps nearly all of it
+      const focus = focusOf(photos[i]); let mine2: Buffer | null = null;
+      // only when the post still shows THIS photo: someone may have swapped it
       try {
-        const stored = await fetchPicture(media[i].url); if (!stored) continue;
-        const from = await drawer.recut(bufs[i], stored, focus) ? bufs[i] : bufs[i] !== shot[i] && await drawer.recut(shot[i], stored, focus) ? shot[i] : null;
-        if (!from) continue;
-        if (from !== bufs[i]) asShot = true;
-        out[i] = await drawer.slide(from, focus, signed.salon, 'tall');
+        const stored = await fetchPicture(media[i].url);
+        const from = !stored ? null : await drawer.recut(bufs[i], stored, focus) ? bufs[i] : bufs[i] !== shot[i] && await drawer.recut(shot[i], stored, focus) ? shot[i] : null;
+        if (from && from !== bufs[i]) asShot = true;
+        if (from) mine2 = await drawer.slide(from, focus, signed.salon, 'square');
       } catch { /* the stored picture goes */ }
+      rest.push(mine2 ?? media[i].url);
     }
-    out[0] = await seal(await drawer.draw(look, 'tall', asShot ? shot : bufs, words));
-    return out;
+    const from = asShot ? shot : bufs;
+    let lead: Buffer;
+    if (look) lead = await seal(await drawer.draw(look, 'square', from, words));
+    else { const stored = await fetchPicture(media[0].url); if (!stored) return null; lead = await drawer.square!(stored); }
+    return [lead, await drawer.slide(from[0], focusOf(photos[0]), signed.salon, 'square'), ...rest];
   }
 
   /** The model call, as a field so a test can stand in for it. */

@@ -2371,7 +2371,7 @@ function Inner() {
             salonTz={aheadTz || salonTz()}
             busy={queueBusy}
             onClose={() => { setDetailId(null); setRound(null); }}
-            onFacebookView={async () => (await apiFetch<{ pictures: string[] }>(`/content/posts/${p.id}/facebook-view`)).pictures}
+            onFacebookView={() => apiFetch<{ pictures: string[]; whole: boolean }>(`/content/posts/${p.id}/facebook-view`)}
             onApprove={canEditPlan && p.status === 'draft' ? async () => {
               try {
                 const res = await apiFetch<{ skipped?: { channel: string; why: string }[] }>(`/content/plan-sheet/draft/post/${p.id}/approve`, { method: 'POST', token });

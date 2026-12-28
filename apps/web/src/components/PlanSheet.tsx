@@ -42,7 +42,7 @@ export interface SheetPost { id: string; /** rt702: the channels the post really
 
 export { stepOf, type DayStep } from '../lib/plan-step';
 import { stepOf, type DayStep } from '../lib/plan-step';
-import { PlanDayLean } from './PlanDayLean';
+import { PlanDayBar, PlanDayLean } from './PlanDayLean';
 import { ChannelChips } from './PostStudio';
 
 /** What /content/ideas/for-day answers. */
@@ -503,6 +503,9 @@ function DayPanel({
   const [state, setState] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
   // Ideas for this day, fetched only when asked. Stuck for the day: a
   // second press reads the cached rows, "gợi ý lại" is the only fresh call.
+  // rt718: does this day's post have a picture (assumed so until the post is read)
+  const [hasPicture, setHasPicture] = useState(true);
+  useEffect(() => { setHasPicture(true); }, [day.key, post?.id]);
   const [ideas, setIdeas] = useState<DayIdeas | null>(null);
   const [ideasBusy, setIdeasBusy] = useState(false);
   const [ideasErr, setIdeasErr] = useState('');
@@ -617,11 +620,9 @@ function DayPanel({
           {/* rt687: the lean day — where it stands, the post, ONE main button; the rest is folded below */}
           {lean && work ? (
             <>
-              <PlanDayLean day={day.key} past={day.past} tz={tz} topic={local.topic} post={post} st={st} api={work} onOpenPost={onOpenPost}
+              <PlanDayLean day={day.key} past={day.past} tz={tz} vi={vi} topic={local.topic} post={post} st={st} api={work} onPicture={setHasPicture}
                 onTopic={(v) => { typingRef.current = true; set({ topic: v }); }} onTopicDone={() => { typingRef.current = false; void commit({ topic: localRef.current.topic }); }} />
-              {post
-                ? <button type="button" onClick={() => onOpenPost(post.id)} style={foldRow}>{T('Sửa bài bằng tay: đổi chữ, thay ảnh/video của mình', 'Edit the post by hand')}<span aria-hidden="true">›</span></button>
-                : !day.past && <button type="button" onClick={() => { flush(); onSchedule(localRef.current); }} style={foldRow}>{T('Tự soạn bài bằng tay', 'Write the post by hand')}<span aria-hidden="true">›</span></button>}
+              {post && <button type="button" onClick={() => onOpenPost(post.id)} style={foldRow}>{T('Sửa bài bằng tay: đổi chữ, thay ảnh/video của mình', 'Edit the post by hand')}<span aria-hidden="true">›</span></button>}
             </>
           ) : (
             <>
@@ -773,6 +774,15 @@ function DayPanel({
         {/* the footer: where the two things a person does next live —
             keep it (saved already, but a button that says so is what
             people look for) and turn it into a post */}
+        {/* rt718: the lean day keeps its schedule and its button in sight, whatever is open above */}
+        {lean && work && (
+          <PlanDayBar day={day.key} past={day.past} tz={tz} vi={vi} post={post} st={st} hasPicture={hasPicture} can={ready}
+            onAct={async (act) => {
+              // what was just typed is saved first: the window that opens reads the day from the server
+              const l = localRef.current; await commit({ topic: l.topic, detail: l.detail, mediaUrl: l.mediaUrl });
+              if (act === 'post') { if (post) onOpenPost(post.id); } else if (act === 'hand') onSchedule(l); else work.openMachine?.(day.key);
+            }} />
+        )}
         {canEdit && !lean && (
           <div style={{ padding: '10px 14px', borderTop: '1px solid var(--line)', background: 'var(--c0f172a)', display: 'grid', gap: 8 }}>
             {!post && !ready && (

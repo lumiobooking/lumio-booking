@@ -11,9 +11,9 @@ import { AskedNotBookedBox } from '../../../components/AskedNotBookedBox';
 interface Offer { enabled: boolean; kind: 'percent' | 'amount' | 'gift'; value: number; gift: string; code: string; expiryDays: number }
 interface Msg { enabled: boolean; email: boolean; sms: boolean; subject: string; body: string; smsBody: string; offer?: Offer }
 interface Lapsed extends Msg { daysSince: number }
-interface CampaignSettings { sendHour: number; winBack: Lapsed; reactivation: Lapsed; birthday: Msg; askedNotBooked?: Lapsed }
-type Stats = { winBack: number; reactivation: number; birthday: number; askedNotBooked?: number };
-type CampKey = 'winBack' | 'reactivation' | 'birthday' | 'askedNotBooked';
+interface CampaignSettings { sendHour: number; winBack: Lapsed; reactivation: Lapsed; birthday: Msg; askedNotBooked?: Lapsed; thanks?: Lapsed }
+type Stats = { winBack: number; reactivation: number; birthday: number; askedNotBooked?: number; thanks?: number };
+type CampKey = 'winBack' | 'reactivation' | 'birthday' | 'askedNotBooked' | 'thanks';
 
 export default function MarketingPage() {
   return <SalonShell><Inner /></SalonShell>;
@@ -64,7 +64,7 @@ function Inner() {
     setRunning(true); setError(null);
     try {
       const r = await apiFetch<Stats>('/campaigns/run-now', { method: 'POST', token });
-      const n = (r.winBack || 0) + (r.reactivation || 0) + (r.birthday || 0) + (r.askedNotBooked || 0);
+      const n = (r.winBack || 0) + (r.reactivation || 0) + (r.birthday || 0) + (r.askedNotBooked || 0) + (r.thanks || 0);
       alert(t('mk.runResult').replace('{n}', String(n)));
       await load();
     } catch (e) { setError(e instanceof Error ? e.message : 'Failed'); }
@@ -102,6 +102,13 @@ function Inner() {
         </div>
       </div>
 
+      {f.thanks && (
+        <CampaignCard t={t} campKey="thanks" token={token} adminEmail={adminEmail}
+          title={lang === 'vi' ? 'Cảm ơn sau mỗi lần đến' : 'Thank you after each visit'}
+          desc={lang === 'vi' ? 'Gửi vào ngày hôm sau, kèm số điểm, gift card còn lại và ưu đãi lần tới của từng khách. Khách đã có lịch hẹn tiếp theo thì không gửi. Mỗi người nhiều nhất một lần trong 14 ngày.' : 'Sent the next day, with each client’s points, gift card balance and next reward. Not sent to clients who already have a booking. At most once per person in 14 days.'}
+          daysLabel={lang === 'vi' ? 'Gửi sau lần đến (ngày)' : 'Send this many days after the visit'}
+          sent={stats.thanks ?? 0} hasDays camp={f.thanks} suggested={defaults?.thanks} onChange={(p) => patchCamp('thanks', p)} />
+      )}
       <CampaignCard t={t} campKey="winBack" token={token} adminEmail={adminEmail} title={t('mk.winBack')} desc={t('mk.winBackDesc')} sent={stats.winBack} hasDays camp={f.winBack} suggested={defaults?.winBack} onChange={(p) => patchCamp('winBack', p)} />
       <CampaignCard t={t} campKey="reactivation" token={token} adminEmail={adminEmail} title={t('mk.reactivation')} desc={t('mk.reactivationDesc')} sent={stats.reactivation} hasDays camp={f.reactivation} suggested={defaults?.reactivation} onChange={(p) => patchCamp('reactivation', p)} />
       <CampaignCard t={t} campKey="birthday" token={token} adminEmail={adminEmail} title={t('mk.birthday')} desc={t('mk.birthdayDesc')} sent={stats.birthday} camp={f.birthday} suggested={defaults?.birthday} onChange={(p) => patchCamp('birthday', p)} />
@@ -167,11 +174,11 @@ function CampaignCard({ t, campKey, token, adminEmail, title, desc, sent, camp, 
         )}
       </div>
 
-      <OfferEditor
+      {campKey !== 'thanks' && <OfferEditor
         offer={camp.offer}
         t={t}
         onChange={(patch) => onChange({ offer: { ...(camp.offer ?? { enabled: false, kind: 'percent', value: 15, gift: '', code: '', expiryDays: 21 }), ...patch } })}
-      />
+      />}
 
       {camp.email && (
         <>

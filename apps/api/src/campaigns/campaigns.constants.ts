@@ -61,6 +61,8 @@ export interface CampaignSettings {
   birthday: CampaignMessage;
   /** Asked (chat or hotline) but never booked. daysSince = days after they asked. See asked-not-booked.ts. */
   askedNotBooked: LapsedCampaign;
+  /** rt726: the day after a visit: thank you, and what waits for them next time (customer-account/waiting.ts). */
+  thanks: LapsedCampaign;
 }
 
 export const DEFAULT_CAMPAIGN_SETTINGS: CampaignSettings = {
@@ -112,10 +114,38 @@ export const DEFAULT_CAMPAIGN_SETTINGS: CampaignSettings = {
       '%salon_name%: Hi %customer_name%, thanks for reaching out! %offer_sms%Pick a time here: %booking_link% Reply STOP to opt out.',
     offer: { enabled: false, kind: 'percent', value: 10, gift: '', code: '', expiryDays: 14 },
   },
+  thanks: {
+    enabled: false,
+    email: true,
+    sms: false,
+    daysSince: 1,
+    subject: 'Thank you for coming in, %customer_name%',
+    body:
+      'Hi %customer_name%,\n\nThank you for coming to see us at %salon_name%. If anything is not quite right, call us and we will take care of it.\n\nSee you soon,\n%salon_name% · %salon_contact%',
+    smsBody:
+      '%salon_name%: Thank you for coming in, %customer_name%. Book your next visit: %booking_link% Reply STOP to opt out.',
+    offer: { enabled: false, kind: 'percent', value: 10, gift: '', code: '', expiryDays: 14 },
+  },
 };
 
-export type CampaignKey = 'winBack' | 'reactivation' | 'birthday' | 'askedNotBooked';
-export const CAMPAIGN_KEYS: CampaignKey[] = ['winBack', 'reactivation', 'birthday', 'askedNotBooked'];
+/** The thank-you as a salon in Vietnam sends it, until they write their own. */
+const THANKS_VI: Pick<CampaignMessage, 'subject' | 'body' | 'smsBody'> = {
+  subject: 'Cảm ơn %customer_name% đã ghé tiệm',
+  body: 'Chào %customer_name%,\n\nCảm ơn bạn đã đến %salon_name%. Nếu có điều gì chưa ưng ý, bạn gọi cho tiệm để được hỗ trợ nhé.\n\nHẹn gặp lại bạn,\n%salon_name% · %salon_contact%',
+  smsBody: '%salon_name%: Cảm ơn %customer_name% đã ghé tiệm. Đặt lịch lần tới: %booking_link%',
+};
+/** A default nobody changed is sent in the clients' language; words a salon wrote stay as written. */
+export function thanksWords(msg: LapsedCampaign, locale: string): LapsedCampaign {
+  if (!locale.startsWith('vi')) return msg;
+  const d = DEFAULT_CAMPAIGN_SETTINGS.thanks; const out = { ...msg };
+  for (const k of ['subject', 'body', 'smsBody'] as const) if (msg[k] === d[k]) out[k] = THANKS_VI[k];
+  return out;
+}
+/** Nobody hears "thank you" twice in this many days, however often they come. */
+export const THANKS_GAP_DAYS = 14;
+
+export type CampaignKey = 'winBack' | 'reactivation' | 'birthday' | 'askedNotBooked' | 'thanks';
+export const CAMPAIGN_KEYS: CampaignKey[] = ['winBack', 'reactivation', 'birthday', 'askedNotBooked', 'thanks'];
 
 /** relatedType stored on the notification log, used for dedup + stats. */
 export const campaignRelatedType = (key: CampaignKey) => `campaign:${key}`;

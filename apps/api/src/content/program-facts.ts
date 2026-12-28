@@ -168,12 +168,12 @@ export function buildRoad(plays: Play[], f: ShopFacts, on: Record<string, BoardS
 
   // what has to be there first
   const counted = ['off', 'visits', 'back'];
-  if (!f.bookable) for (const k of ['quiet', 'two', 'photo', 'invite', 'pts', 'birth', 'remind', 'asked', 'refill', 'long', 'app', ...counted]) blocked[k] = 'services';
-  else if (f.booked60 === 0 && f.total === 0) for (const k of ['visits', 'back', 'pts', 'birth', 'refill', 'long']) blocked[k] = 'take';
+  if (!f.bookable) for (const k of ['quiet', 'two', 'photo', 'invite', 'pts', 'birth', 'remind', 'asked', 'refill', 'long', 'thanks', 'app', ...counted]) blocked[k] = 'services';
+  else if (f.booked60 === 0 && f.total === 0) for (const k of ['visits', 'back', 'pts', 'birth', 'refill', 'long', 'thanks']) blocked[k] = 'take';
   else if (f.blind) for (const k of counted) blocked[k] = 'mark';
   // these three count from a visit marked as completed
   if (f.bookable && !blocked.back && !f.completes && f.total > 0) blocked.back = 'finish';
-  if (f.bookable && !f.completes && f.total > 0) for (const k of ['refill', 'long']) blocked[k] = 'finish';
+  if (f.bookable && !f.completes && f.total > 0) for (const k of ['refill', 'long', 'thanks']) blocked[k] = 'finish';
   if (!f.google) { blocked.rev = 'google'; blocked.near = 'google'; }
   if (!f.chat && !f.voice) blocked.ans = 'chat';
   if (!f.pay) blocked.gc = 'pay';
@@ -188,7 +188,7 @@ export function buildRoad(plays: Play[], f: ShopFacts, on: Record<string, BoardS
   };
 
   // how much each line matters here, and the number that says so
-  const score: Record<string, number> = { off: 74, visits: 72, rev: 60, ans: 62, quiet: 52, two: 46, invite: 44, photo: 42, near: 36, pts: 34, gc: 32, back: 30, birth: 14, remind: 58, refill: 56, posts: 50, app: 47, asked: 40, long: 26 };
+  const score: Record<string, number> = { off: 74, visits: 72, rev: 60, ans: 62, quiet: 52, two: 46, invite: 44, photo: 42, near: 36, pts: 34, gc: 32, back: 30, birth: 14, remind: 58, refill: 56, thanks: 66, app: 47, asked: 40, long: 26 };
   const say = (k: string, s: number, vi: string, en: string) => { score[k] = s; why[k] = { vi, en }; };
   if (f.new30 !== null) {
     const all = f.new30 + (f.returning30 ?? 0);

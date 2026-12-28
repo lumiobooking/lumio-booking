@@ -23,6 +23,7 @@ import { createHmac, timingSafeEqual } from 'crypto';
 import { signingSecret } from '../common/secret.util';
 import { publicWebBase } from '../common/public-url.util';
 import { formatMoney, localeForCountry, salonMoneyCurrency } from '../common/money';
+import { loadWaiting, waitingHtml, waitingLines, waitingText } from '../customer-account/waiting';
 import { toE164, dialCodeFor } from '../common/phone';
 import { fitsBusinessHours, describeWindows, windowsForDay } from '../settings/business-hours';
 import { NO_SHOW_BLOCK_MESSAGE, NO_SHOW_POLICY_KEY, NoShowPolicy, cleanNoShowPolicy, noShowVerdict, windowStart, UNMARK_DAYS } from './no-show-policy';
@@ -2508,7 +2509,7 @@ export class BookingsService {
           });
           if (!recallDue({ lastVisitEnd: last.endTime, months, remindedAt: c.rebookRemindedAt, hasUpcoming: !!upcoming, now })) continue;
           if (await this.messagedWithin(tenantId, [c.email, c.phone], 48)) continue;
-          const ok = await this.sendRebookingFor(tenantId, rb, { firstName: c.firstName ?? null, email: c.email, phone: c.phone, service: last.service?.name ?? null, refId: last.id }, { industry: 'DENTAL', months }).catch(() => false);
+          const ok = await this.sendRebookingFor(tenantId, rb, { firstName: c.firstName ?? null, email: c.email, phone: c.phone, service: last.service?.name ?? null, refId: last.id, customerId: c.id }, { industry: 'DENTAL', months }).catch(() => false);
           await this.prisma.customer.updateMany({ where: { id: c.id, tenantId }, data: { rebookRemindedAt: new Date() } });
           if (ok !== false) { sent++; perTenant++; }
         }
@@ -2561,7 +2562,7 @@ export class BookingsService {
         const rec = await this.prisma.customer.findFirst({ where: { id: a.customerId, tenantId: a.tenantId }, select: { industryFields: true } as never }).catch(() => null) as { industryFields?: unknown } | null;
         if (recallMonthsOf(rec?.industryFields)) continue;
       }
-      const ok = await this.sendRebookingFor(a.tenantId, rb, { firstName: a.customer?.firstName ?? null, email: a.customer?.email ?? null, phone: a.customer?.phone ?? null, service: a.service?.name ?? null, refId: a.id }, { industry, months: null }).catch(() => false);
+      const ok = await this.sendRebookingFor(a.tenantId, rb, { firstName: a.customer?.firstName ?? null, email: a.customer?.email ?? null, phone: a.customer?.phone ?? null, service: a.service?.name ?? null, refId: a.id, customerId: a.customerId }, { industry, months: null }).catch(() => false);
       await this.prisma.customer.updateMany({ where: { id: a.customerId, tenantId: a.tenantId }, data: { rebookRemindedAt: new Date() } });
       if (ok !== false) sent++;
     }
@@ -2572,12 +2573,14 @@ export class BookingsService {
   private async sendRebookingFor(
     tenantId: string,
     rb: RebookingSettings,
-    tgt: { firstName: string | null; email: string | null; phone: string | null; service: string | null; refId: string },
+    tgt: { firstName: string | null; email: string | null; phone: string | null; service: string | null; refId: string; customerId?: string | null },
     trade: { industry: string; months: number | null } = { industry: 'NAIL', months: null },
   ): Promise<boolean> {
     const custEmail = tgt.email;
     const custPhone = tgt.phone;
     if (!custEmail && !custPhone) return false;
+    // rt726: their points, gift card and next reward go with the nudge (in English, like the rest of this message)
+    const waiting = rb.email && custEmail && tgt.customerId ? waitingLines(await loadWaiting(this.prisma, tenantId, tgt.customerId), 'en-US', true) : [];
     const n = await this.settings.getNotificationSettings(tenantId);
     const tenant = await this.prisma.tenant.findUnique({ where: { id: tenantId }, select: { name: true, slug: true, branding: true } });
     const salon = tenant?.name ?? 'our salon';
@@ -2597,6 +2600,7 @@ export class BookingsService {
       + `<div style="background:#fff;padding:26px 24px;border:1px solid #eef1f6;border-top:none;border-radius:0 0 16px 16px;text-align:center">`
       + `<p style="font-size:17px;color:#0f2a52;margin:6px 0 6px;font-weight:800">Hi ${cust}, it's been a few weeks!</p>`
       + `<p style="font-size:14px;color:#5b6b85;line-height:1.65;margin:0 0 22px">Your nails are probably ready for a little refresh${svcLine}. Book your next visit in a few taps — we'd love to pamper you again. 💅</p>`
+      + waitingHtml(waiting, 'en-US')
       + `<a href="${bookUrl}" style="display:inline-block;background:${accent};color:#fff;text-decoration:none;padding:15px 30px;border-radius:999px;font-weight:800;font-size:15px">Book my next visit</a>`
       + `<p style="font-size:12px;color:#94a3b8;margin-top:18px">See you soon! ✨</p></div></div>`;
     const text = `Hi ${cust}! It's been a few weeks — your nails are probably ready for a refresh${svcLine}. Book your next visit at ${salon}: ${bookUrl} — see you soon! 💅`;
@@ -2614,6 +2618,7 @@ export class BookingsService {
           + `<div style="background:#fff;padding:26px 24px;border:1px solid #eef1f6;border-top:none;border-radius:0 0 16px 16px;text-align:center">`
           + `<p style="font-size:17px;color:#0f2a52;margin:6px 0 6px;font-weight:800">${esc(copy.headline)}</p>`
           + `<p style="font-size:14px;color:#5b6b85;line-height:1.65;margin:0 0 22px">${esc(copy.body)}</p>`
+          + waitingHtml(waiting, 'en-US')
           + `<a href="${bookUrl}" style="display:inline-block;background:${accent};color:#fff;text-decoration:none;padding:15px 30px;border-radius:999px;font-weight:800;font-size:15px">${esc(copy.button)}</a></div></div>`,
       }
       : { subject, text, sms: smsText, html };
@@ -2633,7 +2638,7 @@ export class BookingsService {
 
     const jobs: Promise<unknown>[] = [];
     if (rb.email && custEmail) {
-      jobs.push(this.notifications.send({ tenantId, channel: NotificationChannel.EMAIL, recipient: custEmail, subject: mail.subject, body: mail.text, html: mail.html, smtp, brevo, gmail, mailService: n.mailService, senderName, replyTo, ...related }));
+      jobs.push(this.notifications.send({ tenantId, channel: NotificationChannel.EMAIL, recipient: custEmail, subject: mail.subject, body: mail.text + waitingText(waiting, 'en-US'), html: mail.html, smtp, brevo, gmail, mailService: n.mailService, senderName, replyTo, ...related }));
     }
     if (rb.sms && custPhone) {
       jobs.push(this.notifications.send({ tenantId, channel: NotificationChannel.SMS, kind: 'marketing', recipient: custPhone, body: mail.sms, twilio: n.twilio, ...related }));

@@ -633,7 +633,8 @@ export function clientView(trade: string, currency: string, c: PlaysConfig, auto
   return {
     group: g, board: c.board,
     tradeWord: g === 'DENTAL' ? 'phòng khám' : g === 'FOOD' || g === 'CAFE' ? 'quán' : 'tiệm', shopKind: SHOP_KIND[trade] ?? { vi: 'tiệm', en: 'shop' }, advice: ADVICE[g], market: isVnd(currency) ? 'VN' : 'EN', plays, photo,
-    auto: auto.map((a) => ({ type: a.type, short: a.short, when: a.when, does: a.does, on: a.on === true })),
+    // our own posting work is not something the owner has to read about (rt726)
+    auto: auto.filter((a) => a.key !== 'posts').map((a) => ({ type: a.type, short: a.short, when: a.when, does: a.does, on: a.on === true })),
     ask: c.ask, decision: d ? { ...(d.picks ? { picks: d.picks } : {}), rush: d.rush, first: d.first, keep: d.keep, card: d.card, auto: d.auto, by: d.by, at: d.at, note: d.note } : null,
     changed: changedSince(all, d).length > 0, estimate: c.ready ? null : { pct: NUM_HELP[g].pct ? c.nums.pct : null, ...(own.realPct ? { real: true } : {}) },
     ...(c.board ? { peek: { visit: 5, percent: c.nums.lv.visit, points: playMoney(isVnd(currency) ? 60_000 : 1200, currency), card: playMoney(isVnd(currency) ? 500_000 : 11_500, currency), friend: playMoney(c.nums.lv.back, currency) } } : {}),

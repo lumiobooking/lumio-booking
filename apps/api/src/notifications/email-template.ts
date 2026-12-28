@@ -187,6 +187,8 @@ function detailRow(label: string, value: string, emphasize = false): string {
 
 /** Optional "refer a friend" invite shown at the bottom of the customer email. */
 export interface ReferralInvite {
+  /** The button and the link's label, when not in English. */
+  button?: string; linkLabel?: string;
   link: string;
   headline: string;
   sub: string;
@@ -198,14 +200,14 @@ export function referralBlockHtml(r: ReferralInvite, accent: string): string {
     <div style="margin-top:22px;padding:18px 18px 20px;border:1px solid #eef0f4;border-radius:12px;background:#fafbff;">
       <div style="font-size:15px;font-weight:800;color:#111827;margin:0 0 6px;">${esc(r.headline)}</div>
       <p style="margin:0 0 14px;color:#4b5563;font-size:13px;line-height:1.6;">${esc(r.sub)}</p>
-      <a href="${esc(r.link)}" style="display:inline-block;background:${esc(accent)};color:#ffffff;text-decoration:none;font-weight:700;font-size:14px;padding:11px 20px;border-radius:9px;">Invite a friend &rarr;</a>
-      <div style="margin-top:12px;font-size:12px;color:#8a94a6;word-break:break-all;">Your link: <a href="${esc(r.link)}" style="color:${esc(accent)};text-decoration:none;">${esc(r.link)}</a></div>
+      <a href="${esc(r.link)}" style="display:inline-block;background:${esc(accent)};color:#ffffff;text-decoration:none;font-weight:700;font-size:14px;padding:11px 20px;border-radius:9px;">${esc(r.button ?? 'Invite a friend')} &rarr;</a>
+      <div style="margin-top:12px;font-size:12px;color:#8a94a6;word-break:break-all;">${esc(r.linkLabel ?? 'Your link')}: <a href="${esc(r.link)}" style="color:${esc(accent)};text-decoration:none;">${esc(r.link)}</a></div>
     </div>`;
 }
 
 /** Plain-text version of the referral invite. */
 export function referralBlockText(r: ReferralInvite): string {
-  return `${r.headline}\n${r.sub}\nYour link: ${r.link}`;
+  return `${r.headline}\n${r.sub}\n${r.linkLabel ?? 'Your link'}: ${r.link}`;
 }
 
 /**

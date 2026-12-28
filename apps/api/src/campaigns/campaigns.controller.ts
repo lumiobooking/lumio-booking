@@ -43,10 +43,11 @@ class UpdateCampaignsDto {
   @IsOptional() @ValidateNested() @Type(() => LapsedCampaignDto) reactivation?: LapsedCampaignDto;
   @IsOptional() @ValidateNested() @Type(() => CampaignMessageDto) birthday?: CampaignMessageDto;
   @IsOptional() @ValidateNested() @Type(() => LapsedCampaignDto) askedNotBooked?: LapsedCampaignDto;
+  @IsOptional() @ValidateNested() @Type(() => LapsedCampaignDto) thanks?: LapsedCampaignDto;
 }
 
 class TestSendDto {
-  @IsIn(['winBack', 'reactivation', 'birthday', 'askedNotBooked']) campaign!: CampaignKey;
+  @IsIn(['winBack', 'reactivation', 'birthday', 'askedNotBooked', 'thanks']) campaign!: CampaignKey;
   @IsOptional() @ValidateIf((_o, v) => v !== '') @IsEmail() email?: string;
   @IsOptional() @IsString() @MaxLength(40) phone?: string;
 }

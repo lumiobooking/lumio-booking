@@ -7,13 +7,12 @@
 import { useState, type CSSProperties, type ReactNode } from 'react';
 import type { Peek, PlayFace, Road } from './play-ui';
 
-export const PARTS: { n: 1 | 2 | 3 | 4 | 5 | 6; bg: string; vi: [string, string]; en: [string, string] }[] = [
+export const PARTS: { n: 1 | 2 | 3 | 4 | 5; bg: string; vi: [string, string]; en: [string, string] }[] = [
   { n: 1, bg: '#1e4d8c', vi: ['Khách gần tiệm', 'Để khách chọn mình thay vì tiệm bên cạnh'], en: ['People near you', 'So they choose you, not the salon next door'] },
   { n: 2, bg: '#8f2a56', vi: ['Khách mới', 'Để khách yên tâm đến lần đầu'], en: ['New clients', 'So the first visit feels easy'] },
-  { n: 3, bg: '#1f4d3a', vi: ['Khách thân thiết', 'Để khách không muốn đổi tiệm'], en: ['Regulars', 'So they have no reason to switch'] },
+  { n: 3, bg: '#1f4d3a', vi: ['Tự động giữ chân khách', 'Hệ thống tự làm đúng lúc, nhân viên không phải nhớ'], en: ['Keeping clients, automatically', 'Each step on time, nothing for your staff to remember'] },
   { n: 4, bg: '#b4532a', vi: ['Sự kiện theo mùa', 'Thêm một món quà vào lúc tiệm vắng hoặc dịp lễ'], en: ['Seasonal events', 'A small gift in quiet weeks and on holidays'] },
-  { n: 5, bg: '#374151', vi: ['Tự động chăm sóc khách', 'Chạy quanh năm, nhân viên không phải nhớ'], en: ['Automatic care', 'All year, nothing for your staff to remember'] },
-  { n: 6, bg: '#5b3a75', vi: ['Tài khoản của khách', 'Khách mở trên điện thoại, xem ưu đãi và điểm của mình'], en: ['Your client’s own account', 'On their phone: their rewards and points'] },
+  { n: 5, bg: '#5b3a75', vi: ['Tài khoản của khách', 'Khách mở trên điện thoại, xem ưu đãi và điểm của mình'], en: ['Your client’s own account', 'On their phone: their rewards and points'] },
 ];
 const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const day = (d: string, vi: boolean) => { const m = Number(d.slice(5, 7)); const n = Number(d.slice(8, 10)); return vi ? `${n}/${m}` : `${MON[m - 1]} ${n}`; };
@@ -61,7 +60,7 @@ export function AccountPeek({ peek, lang, vi, phone, url, flat = false }: { peek
   const L = (a: string, b: string) => (lang === 'vi' ? a : b); const c = '#5b3a75'; const made = Math.max(1, peek.visit - 2);
   const row: CSSProperties = { display: 'flex', justifyContent: 'space-between', gap: 8, fontSize: 12, padding: '6px 0', borderTop: '1px solid #eeeaf2' };
   return (
-    <div style={{ display: 'grid', gridTemplateColumns: phone ? 'minmax(0, 1fr)' : '216px minmax(0, 1fr)', gap: phone ? 12 : 18, alignItems: 'center', padding: phone ? 14 : 18, borderBottom: `1px solid ${flat ? 'var(--line)' : '#ebe8e1'}` }}>
+    <div style={{ display: 'grid', gridTemplateColumns: phone ? 'minmax(0, 1fr)' : '216px minmax(0, 1fr)', gap: phone ? 12 : 18, alignItems: 'center', padding: phone ? 14 : 18, borderBottom: phone ? `1px solid ${flat ? 'var(--line)' : '#ebe8e1'}` : 0 }}>
       <div lang={lang} aria-hidden style={{ width: 216, justifySelf: 'center', background: '#fff', color: '#2b2433', border: '1px solid #d9d2e0', borderRadius: 20, padding: 12, boxShadow: '0 6px 18px rgba(60,40,80,.10)' }}>
         <b style={{ display: 'block', fontSize: 14, fontWeight: 600 }}>{L('Chào Lan', 'Hi Lan')}</b>
         <div style={{ background: '#f4eff8', borderRadius: 12, padding: '10px 11px', margin: '8px 0 6px' }}>
@@ -90,10 +89,9 @@ export function BoardCards({ plays, vi, phone, flat = false, start, end, more, d
 }) {
   const [open, setOpen] = useState<string | null>(null);
   const line = flat ? 'var(--line)' : '#ebe8e1'; const soft = flat ? 'var(--c94a3b8)' : '#6b645d';
-  return (
-    <div style={{ display: 'grid', gridTemplateColumns: phone ? 'minmax(0, 1fr)' : 'repeat(2, minmax(0, 1fr))', gap: phone ? 12 : 16, alignItems: 'start' }}>
-      {PARTS.map((part) => {
+  const card = (part: (typeof PARTS)[number]) => {
         const rows = plays.filter((p) => p.board?.part === part.n); if (!rows.length) return null;
+        const wide = part.n === 5 && !!account && !phone;
         const [title, sub] = vi ? part.vi : part.en;
         return (
           <section key={part.n} aria-label={title} style={{ background: flat ? 'var(--c111827)' : '#fff', border: `1px solid ${line}`, borderRadius: 14, overflow: 'hidden', minWidth: 0 }}>
@@ -101,7 +99,9 @@ export function BoardCards({ plays, vi, phone, flat = false, start, end, more, d
               <span aria-hidden style={{ fontSize: 20, fontWeight: 500, lineHeight: 1, opacity: 0.85 }}>{part.n}</span>
               <div><h3 style={{ margin: 0, fontSize: phone ? 16 : 18, lineHeight: 1.35, fontWeight: 600 }}>{title}</h3><div style={{ fontSize: 14, lineHeight: 1.4, fontWeight: 400, opacity: 0.88 }}>{sub}</div></div>
             </div>
-            {part.n === 6 && account}
+            <div style={wide ? { display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', alignItems: 'center' } : undefined}>
+            {part.n === 5 && account}
+            <div style={wide ? { borderLeft: `1px solid ${line}` } : undefined}>
             {rows.map((p, i) => {
               const w = lineWords(p, vi); const isOpen = open === p.key; const left = start?.(p); const right = end?.(p);
               return (
@@ -122,9 +122,12 @@ export function BoardCards({ plays, vi, phone, flat = false, start, end, more, d
                 </div>
               );
             })}
+            </div></div>
           </section>
         );
-      })}
-    </div>
-  );
+  };
+  // on a wide page two columns, each its own height, so no card leaves a hole beside it; the account goes across
+  const stack = (ns: number[]) => <div key={ns.join()} style={{ display: 'grid', gap: phone ? 12 : 16, alignContent: 'start', minWidth: 0 }}>{PARTS.filter((x) => ns.includes(x.n)).map(card)}</div>;
+  if (phone) return stack([1, 2, 3, 4, 5]);
+  return <div style={{ display: 'grid', gap: 16 }}><div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 16, alignItems: 'start' }}>{[[1, 3], [2, 4]].map(stack)}</div>{stack([5])}</div>;
 }

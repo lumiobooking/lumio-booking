@@ -8,6 +8,7 @@ import { SettingsService } from '../settings/settings.service';
 import { AuthenticatedUser, resolveTenantScope } from '../common/tenant/tenant-context';
 import { bookingUrl } from '../common/public-url.util';
 import { ReferralService } from '../referral/referral.service';
+import { loadWaiting, waitingHtml, waitingLines, waitingText } from '../customer-account/waiting';
 import { referralBlockHtml, referralBlockText, renderTemplatedEmailHtml } from '../notifications/email-template';
 import {
   CAMPAIGN_SETTINGS_KEY,
@@ -22,6 +23,8 @@ import {
   CampaignOffer,
   DEFAULT_OFFER,
   CAMPAIGN_KEYS,
+  THANKS_GAP_DAYS,
+  thanksWords,
 } from './campaigns.constants';
 
 /** Per salon: which askers the desk already dealt with (key → when). */
@@ -119,7 +122,7 @@ function offerBoxHtml(o: CampaignOffer | undefined | null, accent: string, local
  * %offer_block% sits, and one clear Book button — instead of the flat wall of
  * plain text these campaigns used to send.
  */
-function campaignBodyHtml(template: string, pct: Record<string, string>, offer: CampaignOffer | undefined, accent: string, bookingLink: string, locale = 'en-US', tz?: string): string {
+function campaignBodyHtml(template: string, pct: Record<string, string>, offer: CampaignOffer | undefined, accent: string, bookingLink: string, locale = 'en-US', tz?: string, waiting = ''): string {
   const MARK = '@@LUMIO_OFFER@@';
   const filled = fillPct(template, { ...pct, offer_block: MARK + '\n\n' });
   const paras = filled
@@ -130,10 +133,10 @@ function campaignBodyHtml(template: string, pct: Record<string, string>, offer: 
   const withOffer = paras.replace(new RegExp(`<p[^>]*>${MARK}</p>`), offerBoxHtml(offer, accent, locale, tz));
   const cta = bookingLink
     ? `<table style="width:100%;border-collapse:collapse;margin:6px 0 4px;"><tr><td align="center">
-        <a href="${escapeHtml(bookingLink)}" style="display:inline-block;background:${escapeHtml(accent)};color:#ffffff;text-decoration:none;font-size:15px;font-weight:700;padding:13px 30px;border-radius:10px;">Book my visit</a>
+        <a href="${escapeHtml(bookingLink)}" style="display:inline-block;background:${escapeHtml(accent)};color:#ffffff;text-decoration:none;font-size:15px;font-weight:700;padding:13px 30px;border-radius:10px;">${locale.startsWith('vi') ? 'Đặt lịch' : 'Book my visit'}</a>
       </td></tr></table>`
     : '';
-  return withOffer + cta;
+  return withOffer + waiting + cta;
 }
 
 @Injectable()
@@ -165,6 +168,7 @@ export class CampaignsService {
       reactivation: { ...mergeMsg(d.reactivation, stored.reactivation), daysSince: this.posInt(stored.reactivation?.daysSince, d.reactivation.daysSince) },
       birthday: mergeMsg(d.birthday, stored.birthday),
       askedNotBooked: { ...mergeMsg(d.askedNotBooked, stored.askedNotBooked), daysSince: Math.min(30, this.posInt(stored.askedNotBooked?.daysSince, d.askedNotBooked.daysSince)) },
+      thanks: { ...mergeMsg(d.thanks, stored.thanks), daysSince: Math.min(14, this.posInt(stored.thanks?.daysSince, d.thanks.daysSince)) },
     };
   }
 
@@ -200,6 +204,7 @@ export class CampaignsService {
       reactivation?: CampaignPatch & { daysSince?: number };
       birthday?: CampaignPatch;
       askedNotBooked?: CampaignPatch & { daysSince?: number };
+      thanks?: CampaignPatch & { daysSince?: number };
     },
   ): Promise<CampaignSettings> {
     const tenantId = this.tid(user);
@@ -220,6 +225,7 @@ export class CampaignsService {
       reactivation: { ...msg(cur.reactivation, dto.reactivation), daysSince: this.posInt(dto.reactivation?.daysSince, cur.reactivation.daysSince) },
       birthday: msg(cur.birthday, dto.birthday),
       askedNotBooked: { ...msg(cur.askedNotBooked, dto.askedNotBooked), daysSince: Math.min(30, this.posInt(dto.askedNotBooked?.daysSince, cur.askedNotBooked.daysSince)) },
+      thanks: { ...msg(cur.thanks, dto.thanks), daysSince: Math.min(14, this.posInt(dto.thanks?.daysSince, cur.thanks.daysSince)) },
     };
     await this.prisma.setting.upsert({
       where: { tenantId_key: { tenantId, key: CAMPAIGN_SETTINGS_KEY } },
@@ -239,7 +245,7 @@ export class CampaignsService {
       where: { tenantId, createdAt: { gte: since }, relatedType: { in: keys.map(campaignRelatedType) } },
       _count: { _all: true },
     });
-    const out: Record<CampaignKey, number> = { winBack: 0, reactivation: 0, birthday: 0, askedNotBooked: 0 };
+    const out: Record<CampaignKey, number> = { winBack: 0, reactivation: 0, birthday: 0, askedNotBooked: 0, thanks: 0 };
     for (const k of keys) {
       const r = rows.find((x) => x.relatedType === campaignRelatedType(k));
       out[k] = r?._count._all ?? 0;
@@ -264,7 +270,7 @@ export class CampaignsService {
   ): Promise<{ email: string; sms: string }> {
     const tenantId = this.tid(user);
     const cs = await this.getForTenant(tenantId);
-    const msg = cs[dto.campaign] as CampaignMessage;
+    let msg = cs[dto.campaign] as CampaignMessage;
     const tenant = await this.prisma.tenant.findUnique({
       where: { id: tenantId },
       select: { name: true, slug: true, contactEmail: true, contactPhone: true, branding: true, timezone: true },
@@ -274,6 +280,7 @@ export class CampaignsService {
     const transport = this.buildTransport(n, tenant.name);
     const accent = this.settings.brandingFrom(tenant.branding).accentColor || '#6366f1';
     const locale = await this.customerLocale(tenantId);
+    if (dto.campaign === 'thanks') msg = thanksWords(cs.thanks, locale);
     const pct: Record<string, string> = {
       salon_name: tenant.name,
       salon_contact: tenant.contactPhone || tenant.contactEmail || '',
@@ -321,7 +328,7 @@ export class CampaignsService {
     for (const r of rows) {
       try {
         const c = await this.runForTenant(r.tenantId, false);
-        sent += c.winBack + c.reactivation + c.birthday + c.askedNotBooked;
+        sent += c.winBack + c.reactivation + c.birthday + c.askedNotBooked + c.thanks;
       } catch (e) {
         this.logger.warn(`Campaign run failed for tenant ${r.tenantId}: ${(e as Error).message}`);
       }
@@ -332,9 +339,9 @@ export class CampaignsService {
   // ---- engine -------------------------------------------------------------
 
   private async runForTenant(tenantId: string, ignoreHour: boolean): Promise<Record<CampaignKey, number>> {
-    const counts: Record<CampaignKey, number> = { winBack: 0, reactivation: 0, birthday: 0, askedNotBooked: 0 };
+    const counts: Record<CampaignKey, number> = { winBack: 0, reactivation: 0, birthday: 0, askedNotBooked: 0, thanks: 0 };
     const cs = await this.getForTenant(tenantId);
-    if (!cs.winBack.enabled && !cs.reactivation.enabled && !cs.birthday.enabled && !cs.askedNotBooked.enabled) return counts;
+    if (!cs.winBack.enabled && !cs.reactivation.enabled && !cs.birthday.enabled && !cs.askedNotBooked.enabled && !cs.thanks.enabled) return counts;
 
     const tenant = await this.prisma.tenant.findUnique({
       where: { id: tenantId },
@@ -364,13 +371,13 @@ export class CampaignsService {
     // Offer wording differs per campaign, so it is merged in per send below.
     let used = 0;
 
-    // Lapsed-customer campaigns (win-back, reactivation).
-    for (const key of ['winBack', 'reactivation'] as const) {
-      const camp = cs[key] as LapsedCampaign;
+    // Counted from the last visit: come back (win-back, reactivation), and thank you the day after.
+    for (const key of ['winBack', 'reactivation', 'thanks'] as const) {
+      const camp = key === 'thanks' ? thanksWords(cs.thanks, basePct.locale) : cs[key];
       if (!camp.enabled || (!camp.email && !camp.sms) || used >= SEND_CAP_PER_RUN) continue;
       const ids = await this.lapsedCustomerIds(tenantId, camp.daysSince);
       if (ids.length === 0) continue;
-      const dedupSince = new Date(Date.now() - camp.daysSince * DAY);
+      const dedupSince = new Date(Date.now() - (key === 'thanks' ? THANKS_GAP_DAYS : camp.daysSince) * DAY);
       const custs = await this.prisma.customer.findMany({ where: { tenantId, id: { in: ids } }, select: { id: true, firstName: true, email: true, phone: true, smsConsent: true } });
       for (const c of custs) {
         if (used >= SEND_CAP_PER_RUN) break;
@@ -585,23 +592,27 @@ export class CampaignsService {
       if (refs.enabled) {
         const linked = await this.referral.ensureLinkForCustomer(tenantId, c.id);
         if (linked) {
-          const parts: string[] = [];
-          if (refs.referrerPoints > 0) parts.push(`you'll earn ${refs.referrerPoints} points`);
-          if (refs.refereePoints > 0) parts.push(`they'll get ${refs.refereePoints} to start`);
-          const sub = parts.length
+          const vi = locale.startsWith('vi'); const parts: string[] = [];
+          if (vi) { if (refs.referrerPoints > 0) parts.push(`bạn được ${refs.referrerPoints} điểm`); if (refs.refereePoints > 0) parts.push(`bạn của bạn được ${refs.refereePoints} điểm`); }
+          else if (refs.referrerPoints > 0) parts.push(`you'll earn ${refs.referrerPoints} points`);
+          if (!vi && refs.refereePoints > 0) parts.push(`they'll get ${refs.refereePoints} to start`);
+          const sub = vi ? `Gửi link của bạn cho người quen.${parts.length ? ` Khi họ đến lần đầu, ${parts.join(' và ')}.` : ''}` : parts.length
             ? `Share your personal link. When a friend books their first visit, ${parts.join(' and ')}.`
             : 'Share your personal link with friends who would love this salon.';
-          const invite = { link: linked.link, headline: 'Refer a friend', sub };
+          const invite = { link: linked.link, headline: vi ? 'Rủ bạn đến tiệm' : 'Refer a friend', sub, ...(vi ? { button: 'Mời bạn', linkLabel: 'Link của bạn' } : {}) };
           refHtml = referralBlockHtml(invite, '#4f46e5');
           refTextEmail = `\n\n${referralBlockText(invite)}`;
-          refSmsSuffix = ` Refer a friend, you both get rewarded: ${linked.link}`;
+          refSmsSuffix = vi ? ` Rủ bạn đến tiệm: ${linked.link}` : ` Refer a friend, you both get rewarded: ${linked.link}`;
         }
       }
     } catch { /* referral is optional — never block a campaign send */ }
 
     const jobs: Promise<unknown>[] = [];
     if (msg.email && c.email) {
-      const bodyText = fillPct(msg.body, pct);
+      // rt726: what they already have here — a reason to come back that costs the salon nothing new.
+      // Not for someone who only asked. The visit reward stays out beside an offer: a visit takes one discount.
+      const waiting = key === 'askedNotBooked' ? [] : waitingLines(await loadWaiting(this.prisma, tenantId, c.id), locale, !msg.offer?.enabled);
+      const bodyText = fillPct(msg.body, pct) + waitingText(waiting, locale);
       jobs.push(this.notifications.send({
         tenantId, channel: NotificationChannel.EMAIL, recipient: c.email,
         subject: fillPct(msg.subject, pct), body: bodyText + refTextEmail,
@@ -609,7 +620,7 @@ export class CampaignsService {
           salon: pct.salon_name,
           accent: pct.accent_color || '#6366f1',
           contact: pct.salon_contact,
-          bodyText: campaignBodyHtml(msg.body, pct, msg.offer, pct.accent_color || '#6366f1', pct.booking_link, locale, pct.tz) + refHtml,
+          bodyText: campaignBodyHtml(msg.body, pct, msg.offer, pct.accent_color || '#6366f1', pct.booking_link, locale, pct.tz, waitingHtml(waiting, locale)) + refHtml,
         }),
         smtp: transport.smtp, brevo: transport.brevo, gmail: transport.gmail,
         mailService: n.mailService, senderName: transport.senderName, replyTo: transport.replyTo, ...related,

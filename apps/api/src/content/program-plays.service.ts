@@ -380,7 +380,8 @@ export class ProgramPlaysService {
     } else if (key === 'birth' || key === 'back') {
       const field = key === 'birth' ? 'birthday' : 'winBack';
       // email only: a text needs the client's own consent, and that is switched on by hand on its own screen
-      await need(this.campaigns).updateSettings(user, { [field]: on ? { enabled: true, email: true, sms: false, ...(key === 'back' ? { daysSince: v.away } : {}), offer: key === 'back' ? { enabled: true, kind: 'amount', value: v.back, expiryDays: 21 } : { enabled: true, kind: 'gift', gift: 'free nail art on 2 nails', expiryDays: 30 } } : { enabled: false } } as never);
+      const code = on ? await this.codeOf(tenantId, field, key === 'back' ? 'BACK' : 'BDAY') : {};
+      await need(this.campaigns).updateSettings(user, { [field]: on ? { enabled: true, email: true, sms: false, ...(key === 'back' ? { daysSince: v.away } : {}), offer: key === 'back' ? { enabled: true, kind: 'amount', value: v.back, expiryDays: 21, ...code } : { enabled: true, kind: 'gift', gift: 'free nail art on 2 nails', expiryDays: 30, ...code } } : { enabled: false } } as never);
     } else if (key === 'remind') {
       await need(set).updateReminderSettings(user, on ? { enabled: true, hoursBefore1: 24, hoursBefore2: 3 } : { enabled: false });
     } else if (key === 'refill') {
@@ -388,8 +389,14 @@ export class ProgramPlaysService {
     } else if (key === 'asked') {
       await need(this.campaigns).updateSettings(user, { askedNotBooked: on ? { enabled: true, email: true, sms: false, daysSince: 2 } : { enabled: false } } as never);
     } else if (key === 'long') {
-      await need(this.campaigns).updateSettings(user, { reactivation: on ? { enabled: true, email: true, sms: false, daysSince: 120, offer: { enabled: true, kind: 'amount', value: v.back, expiryDays: 21 } } : { enabled: false } } as never);
+      await need(this.campaigns).updateSettings(user, { reactivation: on ? { enabled: true, email: true, sms: false, daysSince: 120, offer: { enabled: true, kind: 'amount', value: v.back, expiryDays: 21, ...await this.codeOf(tenantId, 'reactivation', 'HELLO') } } : { enabled: false } } as never);
+    } else if (key === 'thanks') {
+      await need(this.campaigns).updateSettings(user, { thanks: on ? { enabled: true, email: true, sms: false, daysSince: 1 } : { enabled: false } } as never);
     } else throw new NotFoundException('Không tìm thấy chương trình này.');
+  }
+  /** rt726: an offer needs a code, or it never shows in the client's account and never reaches the booking. A code the salon already uses stays. */
+  private async codeOf(tenantId: string, field: 'winBack' | 'birthday' | 'reactivation', word: string): Promise<{ code?: string }> {
+    const cur = await this.campaigns?.getForTenant?.(tenantId); return cur?.[field]?.offer?.code ? {} : { code: word };
   }
 
   /** An event of the board becomes a dated promotion: the posts are made there, and the owner sees them before anything runs. */

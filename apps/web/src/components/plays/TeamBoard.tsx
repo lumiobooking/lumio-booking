@@ -21,9 +21,9 @@ type Line = PlayFace & { say: string; loss: string | null };
 const mute = 'var(--c94a3b8)';
 const card: CSSProperties = { background: 'var(--c111827)', border: '1px solid var(--line)', borderRadius: 16, padding: 16, minWidth: 0 };
 const field: CSSProperties = { font: 'inherit', fontSize: 15, minHeight: 44, borderRadius: 10, border: '1px solid var(--c334155)', background: 'var(--c0f172a)', color: 'var(--ce2e8f0)', padding: '8px 10px', width: '100%', boxSizing: 'border-box' };
-const main: CSSProperties = { font: 'inherit', fontSize: 15, fontWeight: 700, minHeight: 44, minWidth: 76, padding: '0 14px', borderRadius: 10, border: 0, background: '#4f46e5', color: '#fff', cursor: 'pointer', whiteSpace: 'nowrap' };
+const main: CSSProperties = { font: 'inherit', fontSize: 14, fontWeight: 600, minHeight: 40, minWidth: 72, padding: '0 14px', borderRadius: 10, border: 0, background: '#4f46e5', color: '#fff', cursor: 'pointer', whiteSpace: 'nowrap' };
 const plain: CSSProperties = { ...main, background: 'transparent', color: 'var(--ce2e8f0)', border: '1px solid var(--c334155)' };
-const link: CSSProperties = { fontSize: 15, fontWeight: 700, color: 'var(--ink-link)', minHeight: 44, display: 'inline-flex', alignItems: 'center', textDecoration: 'none' };
+const link: CSSProperties = { fontSize: 14, fontWeight: 600, color: 'var(--ink-link)', minHeight: 44, display: 'inline-flex', alignItems: 'center', textDecoration: 'none' };
 
 /** How much each line gives. Lower it for a shop with a thin margin. */
 export function LevelFields({ lv, vnd, read, onChange }: { lv: Levels; vnd: boolean; read?: ReadInfo | null; onChange: (l: Levels) => void }) {
@@ -48,7 +48,7 @@ export function TeamBoardRead({ plays, off, phone, road, controls }: { plays: Li
       more={(p) => <>
         {road?.hide[p.key] && <div style={{ color: 'var(--ink-warn)', fontWeight: 600 }}>{road.hide[p.key]}. Khách không thấy dòng này.</div>}
         {road?.why[p.key] && <div><b>Số liệu của tiệm: </b>{road.why[p.key].vi}.</div>}
-        <div style={{ borderLeft: '3px solid var(--ink-link)', paddingLeft: 12, fontSize: 16 }}><b style={{ display: 'block', fontSize: 14, color: mute }}>Gợi ý tư vấn cho chủ tiệm</b>“{(p as Line).say}”</div>
+        <div style={{ borderLeft: '3px solid var(--ink-link)', paddingLeft: 12, fontSize: 15 }}><b style={{ display: 'block', fontSize: 14, color: mute }}>Gợi ý tư vấn cho chủ tiệm</b>“{(p as Line).say}”</div>
         <div><b>Chi phí: </b>{p.worst}</div><div><b>Điều kiện: </b>{p.rules}</div><div><b>Khách của tiệm đọc: </b>{p.head}</div>
         {controls(p as Line)}
       </>} />
@@ -86,12 +86,12 @@ export function TeamBoardDo({ plays, info, road, picks, run, stale, by, at, busy
     return (
       <div key={k} style={{ display: 'flex', flexWrap: phone ? 'wrap' : 'nowrap', gap: phone ? '4px 12px' : 16, alignItems: 'center', padding: '10px 0', borderTop: i ? '1px solid var(--line)' : 0, minHeight: 64 }}>
         <div style={{ flex: phone ? '1 1 100%' : 1, minWidth: 0 }}>
-          <b style={{ display: 'block', fontSize: 16, lineHeight: 1.35 }}>{p.title}</b>
+          <b style={{ display: 'block', fontSize: 15, fontWeight: 600, lineHeight: 1.4 }}>{p.title}</b>
           <span style={{ fontSize: 14, lineHeight: 1.4, color: mute }}>{p.board?.span ? `${spanWords(p.board.span, true)}. ${p.sub}` : p.sub}</span>
           {need && !good ? <span style={{ display: 'block', fontSize: 14, fontWeight: 600, lineHeight: 1.4, color: 'var(--ink-warn)' }}>{need.vi}.</span> : why ? <span style={{ display: 'block', fontSize: 14, lineHeight: 1.4 }}>{why.vi}.</span> : null}
           {old && <span style={{ display: 'block', fontSize: 14, fontWeight: 600, color: 'var(--ink-warn)' }}>Giá hoặc nội dung đã đổi sau khi khách chốt. Nhờ khách chốt lại.</span>}
         </div>
-        <span style={{ fontSize: 15, fontWeight: 700, color: good ? 'var(--ink-good)' : s === 'other' || ev === 'make' || need ? 'var(--ink-warn)' : mute, marginRight: phone ? 'auto' : 0, textAlign: phone ? 'left' : 'right' }}>{word}</span>
+        <span style={{ fontSize: 14, fontWeight: 600, color: good ? 'var(--ink-good)' : s === 'other' || ev === 'make' || need ? 'var(--ink-warn)' : mute, marginRight: phone ? 'auto' : 0, textAlign: phone ? 'left' : 'right' }}>{word}</span>
         <div style={{ display: 'flex', gap: 12, alignItems: 'center', justifyContent: 'flex-end', minWidth: phone ? 0 : 76 }}>{act}</div>
       </div>
     );
@@ -107,7 +107,7 @@ export function TeamBoardDo({ plays, info, road, picks, run, stale, by, at, busy
       {road && <ShopStrip road={road} vi phone={phone} flat />}
       {groups.filter(([, , xs]) => xs.length).map(([t, sub, xs]) => (
         <section key={t} style={card}>
-          <div style={{ display: 'flex', gap: '2px 12px', alignItems: 'baseline', flexWrap: 'wrap', paddingBottom: 6 }}><h2 style={{ margin: 0, fontSize: 20, lineHeight: 1.3, fontWeight: 700 }}>{t}</h2><span style={{ fontSize: 14, color: mute }}>{sub}</span></div>
+          <div style={{ display: 'flex', gap: '2px 12px', alignItems: 'baseline', flexWrap: 'wrap', paddingBottom: 6 }}><h2 style={{ margin: 0, fontSize: 18, lineHeight: 1.35, fontWeight: 600 }}>{t}</h2><span style={{ fontSize: 14, color: mute }}>{sub}</span></div>
           {xs.map(row)}
         </section>
       ))}

@@ -20,6 +20,7 @@ import { TrendFeedService } from './trends/trend-feed.service';
 import { TrendPicksService } from './trends/trend-picks.service';
 import { AdsProposalService } from './ads-proposal.service';
 import { ClientProgramsService } from './client-programs.service';
+import { ProgramPlaysService } from './program-plays.service';
 import { PinterestConnectService } from './trends/pinterest-connect.service';
 import { PinterestController } from './trends/pinterest.controller';
 import { SuggestionsService } from './suggestions.service';
@@ -65,7 +66,7 @@ import { PlanDraftScheduler } from './plan-draft.scheduler';
   imports: [SettingsModule, NotificationsModule, UploadsModule, GoogleReviewsModule, TikTokModule, IgDirectModule, PushModule, MessengerModule, GrowthModule],
   controllers: [PromoRunController, PromoRunPublicController, PlanDraftController, MediaInboxController, PublicMediaController, MusicLibraryController, MusicBytesController, DesignTemplatesController, DesignTemplatesStationController, PhotoDropController, PhotoDropPublicController, ContentController, ContentAdminController, PublicReviewController, PinterestController, AutopilotController, AutopilotQaController, AiAnswersController, SiteArticlesController, SiteArticlesPluginController, SeoReportController, SeoReportPublicController, ClientEvalController, ClientEvalLinkController],
   providers: [PlanPinGuard, 
-    ContentService, ContentAdminService, ContentChatService, SocialPublishService, ContentScheduler, TrendFeedService, TrendPicksService, AdsProposalService, ClientProgramsService, PinterestConnectService, PostReviewService,
+    ContentService, ContentAdminService, ContentChatService, SocialPublishService, ContentScheduler, TrendFeedService, TrendPicksService, AdsProposalService, ProgramPlaysService, ClientProgramsService, PinterestConnectService, PostReviewService,
     SuggestionsService,
     // rt504: the plan's day panel makes the post.
     PlanDraftService, PromoRunService, PlanDraftScheduler, DesignTemplatesService, DirectUploadService,

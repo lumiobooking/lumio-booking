@@ -89,7 +89,8 @@ describe('gathered entries', () => {
     // 26 after the 2026-10-21 review, + Thu & Chi (a new job, not a duplicate),
     // + the AI office (rt329, its own area; hidden for salons until launch),
     // + Kế hoạch & báo cáo (rt495, Lumio team only — a salon never sees it).
-    expect(entries.length).toBeLessThanOrEqual(30); // + Kho ảnh, video (rt496)
+    // + Chương trình cho khách (rt712, Lumio team only — a salon never sees it).
+    expect(entries.length).toBeLessThanOrEqual(31); // + Kho ảnh, video (rt496)
   });
 
   it('a gathering entry opens its first tab, which is the entry itself', () => {
@@ -178,8 +179,12 @@ describe('rt530 — six daily entries under Marketing', () => {
   it('opens on Hôm nay, team only, and keeps every screen it had', () => {
     expect(growth.items[0].href).toBe('/salon/marketing/today');
     expect(growth.items[0].team).toBe(true);
-    expect(growth.items.map((i) => i.href)).toEqual(['/salon/marketing/today', '/salon/content', '/salon/media', '/salon/office/library', '/salon/marketing', '/salon/office/ads', '/salon/office/growth', '/salon/channels']);
+    expect(growth.items.map((i) => i.href)).toEqual(['/salon/marketing/today', '/salon/marketing/programs', '/salon/content', '/salon/media', '/salon/office/library', '/salon/marketing', '/salon/office/ads', '/salon/office/growth', '/salon/channels']);
     for (const h of ['/salon/upsell', '/salon/email', '/salon/ai', '/salon/messenger', '/salon/voice', '/salon/approve-posts', '/salon/marketing/monthly']) expect([h, !!SCREEN_BY_HREF[h]]).toEqual([h, true]);
+  });
+  it('rt712: Chương trình cho khách is team only and answers for itself', () => {
+    expect(growth.items[1]).toMatchObject({ href: '/salon/marketing/programs', team: true });
+    expect(menuOwner('/salon/marketing/programs')).toBe('/salon/marketing/programs');
   });
   it('Quảng cáo left the AI office tabs', () => {
     expect(ITEM_BY_HREF['/salon/office'].tabs!.some((t) => t.href === '/salon/office/ads')).toBe(false);

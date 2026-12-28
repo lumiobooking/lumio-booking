@@ -20,6 +20,7 @@ export function kindOf(subject: string): NoticeKind {
 
 /** Path inside the salon session that opens this subject, thread unfolded. */
 export function linkFor(subject: string): string {
+  if (subject === 'programs') return '/salon/marketing/programs'; // rt712: the owner answered on the plan link
   const k = kindOf(subject);
   const chat = `&chat=${encodeURIComponent(subject)}`;
   switch (k) {

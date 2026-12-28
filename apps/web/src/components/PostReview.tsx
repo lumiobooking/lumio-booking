@@ -96,7 +96,9 @@ export interface ReviewApi {
   approvePlan?: (name: string) => Promise<unknown>;
   adsView?: AdsApi['adsView'];
   /** rt562: the team's client-programs table, only when switched on */
-  programsView?: () => Promise<{ programs: { title: string; intro: string; rows: { name: string; offer: string; why: string }[] } | null }>;
+  programsView?: () => Promise<{ programs: { title: string; intro: string; rows: { name: string; offer: string; why: string }[] } | null; plays?: import('./plays/play-ui').OwnerPlaysView | null }>;
+  /** rt712: the owner picks the programs and says yes, or asks for a change */
+  programsAnswer?: (body: import('./plays/OwnerPlays').PlaysAnswer, name: string) => Promise<{ plays: import('./plays/play-ui').OwnerPlaysView | null }>;
   adsDecide?: AdsApi['adsDecide'];
   adsVoiceUrl?: AdsApi['adsVoiceUrl'];
   pickSample?: SampleApi['pickSample'];

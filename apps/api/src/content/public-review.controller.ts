@@ -7,6 +7,7 @@ import { PostReviewService } from './post-review.service';
 import { TrendPicksService } from './trends/trend-picks.service';
 import { AdsProposalService } from './ads-proposal.service';
 import { ClientProgramsService } from './client-programs.service';
+import { ProgramPlaysService } from './program-plays.service';
 import { cleanStrings, translateStrings } from '../common/ui-translate';
 import { AiUsageService } from '../common/ai-usage.service';
 
@@ -26,7 +27,7 @@ import { AiUsageService } from '../common/ai-usage.service';
 @UseGuards(PlanPinGuard)
 @Controller('public/review')
 export class PublicReviewController {
-  constructor(private readonly review: PostReviewService, private readonly picks: TrendPicksService, @Optional() private readonly ads?: AdsProposalService, @Optional() private readonly usage?: AiUsageService, @Optional() private readonly programs?: ClientProgramsService) {}
+  constructor(private readonly review: PostReviewService, private readonly picks: TrendPicksService, @Optional() private readonly ads?: AdsProposalService, @Optional() private readonly usage?: AiUsageService, @Optional() private readonly programs?: ClientProgramsService, @Optional() private readonly plays?: ProgramPlaysService) {}
 
   private async tenantOf(token: string): Promise<string> {
     const tenantId = await this.review.resolveToken(String(token ?? ''));
@@ -157,7 +158,19 @@ export class PublicReviewController {
   @RateLimit(30, 60_000)
   async programsView(@Param('token') token: string) {
     const tenantId = await this.tenantOf(token);
-    return this.programs ? this.programs.viewForLink(tenantId) : { programs: null };
+    // rt712: the new layout once the team sent it; a shop still on the old table keeps reading that one
+    const plays = this.plays ? await this.plays.viewForLink(tenantId) : null;
+    if (plays) return { programs: null, plays };
+    return { ...(this.programs ? await this.programs.viewForLink(tenantId) : { programs: null }), plays: null };
+  }
+
+  /** rt712: the owner picks and says yes, or asks for a change. */
+  @Post(':token/programs/answer')
+  @RateLimit(10, 60_000)
+  async programsAnswer(@Param('token') token: string, @Body() body: Record<string, unknown>) {
+    const tenantId = await this.tenantOf(token);
+    if (!this.plays) throw new NotFoundException('Chương trình này không còn hiệu lực. Anh/chị vui lòng nhắn đội Lumio.');
+    return this.plays.answerFromLink(tenantId, body);
   }
 
   /** rt381: the proposal read aloud (Vietnamese AI voice) — no voice needed on the owner's device. */

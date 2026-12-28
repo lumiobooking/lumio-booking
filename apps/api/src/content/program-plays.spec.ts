@@ -1,0 +1,300 @@
+import { BadRequestException, ForbiddenException } from '@nestjs/common';
+import { UserRole } from '@prisma/client';
+import { autoRows, blockers, buildPlays, changedSince, cleanAnswer, cleanPlays, clientView, guessFrom, lockedPlays, menuTrade, playGroup, tradeState, type PlaysConfig } from './program-plays';
+import { ProgramPlaysService } from './program-plays.service';
+import { programsWaiting } from '../growth/today-board.service';
+import { linkFor } from '../support/team-notices';
+
+const TRADES = ['NAIL', 'HAIR', 'LASH', 'SPA', 'MASSAGE', 'RESTAURANT', 'FAST_FOOD', 'CAFE', 'DENTAL'];
+const main = (cents: number, min = 60) => ({ name: 'Main', cents, min });
+const cfg = (trade: string, cur: string, nums: object = {}): PlaysConfig => cleanPlays({ ready: true, nums: { main: cur === 'VND' ? main(400_000) : main(8000), side: cur === 'VND' ? main(trade === 'NAIL' ? 120_000 : 300_000) : main(trade === 'NAIL' ? 2500 : 7500), ...nums } }, trade, cur);
+const plays = (trade: string, cur = 'USD', nums: object = {}) => buildPlays(trade, cur, cfg(trade, cur, nums).nums);
+
+describe('rt712 the two kinds of programs', () => {
+  it('every trade has one main play of each kind; other trades have no set', () => {
+    for (const t of TRADES) {
+      const p = plays(t);
+      expect([t, p.filter((x) => x.kind === 'main').map((x) => x.type)]).toEqual([t, [1, 2]]);
+      expect(new Set(p.map((x) => x.key)).size).toBe(p.length);
+      expect(p.every((x) => x.tasks.length > 0 && x.say && x.why && x.worst && x.rules)).toBe(true);
+    }
+    expect(playGroup('REAL_ESTATE')).toBeNull();
+    expect(buildPlays('SERVICE', 'USD', cfg('NAIL', 'USD').nums)).toEqual([]);
+  });
+
+  it('works the numbers out from the shop\'s own price and split (the approved nail example)', () => {
+    const p = plays('NAIL', 'USD', { main: main(7500, 75), pct: 60, gift: 1500 });
+    expect(p.find((x) => x.key === 'try')!.worst).toContain('$9 ');
+    expect(p.find((x) => x.key === 'wait')!.worst).toContain('thu $60, trả thợ $45, còn $15');
+    expect(p.find((x) => x.key === 'group')!.worst).toContain('thu $270, trả thợ $180, còn $90');
+    const lash = buildPlays('LASH', 'USD', cfg('LASH', 'USD', { side: main(7500), pct: 50, gift: 1500 }).nums);
+    expect(lash.find((x) => x.key === 'fill')!.worst).toContain('thu $60, trả thợ $37.50, còn $22.50');
+  });
+
+  it('a second visit that loses money stops the send', () => {
+    const c = cfg('NAIL', 'USD', { main: main(3000), pct: 60, gift: 1500 });
+    expect(blockers('NAIL', 'USD', c).join(' ')).toMatch(/đang lỗ/);
+    expect(blockers('NAIL', 'USD', cfg('NAIL', 'USD'))).toEqual([]);
+  });
+
+  it('no price chosen, nothing goes out; a clinic needs none', () => {
+    expect(blockers('NAIL', 'USD', cleanPlays({}, 'NAIL', 'USD'))[0]).toMatch(/Chọn giá/);
+    expect(blockers('DENTAL', 'USD', cleanPlays({}, 'DENTAL', 'USD'))).toEqual([]);
+  });
+
+  it('what clients read is English outside Vietnam and Vietnamese with đồng in Vietnam', () => {
+    const vi = /[ăâđêôơưạảấầẩẫậắằẳẵặẹẻẽếềểễệỉịọỏốồổỗộớờởỡợụủứừửữựỳỵỷỹ]/i;
+    for (const t of TRADES) {
+      for (const x of plays(t)) expect([t, x.key, vi.test(`${x.head} ${x.big} ${x.sub} ${x.cta}`)]).toEqual([t, x.key, false]);
+      for (const x of plays(t, 'VND')) { expect([t, x.key, vi.test(x.head)]).toEqual([t, x.key, true]); expect(JSON.stringify(x)).not.toContain('$'); }
+    }
+  });
+
+  it('a clinic has no gift, no gift card, no birthday, no referral; nobody trades a gift for a review', () => {
+    expect(plays('DENTAL').map((x) => x.key)).toEqual(['now', 'duo', 'fix', 'try', 'plan', 'family']);
+    expect(autoRows('DENTAL', {}).map((r) => r.key)).not.toEqual(expect.arrayContaining(['birthday']));
+    expect(autoRows('DENTAL', {}).some((r) => ['referral', 'points', 'giftshop', 'birthday'].includes(r.key))).toBe(false);
+    for (const t of TRADES) for (const cur of ['USD', 'VND']) expect(blockers(t, cur, { ...cfg(t, cur) }).filter((b) => /hứa|đánh giá/.test(b))).toEqual([]);
+  });
+
+  it('a promise of results or a gift for a review, typed by the team, cannot go out', () => {
+    const c = (sub: string) => ({ ...cfg('NAIL', 'USD'), text: { try: { sub } } });
+    expect(blockers('NAIL', 'USD', c('Đảm bảo 30 khách mới mỗi tháng')).join()).toMatch(/hứa/);
+    expect(blockers('NAIL', 'USD', c('Leave a review, get a free gift')).join()).toMatch(/Google cấm/);
+  });
+
+  it('nail words never reach another trade', () => {
+    for (const t of TRADES.filter((x) => x !== 'NAIL')) expect(JSON.stringify([plays(t), plays(t, 'VND')])).not.toMatch(/\bnails?\b|móng|ngón/i);
+  });
+
+  it('keeps what the owner agreed to: a changed price needs a new yes', () => {
+    const c = cfg('NAIL', 'USD'); const p = buildPlays('NAIL', 'USD', c.nums);
+    const a = cleanAnswer(p, { choice: 'yes', name: 'Chị Hoa', first: 'try', keep: 'wait', card: true, auto: true }, new Date('2026-12-28T03:00:00Z'));
+    if (!('yes' in a)) throw new Error('yes');
+    expect(changedSince(p, a.yes)).toEqual([]);
+    expect(changedSince(buildPlays('NAIL', 'USD', { ...c.nums, gift: 1000 }), a.yes)).toEqual(['wait']);
+    expect(() => cleanAnswer(p, { choice: 'yes', name: 'Hoa', first: 'wait', keep: 'wait' }, new Date())).toThrow(/khách mới/);
+    expect(() => cleanAnswer(p, { choice: 'yes', name: '', first: 'try', keep: 'wait' }, new Date())).toThrow(/tên/);
+  });
+
+  it('guesses the price from the shop\'s own menu', () => {
+    const g = guessFrom('LASH', [{ name: 'Lash refill', cents: 6000, min: 60 }, { name: 'Classic full set', cents: 11000, min: 120 }]);
+    expect([g.main?.name, g.side?.name]).toEqual(['Classic full set', 'Lash refill']);
+    expect(guessFrom('NAIL', []).main).toBeNull();
+  });
+
+  it('what cannot run yet is told to the team and never to the client', () => {
+    expect(lockedPlays('NAIL')).toHaveLength(2);
+    const c = { ...cfg('NAIL', 'USD'), sent: true };
+    const v = clientView('NAIL', 'USD', c, autoRows('NAIL', { rebook: true }), null, '2026-12-28')!;
+    expect(JSON.stringify(v)).not.toMatch(/Thành viên tháng|"say"|"tasks"|\/salon\//);
+    expect(v.auto.find((a) => a.when === 'Đến kỳ làm lại')?.on).toBe(true);
+    expect(clientView('NAIL', 'USD', { ...c, sent: false }, [], null, '2026-12-28')).toBeNull();
+  });
+});
+
+describe('rt713 clients in the first 7 days', () => {
+  it('every trade has three, quickest first, with their own cost and setup', () => {
+    for (const t of TRADES) for (const cur of ['USD', 'VND']) {
+      const r = plays(t, cur).filter((p) => p.kind === 'rush');
+      expect([t, r.map((p) => p.key), r.map((p) => p.when)]).toEqual([t, ['now', 'duo', 'fix'], ['Ngay hôm nay', 'Trong 3 ngày', 'Trong 7 ngày']]);
+      expect(r.every((p) => p.tasks.length > 1 && p.worst && p.rules && new Set(p.tasks.map((x) => x.key)).size === p.tasks.length)).toBe(true);
+      expect(r.every((p) => p.head.length <= 70 && p.title.length <= 80 && p.rules.length <= 320)).toBe(true);
+    }
+  });
+  it('the approved nail numbers: a free manicure for the friend still pays both technicians', () => {
+    const p = plays('NAIL', 'USD', { main: main(7500, 75), side: main(2500, 30), pct: 60 });
+    expect(p.find((x) => x.key === 'duo')!.worst).toContain('thu $75, trả thợ $60, còn $15');
+    expect(p.find((x) => x.key === 'fix')!.worst).toContain('thu $10, trả thợ $6, còn $4');
+    expect(p.find((x) => x.key === 'now')!.worst).toContain('tối đa $20 một ngày, 7 ngày là $140. Khoảng 5 khách là đủ bù');
+  });
+  it('a gift that costs more than the visit brings cannot go out; no ads means no ads sentence and no ads task', () => {
+    expect(blockers('NAIL', 'USD', cfg('NAIL', 'USD', { side: main(7000) })).join()).toMatch(/rủ bạn đang lỗ/);
+    const now = plays('HAIR', 'USD', { ads: 0 }).find((x) => x.key === 'now')!;
+    expect([now.worst.includes('Không chạy quảng cáo'), now.tasks.some((x) => x.key === 'ads')]).toEqual([true, false]);
+  });
+  it('a clinic\'s three give nothing away and promise nothing', () => {
+    const r = plays('DENTAL').filter((p) => p.kind === 'rush');
+    expect(JSON.stringify(r.map((p) => [p.title, p.head, p.sub, p.rules]))).not.toMatch(/miễn phí|\bfree\b|half price|\boff\b|tặng/i);
+  });
+  it('the owner takes the 7 days or leaves them; type 1 is never one of the three', () => {
+    const p = plays('NAIL'); const say = (o: object) => { const a = cleanAnswer(p, { choice: 'yes', name: 'Chị Hoa', first: 'try', keep: 'wait', ...o }, new Date()); return 'yes' in a ? a.yes.rush : null; };
+    expect(say({ rush: true })).toEqual(['now', 'duo', 'fix']);
+    expect(say({})).toEqual([]);
+    expect(() => cleanAnswer(p, { choice: 'yes', name: 'Chị Hoa', first: 'now', keep: 'wait' }, new Date())).toThrow(/khách mới/);
+    expect(cleanPlays({ group: 'NAIL', decision: { at: 'x', rush: ['now', 'x', 'card'], terms: {} } }, 'NAIL', 'USD').decision!.rush).toEqual(['now']);
+  });
+  it('during those 7 days the offer for new clients is not called late', () => {
+    const d = { rush: ['now'], first: 'try', keep: 'wait', card: false, by: 'Hoa', at: '2026-12-28T00:00:00Z' }; const today = new Date().toISOString().slice(0, 10);
+    expect(programsWaiting({ sent: true, decision: d, run: { now: { from: today, to: null }, wait: { from: today, to: null } } })).toBeNull();
+    expect(programsWaiting({ sent: true, decision: d, run: { now: { from: '2026-01-01', to: null }, wait: { from: today, to: null } } })?.kind).toBe('agreed');
+    expect(programsWaiting({ sent: true, decision: d, run: { wait: { from: today, to: null } } })?.kind).toBe('agreed');
+  });
+});
+
+describe('rt712 one polite voice', () => {
+  it('no slang, no "máy", no dish-counter word for a program — in every trade and both markets', () => {
+    // CEO 28/12: "sửa lại cho đúng văn phong". "món" stays only where food is meant.
+    const slang = /khỏi|giùm|không ưng|dặn quầy|tệ nhất|khách lạ|\bhay bỏ\b|(?<!điện thoại.*)\bmáy\b/i;
+    for (const t of TRADES) for (const cur of ['USD', 'VND']) {
+      const v = clientView(t, cur, { ...cfg(t, cur), sent: true }, autoRows(t, {}), null, '2026-12-28')!;
+      const all = [v.advice, ...plays(t, cur).flatMap((p) => [p.title, p.head, p.sub, p.why, p.worst, p.rules, p.say, ...p.tasks.map((x) => x.text)]), ...v.auto.flatMap((a) => [a.when, a.does])];
+      expect([t, all.filter((x) => slang.test(x))]).toEqual([t, []]);
+      if (!['RESTAURANT', 'FAST_FOOD', 'CAFE'].includes(t)) expect([t, all.filter((x) => /(^|\s)món(\s|$)/i.test(x) && !/món quà/i.test(x))]).toEqual([t, []]);
+      if (t === 'DENTAL') expect(all.filter((x) => /(^|\s)(tiệm|thợ)(\s|$)/i.test(x))).toEqual([]);
+      if (['RESTAURANT', 'FAST_FOOD', 'CAFE'].includes(t)) expect([t, all.filter((x) => /(^|\s)(tiệm|thợ)(\s|$)/i.test(x))]).toEqual([t, []]);
+    }
+  });
+});
+
+describe('rt712 one link, one trade', () => {
+  const HAIR = ['Women haircut', 'Root touch up', 'Balayage', 'Blowout'];
+  it('the menu says what the shop is', () => {
+    expect(menuTrade(HAIR)).toBe('HAIR');
+    expect(menuTrade(['Classic full set lashes', 'Lash fill 2 weeks', 'Brow lamination'])).toBe('LASH');
+    expect(menuTrade(['Gel manicure', 'Dip powder', 'Spa pedicure', 'Eyelash full set'])).toBe('NAIL');
+    expect(menuTrade(['Haircut', 'Gel manicure', 'Facial', 'Lash fill'])).toBeNull();
+    expect(menuTrade([])).toBeNull();
+  });
+  it('sure only when somebody chose it and the menu does not disagree, or a person confirmed', () => {
+    expect(tradeState('NAIL', false, [], null).sure).toBe(false);
+    expect(tradeState('NAIL', true, HAIR, null)).toMatchObject({ sure: false, menuSays: 'HAIR' });
+    expect(tradeState('NAIL', true, HAIR, 'NAIL')).toMatchObject({ sure: true, menuSays: null });
+    expect(tradeState('MASSAGE', true, ['Facial', 'Body scrub', 'Spa day'], null).sure).toBe(true);
+    expect(tradeState('SERVICE', false, [], null).options.map((o) => o.key)).toEqual(['DENTAL', 'SERVICE']);
+  });
+  it('the link names the shop\'s own trade and holds that one set only', () => {
+    const own: Record<string, RegExp> = { NAIL: /móng|ngón/, HAIR: /màu trên một lọn|nhuộm/, LASH: /nối mi/, DENTAL: /nha sĩ/ };
+    for (const t of TRADES) {
+      const v = clientView(t, 'USD', { ...cfg(t, 'USD'), sent: true }, autoRows(t, {}), null, '2026-12-28')!;
+      expect(v.advice.length).toBeGreaterThan(40);
+      for (const [k, re] of Object.entries(own)) if (k !== t) expect([t, k, re.test(JSON.stringify(v))]).toEqual([t, k, false]);
+    }
+  });
+});
+
+describe('rt712 service', () => {
+  const store = new Map<string, any>(); const audits: any[] = []; const alerts: any[] = [];
+  const k = (w: any) => `${w.tenantId_key.tenantId}:${w.tenantId_key.key}`;
+  const prisma: any = {
+    tenant: { update: async () => ({}), findUnique: async ({ where }: any) => ({ name: where.id, timezone: 'America/Chicago', market: where.id === 'vn' ? 'VN' : 'US', businessType: 'SALON' }) },
+    setting: {
+      findUnique: async ({ where }: any) => (store.has(k(where)) ? { value: store.get(k(where)) } : null),
+      findMany: async ({ where }: any) => [...store].filter(([key]) => where.key.in.some((x: string) => key === `${where.tenantId}:${x}`)).map(([key, value]) => ({ key: key.split(':')[1], value })),
+      upsert: async ({ where, create }: any) => { store.set(k(where), create.value); },
+      updateMany: async ({ where, data }: any) => { store.set(`${where.tenantId}:${where.key}`, data.value); },
+    },
+    service: { findMany: async ({ where }: any) => (where.tenantId === 'a' ? [{ name: 'Gel X full set', priceCents: 7000, durationMinutes: 75 }, { name: 'Classic manicure', priceCents: 2500, durationMinutes: 30 }] : []), findFirst: async () => null }, menuItem: { findMany: async () => [], findFirst: async () => null },
+    autopilotAsset: { findFirst: async ({ where }: any) => ({ url: `https://cdn.test/${where.tenantId}.jpg` }) },
+    auditLog: { create: async ({ data }: any) => { audits.push(data); } },
+    $executeRaw: async () => 1,
+    $transaction: async (fn: any) => fn(prisma),
+  };
+  const svc = new ProgramPlaysService(prisma, { alertTeam: async (...a: any[]) => { alerts.push(a); } } as any);
+  const team = (tenantId: string): any => ({ userId: 'u1', email: 'team@lumio', role: UserRole.SALON_ADMIN, tenantId, supportSession: { level: 'full' } });
+  const owner = (tenantId: string): any => ({ userId: 'o1', role: UserRole.SALON_ADMIN, tenantId });
+  const yes = { choice: 'yes', name: 'Chị Hoa', first: 'try', keep: 'wait', card: false, auto: true };
+  beforeEach(() => { store.clear(); audits.length = 0; alerts.length = 0; for (const t of ['a', 'b']) store.set(`${t}:industry`, { key: 'NAIL' }); });
+  const ready = async (t: string) => { await svc.save(team(t), { nums: { ...((await svc.getForUser(team(t))) as any).nums, main: { name: 'Set', cents: 7000, min: 75 }, side: { name: 'Side', cents: 2500, min: 45 } } }); await svc.send(team(t), true); };
+
+  it('only the Lumio team reads or writes it', async () => {
+    await expect(svc.getForUser(owner('a'))).rejects.toBeInstanceOf(ForbiddenException);
+    await expect(svc.save(owner('a'), {})).rejects.toBeInstanceOf(ForbiddenException);
+    await expect(svc.tick(owner('a'), {})).rejects.toBeInstanceOf(ForbiddenException);
+    await expect(svc.runPlay({ ...owner('a'), role: UserRole.STAFF }, {})).rejects.toBeInstanceOf(ForbiddenException);
+  });
+
+  it('the price comes from the menu, but nothing is sent before a person saved it', async () => {
+    const p: any = await svc.getForUser(team('a'));
+    expect(p.nums.main).toMatchObject({ name: 'Gel X full set', cents: 7000 });
+    await expect(svc.send(team('a'), true)).rejects.toBeInstanceOf(BadRequestException);
+    expect(await svc.viewForLink('a')).toBeNull();
+  });
+
+  it('save → send → the owner says yes → setup → run; the old table steps aside', async () => {
+    store.set('a:client_programs', { enabled: true, rows: [{ name: 'Old' }] });
+    const first: any = await svc.getForUser(team('a'));
+    await svc.save(team('a'), { nums: first.nums });
+    await svc.send(team('a'), true);
+    expect(store.get('a:client_programs').enabled).toBe(false);
+    await svc.answerFromLink('a', yes);
+    let p: any = await svc.getForUser(team('a'));
+    expect(p.stage).toBe('setup');
+    expect(alerts[0]).toEqual(['a', 'programs', expect.stringContaining('Làm thử một ngón'), 'Chị Hoa']);
+    await expect(svc.runPlay(team('a'), { play: 'try', on: true })).rejects.toThrow(/chưa xong/);
+    for (const t of p.plays.find((x: any) => x.key === 'try').tasks) await svc.tick(team('a'), { play: 'try', task: t.key, done: true });
+    p = await svc.runPlay(team('a'), { play: 'try', on: true });
+    expect(p.stage).toBe('running'); expect(p.run.try.day).toBe(1);
+    await expect(svc.tick(team('a'), { play: 'group', task: 'group', done: true })).rejects.toThrow(/chưa chốt/);
+    expect(audits.map((x) => x.action)).toEqual(expect.arrayContaining(['client_plays.saved', 'client_plays.sent', 'client_plays.agreed', 'client_plays.task_done', 'client_plays.started']));
+    expect(audits.every((x) => x.tenantId === 'a')).toBe(true);
+  });
+
+  it('one shop never sees or changes another', async () => {
+    await svc.save(team('a'), { nums: ((await svc.getForUser(team('a'))) as any).nums }); await svc.send(team('a'), true);
+    expect(await svc.viewForLink('b')).toBeNull();
+    await expect(svc.answerFromLink('b', yes)).rejects.toThrow(/không còn/);
+    await svc.answerFromLink('a', yes);
+    expect(((await svc.getForUser(team('b'))) as any).decision).toBeNull();
+    expect((await svc.viewForLink('a'))!.photo).toBe('https://cdn.test/a.jpg');
+    expect([...store.keys()].filter((x) => x.startsWith('b:'))).toEqual(['b:industry']);
+  });
+
+  it('a price changed after the yes asks again and cannot run; "Muốn đổi" keeps the yes', async () => {
+    const n = ((await svc.getForUser(team('a'))) as any).nums;
+    await svc.save(team('a'), { nums: n }); await svc.send(team('a'), true); await svc.answerFromLink('a', yes);
+    await svc.answerFromLink('a', { choice: 'ask', name: 'Chị Hoa', note: 'Quà $10 thôi' });
+    let p: any = await svc.getForUser(team('a'));
+    expect([p.stage, p.decision.first]).toEqual(['ask', 'try']);
+    p = await svc.save(team('a'), { nums: { ...n, gift: 1000 } });
+    expect([p.stage, p.ask, p.changed]).toEqual(['sent', null, ['wait']]);
+    expect((await svc.viewForLink('a'))!.changed).toBe(true);
+    await expect(svc.tick(team('a'), { play: 'wait', task: 'desk', done: true })).rejects.toThrow(/chốt lại/);
+  });
+
+  it('a shop that never chose a trade is not sent nail offers: a person says which trade first', async () => {
+    store.delete('a:industry');
+    expect(((await svc.getForUser(team('a'))) as any).tradeInfo.sure).toBe(false);
+    await expect(ready('a')).rejects.toThrow(/Xác nhận ngành/);
+    await svc.setTrade(team('a'), 'HAIR');
+    expect(store.get('a:industry')).toEqual({ key: 'HAIR' });
+    await ready('a');
+    const v: any = await svc.viewForLink('a');
+    expect([v.group, v.shopKind.vi]).toEqual(['HAIR', 'tiệm tóc']);
+    expect(JSON.stringify(v)).not.toMatch(/\bnails?\b|móng|ngón/i);
+    expect(audits.map((x) => x.action)).toContain('settings.industry_updated');
+    expect(store.get('b:industry')).toEqual({ key: 'NAIL' });
+    await expect(svc.setTrade(team('a'), 'RESTAURANT')).rejects.toThrow(/Cài đặt/);
+    await expect(svc.setTrade(owner('a'), 'NAIL')).rejects.toBeInstanceOf(ForbiddenException);
+  });
+
+  it('a shop that changes trade: the old offers, words and yes leave the link at once', async () => {
+    await ready('a'); await svc.answerFromLink('a', yes);
+    store.set('a:industry', { key: 'LASH' });
+    expect(await svc.viewForLink('a')).toBeNull();
+    const p: any = await svc.getForUser(team('a'));
+    expect([p.group, p.sent, p.decision]).toEqual(['LASH', false, null]);
+  });
+
+  it('while the client is looking, a save that would lose money is refused', async () => {
+    const n = ((await svc.getForUser(team('a'))) as any).nums;
+    await svc.save(team('a'), { nums: n }); await svc.send(team('a'), true);
+    await expect(svc.save(team('a'), { nums: { ...n, gift: 5000 } })).rejects.toThrow(/lỗ/);
+  });
+
+  it('a save cannot forge the owner\'s yes', async () => {
+    const p: any = await svc.save(team('a'), { nums: ((await svc.getForUser(team('a'))) as any).nums, sent: true, decision: { first: 'try', keep: 'wait', at: 'x', terms: {} }, run: { try: { from: '2026-01-01' } } });
+    expect([p.sent, p.decision, p.run]).toEqual([false, null, {}]);
+  });
+});
+
+describe('rt712 the team is told', () => {
+  it('the notice opens the programs page and "Hôm nay" lists it until it runs', () => {
+    expect(linkFor('programs')).toBe('/salon/marketing/programs');
+    const d = { first: 'try', keep: 'wait', card: false, by: 'Hoa', at: '2026-12-28T00:00:00Z' };
+    expect(programsWaiting({ sent: true, decision: d, run: {} })?.kind).toBe('agreed');
+    expect(programsWaiting({ sent: true, decision: d, run: { try: { from: 'x' }, wait: { from: 'x' } } })).toBeNull();
+    expect(programsWaiting({ sent: true, ask: { note: 'đổi', by: 'Hoa', at: 'x' } })?.kind).toBe('ask');
+    expect(programsWaiting(null)).toBeNull();
+  });
+});

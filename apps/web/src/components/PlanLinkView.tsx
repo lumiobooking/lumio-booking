@@ -33,6 +33,8 @@ import { ind } from '../lib/ui-industry';
 import { byDayOf, countsOf, dayKeyAsDate, dayKeyIn, monthCells, openingMonthWithIdeas, shiftYm, type PlanStatus } from '../lib/plan-link';
 import { NAME_KEY, PostReviewDetail, PostThumb, type PlanIdea, type ReviewApi, type ReviewFeed, type ReviewPost } from './PostReview';
 import { TrendSamples } from './TrendSamples';
+import { OwnerPlays } from './plays/OwnerPlays';
+import type { OwnerPlaysView } from './plays/play-ui';
 import { AdsProposal, type AdsProposalView } from './AdsProposal';
 import { adsMoney } from '../lib/ads-estimate';
 
@@ -105,10 +107,11 @@ export function PlanLinkView({ api, vi, langToggle }: { api: ReviewApi; vi: bool
   // rt562: the client-programs table — shown only when the team switched it on.
   type Programs = { title: string; intro: string; rows: { name: string; offer: string; why: string }[] };
   const [programs, setPrograms] = useState<Programs | null>(null);
+  const [plays, setPlays] = useState<OwnerPlaysView | null>(null); // rt712: the two kinds of programs, to pick and confirm
   useEffect(() => {
     if (!api.programsView) return;
     let live = true;
-    api.programsView().then((r) => { if (live) setPrograms(r?.programs ?? null); }).catch(() => undefined);
+    api.programsView().then((r) => { if (live) { setPrograms(r?.programs ?? null); setPlays(r?.plays ?? null); } }).catch(() => undefined);
     return () => { live = false; };
   }, [api]);
   /** Asking who is approving: once per device, then remembered. */
@@ -283,7 +286,7 @@ export function PlanLinkView({ api, vi, langToggle }: { api: ReviewApi; vi: bool
   };
 
   // ---------------------------------------------------------------- header
-  const shownTabs = TABS.filter((k) => (k === 'ads' ? !!ads : k === 'growth' ? !!api.growth : k === 'programs' ? !!programs : k === 'send' ? !!api.media : true));
+  const shownTabs = TABS.filter((k) => (k === 'ads' ? !!ads : k === 'growth' ? !!api.growth : k === 'programs' ? !!programs || !!plays : k === 'send' ? !!api.media : true));
   const header = (
     <div style={{ background: PAPER, borderBottom: `1px solid ${LINE}` }}>
       {/* rt492: a letterhead, like the document — who made it, for which salon. */}
@@ -343,6 +346,7 @@ export function PlanLinkView({ api, vi, langToggle }: { api: ReviewApi; vi: bool
                   style={{ minHeight: 46, padding: 0, border: 0, borderBottom: `2px solid ${on ? INK : 'transparent'}`, marginBottom: -1, background: 'transparent', color: on ? INK : SOFT, font: 'inherit', fontSize: 15, fontWeight: on ? 700 : 500, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 6, whiteSpace: 'nowrap' }}>
                   {tabLabel(k)}
                   {n > 0 && <span style={{ fontSize: 12, fontWeight: 700, color: D.bad, fontVariantNumeric: 'tabular-nums' }}>{n}</span>}
+                  {k === 'programs' && plays && (!plays.decision || plays.changed) && <span style={{ fontSize: 12, fontWeight: 600, color: D.warn }}>{T('· chờ chốt', '· to confirm')}</span>}
                   {k === 'ads' && ads && !ads.decision && <span style={{ fontSize: 12, fontWeight: 600, color: D.warn }}>{T('· mới', '· new')}</span>}
                 </button>
               );
@@ -672,7 +676,11 @@ export function PlanLinkView({ api, vi, langToggle }: { api: ReviewApi; vi: bool
         {tab === 'growth' && api.growth && (
           <GrowthBook load={api.growth} bare loadVisibility={api.visibility} loadReport={api.report} loadEval={api.evalView} approvePlan={api.approvePlan} />
         )}
-        {tab === 'programs' && programs && (
+        {tab === 'programs' && plays && (
+          <OwnerPlays view={plays} vi={vi} phone={phone} withName={withName}
+            onAnswer={async (a, name) => { const r = await api.programsAnswer!(a, name); setPlays(r.plays); }} />
+        )}
+        {tab === 'programs' && !plays && programs && (
           <div style={{ background: PAPER, border: `1px solid ${LINE}`, borderRadius: 3, padding: phone ? '18px 16px' : '28px 32px' }}>
             <h2 style={{ margin: 0, fontFamily: serif, fontSize: phone ? 22 : 26, fontWeight: 600 }}>{programs.title}</h2>
             {programs.intro && <p style={{ margin: '8px 0 18px', color: SOFT, fontSize: 15, lineHeight: 1.6, maxWidth: 720 }}>{programs.intro}</p>}

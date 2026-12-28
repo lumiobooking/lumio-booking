@@ -9,6 +9,7 @@ import { PostReviewService } from './post-review.service';
 import { TrendPicksService } from './trends/trend-picks.service';
 import { AdsProposalService } from './ads-proposal.service';
 import { ClientProgramsService } from './client-programs.service';
+import { ProgramPlaysService } from './program-plays.service';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { Caps } from '../auth/decorators/caps.decorator';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
@@ -41,6 +42,7 @@ export class ContentController {
     @Optional() private readonly picks?: TrendPicksService,
     @Optional() private readonly ads?: AdsProposalService,
     @Optional() private readonly programs?: ClientProgramsService,
+    @Optional() private readonly plays?: ProgramPlaysService,
   ) {}
 
   // ---- the salon's approval screen (the logged-in door) --------------------
@@ -571,6 +573,33 @@ export class ContentController {
     if (!this.programs) throw new BadRequestException('Not available');
     return this.programs.saveForUser(user, body);
   }
+
+  // ---- rt712: the two kinds of programs (team only; the service refuses everyone else) ----
+  private playsOr(): ProgramPlaysService { if (!this.plays) throw new BadRequestException('Not available'); return this.plays; }
+
+  @Caps('marketing')
+  @Get('programs')
+  programPlays(@CurrentUser() user: AuthenticatedUser) { return this.playsOr().getForUser(user); }
+
+  @Caps('marketing')
+  @Patch('programs')
+  saveProgramPlays(@CurrentUser() user: AuthenticatedUser, @Body() body: Record<string, unknown>) { return this.playsOr().save(user, body); }
+
+  @Caps('marketing')
+  @Post('programs/send')
+  sendProgramPlays(@CurrentUser() user: AuthenticatedUser, @Body() body: { on?: unknown }) { return this.playsOr().send(user, body?.on === true); }
+
+  @Caps('marketing')
+  @Post('programs/trade')
+  programTrade(@CurrentUser() user: AuthenticatedUser, @Body() body: { trade?: unknown }) { return this.playsOr().setTrade(user, body?.trade); }
+
+  @Caps('marketing')
+  @Post('programs/tick')
+  tickProgramPlay(@CurrentUser() user: AuthenticatedUser, @Body() body: Record<string, unknown>) { return this.playsOr().tick(user, body ?? {}); }
+
+  @Caps('marketing')
+  @Post('programs/run')
+  runProgramPlay(@CurrentUser() user: AuthenticatedUser, @Body() body: Record<string, unknown>) { return this.playsOr().runPlay(user, body ?? {}); }
 
   @Get('trend-picks')
   trendPicks(@CurrentUser() user: AuthenticatedUser) {

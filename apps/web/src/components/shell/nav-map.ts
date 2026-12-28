@@ -119,6 +119,8 @@ const S = {
   marketingReport: { href: '/salon/marketing/monthly', label: 'Marketing report', icon: 'chart', tabKey: 'navt.marketingReport' },
   // rt530: "Hôm nay" — every job due today for this salon, each one a link to where it is done. Lumio team only.
   marketingToday: { href: '/salon/marketing/today', label: 'Today', icon: 'clock', team: true },
+  // rt712: the two kinds of programs — understand, send on the client's link, set up. Lumio team only.
+  marketingPrograms: { href: '/salon/marketing/programs', label: 'Client programs', icon: 'award', team: true },
   ai: { href: '/salon/ai', label: 'AI brain', icon: 'brain', tabKey: 'navt.brain' },
   messenger: { href: '/salon/messenger', label: 'Messenger bot', icon: 'bot', tabKey: 'navt.messenger' },
   voice: { href: '/salon/voice', label: 'AI Hotline', icon: 'headset', tabKey: 'navt.hotline' },
@@ -183,6 +185,7 @@ export const GROUPS: NavGroup[] = [
     // rt530: six entries a specialist uses every day, then the set-once setup.
     // Same screens as before — only gathered (old links still open).
     S.marketingToday,
+    S.marketingPrograms,
     hub('navh.posts', 'Content calendar', [S.content, S.approvePosts]),
     S.sendMedia,
     S.officeLibrary,
@@ -243,7 +246,7 @@ export const SECTIONS: Section[] = [
   { id: 'catalog', vi: 'Dịch vụ & Thợ', en: 'Services & team', viDesc: 'Menu, sản phẩm, đội thợ', enDesc: 'Menu, products, team', icon: 'nailPolish',
     hrefs: ['/salon/services', '/salon/products', '/salon/staff'] },
   { id: 'growth', vi: 'Marketing & AI', en: 'Marketing & AI', viDesc: 'Kéo khách mới, giữ khách cũ', enDesc: 'Win and keep clients', icon: 'megaphone',
-    hrefs: ['/salon/marketing/today', '/salon/content', '/salon/media', '/salon/office/library', '/salon/marketing', '/salon/office/ads', '/salon/office/growth', '/salon/channels'] },
+    hrefs: ['/salon/marketing/today', '/salon/marketing/programs', '/salon/content', '/salon/media', '/salon/office/library', '/salon/marketing', '/salon/office/ads', '/salon/office/growth', '/salon/channels'] },
   { id: 'finance', vi: 'Tài chính', en: 'Finance', viDesc: 'Báo cáo, thu chi, lương', enDesc: 'Reports, money in & out, pay', icon: 'wallet',
     hrefs: ['/salon/reports', '/salon/finance', '/salon/payroll'] },
   { id: 'account', vi: 'Cài đặt', en: 'Settings', viDesc: 'Làm một lần, ít khi quay lại', enDesc: 'Set once, rarely revisited', icon: 'cog',

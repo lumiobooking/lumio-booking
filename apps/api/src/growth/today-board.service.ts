@@ -22,6 +22,17 @@ const DAY = 86_400_000;
  * team). Reads each salon's own rows, always filtered by that salon's id;
  * decides nothing itself (see ./today-board).
  */
+/** The owner asked for a change, or agreed to a program the team has not started. */
+export function programsWaiting(v: Row): TodayFacts['programs'] {
+  if (v?.sent !== true) return null;
+  if (v.ask?.note && v.ask.at) return { kind: 'ask', by: String(v.ask.by ?? 'Tiệm'), at: String(v.ask.at), note: String(v.ask.note) };
+  const d = v.decision; if (!d?.at) return null;
+  // rt713: the first 7 days run alone; the offer for new clients starts after them, so it is not late yet
+  const rush: string[] = Array.isArray(d.rush) ? d.rush : [];
+  const inWeek = rush.some((k) => { const r = v.run?.[k]; return r?.from && !r.to && Date.now() - Date.parse(`${r.from}T00:00:00Z`) < 8 * 86_400_000; });
+  return [...rush, inWeek ? null : d.first, d.keep, d.card ? 'card' : null].some((k) => k && !v.run?.[k]) ? { kind: 'agreed', by: String(d.by ?? 'Tiệm'), at: String(d.at), note: '' } : null;
+}
+
 @Injectable()
 export class TodayBoardService {
   constructor(
@@ -80,6 +91,9 @@ export class TodayBoardService {
         f.ideaChanges.push({ day, topic: String(e.topic ?? ''), note: String(c.note ?? ''), by: String(c.by ?? 'Tiệm'), at: String(c.at) });
       }
     }
+    // rt712: the owner answered about the programs on the plan link and nothing is set up yet
+    const plays: Row = await this.db.setting.findUnique({ where: { tenantId_key: { tenantId, key: 'client_plays' } }, select: { value: true } }).catch(() => null);
+    f.programs = programsWaiting(plays?.value);
     f.failed = failed.map((p: Row) => ({ id: p.id, preview: p.message, error: p.lastError ?? null, scheduledAt: iso(p.scheduledAt) ?? '' }));
     // rt710: a draft is a post nobody approved. Its hour gone by → it did not go out; within a day → now; else → still to finish
     const row = (p: Row) => ({ id: p.id, preview: p.message, stage: p.stage, scheduledAt: iso(p.scheduledAt) ?? '' });

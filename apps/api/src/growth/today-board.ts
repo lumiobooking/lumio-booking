@@ -58,6 +58,8 @@ export interface TodayFacts {
   planned14: number;
   tasks: { id: string; title: string; due: string | null; owner: string }[];
   steps: { key: string; name: string; work: string; when: string; status: string }[];
+  /** rt712: the owner's answer about the programs, not acted on yet. */
+  programs?: { kind: 'ask' | 'agreed'; by: string; at: string; note: string } | null;
 }
 
 export const emptyFacts = (): TodayFacts => ({
@@ -114,6 +116,12 @@ export function buildToday(f: TodayFacts, now: Date, tz: string, done: Record<st
     detail: `${short(c.by, 30)}: ${quote(c.note, 160)} · Sửa ý tưởng trong Lịch content, khách thấy ngay trên link.`,
     source: `Link kế hoạch · ${ago(c.at, now)}`,
     href: `/salon/content?tab=queue&day=${c.day}`, at: c.at, canDone: false,
+  });
+  if (f.programs) push({
+    key: `programs:${f.programs.kind}:${f.programs.at}`, level: 'now', kind: 'request',
+    title: f.programs.kind === 'ask' ? 'Khách muốn điều chỉnh chương trình' : 'Khách đã chốt chương trình, cần cài đặt',
+    detail: f.programs.kind === 'ask' ? `${short(f.programs.by, 30)}: ${quote(f.programs.note, 160)}` : `${short(f.programs.by, 30)} đã chốt. Mở mục Triển khai, hoàn tất các việc rồi bắt đầu chạy.`,
+    source: `Link kế hoạch · ${ago(f.programs.at, now)}`, href: '/salon/marketing/programs', at: f.programs.at, canDone: false,
   });
   for (const p of f.failed) push({
     key: `failed:${p.id}`, level: 'now', kind: 'failed',

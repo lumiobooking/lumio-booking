@@ -567,8 +567,11 @@ export function chosenKeys(d: PlayDecision | null): string[] {
 }
 /** Agreed plays whose words changed since: they need a new yes. */
 export function changedSince(plays: Play[], d: PlayDecision | null): string[] {
-  return chosenKeys(d).filter((k) => { const p = plays.find((x) => x.key === k); return !p || (d!.terms[k] ?? '') !== termsOf(p); });
+  return chosenKeys(d).filter((k) => { const p = plays.find((x) => x.key === k); return !p || sameWords(d!.terms[k] ?? '') !== sameWords(termsOf(p)); });
 }
+/** rt735: "hàng xóm" is now said "khu vực". Same offer, same numbers, so a yes given to the old word still stands. */
+const sameWords = (s: string): string => s.toLowerCase().replace(/mã qr hàng xóm dán trước/g, 'mã qr thành viên khu vực đặt trước').replace(/hàng xóm gãy móng, ghé sửa/g, 'thành viên khu vực gãy móng, sửa')
+  .replace(/thành viên khu vực|khách khu vực|cư dân khu vực|khách hàng xóm|hàng xóm/g, 'khu vực');
 
 /** The owner's answer, checked against what is really on the page. Throws a sentence to show. */
 export function cleanAnswer(plays: Play[], raw: unknown, now: Date): { yes: PlayDecision } | { ask: PlayAsk } {

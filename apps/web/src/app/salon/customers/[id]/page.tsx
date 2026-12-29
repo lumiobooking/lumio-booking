@@ -270,9 +270,9 @@ function Inner() {
                 )}
                 {Object.entries(c.industryFields ?? {}).filter(([k, v]) => !/allerg|health|medical|contra/i.test(k) && String(v).trim()).slice(0, 3).map(([k, v]) => <Chip key={k} k={fieldLabel(k, vi)} v={String(v)} />)}
                 <Chip k={L('Sinh nhật', 'Birthday')} v={c.birthDate ? fmtD(c.birthDate) : '—'} />
-                {c.neighborAt && <Chip k={L('Hạng', 'Tier')} v={`${L('Khách hàng xóm', 'Neighbor')}${c.neighborZip ? ` · ${c.neighborZip}` : ''}`} />}
+                {c.neighborAt && <Chip k={L('Hạng', 'Tier')} v={`${L('Khách khu vực', 'Neighbor')}${c.neighborZip ? ` · ${c.neighborZip}` : ''}`} />}
               </div>
-              <button type="button" style={{ ...linkBtn, marginTop: 8, minHeight: 32 }} onClick={async () => { try { await apiFetch(`/customers/${id}`, { method: 'PATCH', token, body: { neighbor: !c.neighborAt } }); await load(); } catch (e) { setError(e instanceof Error ? e.message : 'Failed'); } }}>{c.neighborAt ? L('Bỏ khỏi khách hàng xóm', 'Remove from neighbors') : L('Thêm vào khách hàng xóm', 'Mark as a neighbor')}</button>
+              <button type="button" style={{ ...linkBtn, marginTop: 8, minHeight: 32 }} onClick={async () => { try { await apiFetch(`/customers/${id}`, { method: 'PATCH', token, body: { neighbor: !c.neighborAt } }); await load(); } catch (e) { setError(e instanceof Error ? e.message : 'Failed'); } }}>{c.neighborAt ? L('Bỏ khỏi khách khu vực', 'Remove from neighbors') : L('Thêm vào khách khu vực', 'Mark as a neighbor')}</button>
               {warn.length > 0
                 ? warn.map(([k, v]) => <div key={k} style={{ marginTop: 10, padding: '8px 10px', borderRadius: 10, background: 'rgba(234,179,8,.12)', border: '1px solid rgba(234,179,8,.35)', fontSize: 13, color: 'var(--ink-warn)' }}>⚠ {fieldLabel(k, vi)}: {String(v)}</div>)
                 : <div style={{ marginTop: 10, fontSize: 13, ...muted }}>⚠ {L('Dị ứng: chưa ghi', 'Allergies: not noted')}</div>}

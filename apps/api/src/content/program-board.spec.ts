@@ -1,6 +1,6 @@
 import { BadRequestException, ForbiddenException } from '@nestjs/common';
 import { UserRole } from '@prisma/client';
-import { autoConfig, autoRows, blockers, buildPlays, changedSince, cleanAnswer, cleanPlays, clientView, playGroup, type PlaysConfig } from './program-plays';
+import { autoConfig, autoRows, blockers, buildPlays, changedSince, cleanAnswer, cleanPlays, clientView, playGroup, termsOf, type PlaysConfig } from './program-plays';
 import { boardStates, boardWaiting, eventAsk, mothersDay, startLevels, visitPatch, visitTiers } from './program-board';
 import { ProgramPlaysService } from './program-plays.service';
 import { programsWaiting } from '../growth/today-board.service';
@@ -26,7 +26,7 @@ describe('rt722 the nail program in four parts', () => {
     expect([1, 2, 3, 4].map((n) => p.filter((x) => x.board!.part === n).length)).toEqual([5, 8, 13, 8]);
     expect(p.filter((x) => x.board!.part === 1).map((x) => x.key)).toEqual(['hood', 'dbl', 'fix', 'wait', 'hqr']);
     expect(p.filter((x) => x.board!.part === 2).map((x) => x.key)).toEqual(['gain', 'trio', 'soon', 'off', 'art', 'duo', 'try1', 'redo']);
-    expect(p.filter((x) => x.board!.part === 1).map((x) => x.title)).toEqual(['Đăng ký hàng xóm, tặng $5', 'Hàng xóm được điểm gấp đôi', 'Hàng xóm gãy móng, ghé sửa miễn phí', 'Có giờ trống, hàng xóm được báo trước', 'Mã QR hàng xóm dán trước tiệm']);
+    expect(p.filter((x) => x.board!.part === 1).map((x) => x.title)).toEqual(['Đăng ký thành viên khu vực, tặng $5', 'Thành viên khu vực được điểm gấp đôi', 'Thành viên khu vực gãy móng, sửa miễn phí', 'Có giờ trống, thành viên khu vực được báo trước', 'Mã QR thành viên khu vực đặt trước tiệm']);
     expect(p.filter((x) => x.board!.span).map((x) => [x.key, x.board!.span!.from.slice(5), x.board!.span!.to.slice(5)])).toEqual([['evChrome', '01-04', '01-14'], ['evHeart', '02-01', '02-13'], ['evMom', '04-26', '05-08'], ['evToes', '06-01', '06-15'], ['evGlow', '10-18', '10-31']]);
     expect(p.every((x) => x.worst && x.rules && x.say && x.head && x.title.length <= 80 && x.head.length <= 70 && x.rules.length <= 320)).toBe(true);
   });
@@ -66,6 +66,12 @@ describe('rt722 the nail program in four parts', () => {
     }
     // words written for the older set of another trade are not carried onto the board
     expect(cleanPlays({ group: 'SPA', text: { long: { title: 'Trả 60, tận hưởng 90' } }, off: ['long'] }, 'SPA', 'USD')).toMatchObject({ board: true, text: {}, off: [] });
+  });
+  it('rt735 "hàng xóm" is said "khu vực" now: a yes given to the old words still stands, a moved number does not', () => {
+    const p = buildPlays('NAIL', 'USD', cleanPlays({ nums: { main: { name: 'x', cents: 6000, min: 60 } } }, 'NAIL', 'USD').nums, {}, { board: true, today: '2026-12-29' }); expect(JSON.stringify(p)).not.toMatch(/hàng xóm/i);
+    const old = (t: string) => t.replace('Mã QR thành viên khu vực đặt trước', 'Mã QR hàng xóm dán trước').replace('Thành viên khu vực gãy móng, sửa miễn phí', 'Hàng xóm gãy móng, ghé sửa miễn phí').replace(/Khách khu vực/g, 'Khách hàng xóm').replace(/Thành viên khu vực/g, 'Hàng xóm').replace(/thành viên khu vực/g, 'hàng xóm');
+    const picks = ['hood', 'dbl', 'fix', 'wait', 'hqr']; const terms = Object.fromEntries(picks.map((k) => [k, old(termsOf(p.find((x) => x.key === k)!))])); expect(Object.values(terms).every((t) => /hàng xóm/i.test(t))).toBe(true);
+    const d: any = { picks, rush: [], first: null, keep: null, card: false, terms }; expect(changedSince(p, d)).toEqual([]); expect(changedSince(p, { ...d, terms: { ...terms, hood: terms.hood.replace('$5', '$10') } })).toEqual(['hood']);
   });
   it('the owner\'s yes holds the ticked lines and those always there; an old page is asked to reload', () => {
     const p = board(); const say = (o: object) => cleanAnswer(p, { choice: 'yes', name: 'Chị Hoa', ...o }, new Date());

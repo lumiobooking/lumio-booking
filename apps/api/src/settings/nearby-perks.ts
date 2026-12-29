@@ -9,7 +9,7 @@ import { isBeauty, kitOf, type BeautyKey } from './trade-kit';
 export const NEARBY_PERKS_KEY = 'nearby_perks';
 export interface NearbyPerks {
   /**
-   * rt728: "khách hàng xóm" — people who live or work in these postal codes join once. No codes = one tick
+   * rt728: "khách khu vực" — people who live or work in these postal codes join once. No codes = one tick
    * (Vietnam). `welcome`: points after the first visit since joining; `double`: twice the points on every bill.
    */
   hood: { enabled: boolean; zips: string[]; welcome: number; double: boolean };

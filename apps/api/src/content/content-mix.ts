@@ -265,7 +265,7 @@ export function mapJob(week: number): { kind: JobKind; text: Txt; why: Txt } {
  */
 const LONG_GAME: { text: (t: Txt) => Txt; why: Txt }[] = [
   {
-    text: () => bi('Bắt tay 1 tiệm hàng xóm không cạnh tranh — đổi voucher cho khách của nhau',
+    text: () => bi('Bắt tay 1 cửa hàng lân cận không cạnh tranh — đổi voucher cho khách của nhau',
       'Team up with one neighbouring shop you do not compete with — swap vouchers for each other’s customers'),
     why: bi('Tiệm tóc, spa, quán cà phê cùng dãy đã có sẵn đúng tệp khách của mình và không giành khách với mình. Đây là kênh khách mới rẻ nhất, và không ai mua đứt được nó',
       'The hair place, the spa, the coffee shop on the same block already have your customers and are not competing for them. Cheapest new-customer channel there is, and nobody can outbid you for it'),

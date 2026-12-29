@@ -14,7 +14,7 @@ export type HouseOffers = Record<string, HouseOffer>;
 const DAY = /^\d{4}-\d{2}-\d{2}$/; const text = (v: unknown, max: number) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, max); const day = (v: unknown) => (typeof v === 'string' && DAY.test(v) ? v : null);
 export function cleanHouse(raw: unknown): HouseOffers {
   const out: HouseOffers = {}; if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return out;
-  for (const [k, v] of Object.entries(raw as Record<string, Record<string, unknown> | null>).slice(0, 40)) { const title = text(v?.title, 90); if (/^h[a-z]{2,14}$/.test(k) && title) out[k] = { title, sub: text(v?.sub, 200), from: day(v?.from), to: day(v?.to) }; }
+  for (const [k, v] of Object.entries(raw as Record<string, Record<string, unknown> | null>).slice(0, 40)) { const title = text(v?.title, 90).replace('Hàng xóm được mời', 'Cư dân khu vực được mời'); if (/^h[a-z]{2,14}$/.test(k) && title) out[k] = { title, sub: text(v?.sub, 200), from: day(v?.from), to: day(v?.to) }; }
   return out;
 }
 /** What clients may read today. No keys, no dates: only the words. */

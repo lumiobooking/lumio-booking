@@ -80,7 +80,7 @@ function ClientApp() {
 /** rt728 — the sheet for the window: in the clients' language, with only what this salon has switched on. */
 function NeighborSheet({ v, L, card }: { v: NonNullable<View['neighbor']> & { name: string }; L: (v: string, e: string) => string; card: CSSProperties }) {
   const cvi = v.ask === 'tick'; const T = (a: string, b: string) => (cvi ? a : b);
-  const perks = neighborPerks({ ...v, worthCents: 0 }, () => '', cvi); const head = T('Bạn sống hoặc làm gần đây?', 'Live or work nearby?'); const call = T('Quét mã, đặt lịch và đăng ký khách hàng xóm', 'Scan to book and join as a neighbor');
+  const perks = neighborPerks({ ...v, worthCents: 0 }, () => '', cvi); const head = T('Bạn sống hoặc làm gần đây?', 'Live or work nearby?'); const call = T('Quét mã, đặt lịch và đăng ký thành viên khu vực', 'Scan to book and join as a neighbor');
   const print = () => {
     const esc = (x: string) => x.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c] as string));
     const w = window.open('', '_blank'); if (!w) return;
@@ -99,7 +99,7 @@ function NeighborSheet({ v, L, card }: { v: NonNullable<View['neighbor']> & { na
         <button type="button" style={btn} onClick={print}>{L('In tờ dán cửa', 'Print the window sheet')}</button>
       </div>
       <div style={{ ...card, alignContent: 'start' }}>
-        <div style={{ fontSize: 16, fontWeight: 600 }}>{L('Khách hàng xóm', 'Neighbors')}</div>
+        <div style={{ fontSize: 16, fontWeight: 600 }}>{L('Khách khu vực', 'Neighbors')}</div>
         <div><div style={{ fontSize: 32, fontWeight: 600 }}>{v.count}</div><div style={{ fontSize: 13, color: 'var(--c94a3b8)' }}>{L('khách đã đăng ký', 'clients have joined')}</div></div>
         <div style={{ fontSize: 14, lineHeight: 1.5 }}>{L('Dán ở cửa kính và quầy. Có thể gửi thêm cho văn phòng, chung cư, cửa hàng bên cạnh. Lịch đặt từ mã này được ghi nguồn “neighbor”.', 'Put it on the window and at the counter, and share it with offices, apartments and shops next door. Bookings from this code are marked “neighbor”.')}</div>
       </div>

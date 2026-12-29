@@ -319,7 +319,7 @@ export default function CustomerAccountPage() {
   );
 }
 
-/** rt728 — "Khách hàng xóm": what a neighbour gets here; not one yet → join with a postal code, or one tap where nobody knows theirs. */
+/** rt728 — "Khách khu vực": what a neighbour gets here; not one yet → join with a postal code, or one tap where nobody knows theirs. */
 function NeighborCard({ n, slug, token, accent, L, vi, money, onJoined }: { n: NeighborDeal; slug: string; token: string; accent: string; L: (v: string, e: string) => string; vi: boolean; money: (c: number) => string; onJoined: () => void }) {
   const [zip, setZip] = useState(''); const [busy, setBusy] = useState(false); const [note, setNote] = useState('');
   const join = async () => {
@@ -332,9 +332,9 @@ function NeighborCard({ n, slug, token, accent, L, vi, money, onJoined }: { n: N
     finally { setBusy(false); }
   };
   return (
-    <Section title={L('Khách hàng xóm', 'Neighbors')}>
+    <Section title={L('Khách khu vực', 'Neighbors')}>
       <div style={{ ...card, padding: '16px 18px', display: 'grid', gap: 10, border: `1px solid ${n.member ? accent : LINE}` }}>
-        <div style={{ color: INK, fontSize: 18, fontWeight: 600, lineHeight: 1.35 }}>{n.member ? L('Bạn là khách hàng xóm của tiệm', 'You are our neighbor') : L('Bạn sống hoặc làm gần tiệm?', 'Live or work nearby?')}</div>
+        <div style={{ color: INK, fontSize: 18, fontWeight: 600, lineHeight: 1.35 }}>{n.member ? L('Bạn là thành viên khu vực của tiệm', 'You are our neighbor') : L('Bạn sống hoặc làm gần tiệm?', 'Live or work nearby?')}</div>
         <div style={{ display: 'grid', gap: 4 }}>{neighborPerks(n, money, vi).map((x) => <div key={x} style={{ display: 'flex', gap: 8, color: INK, fontSize: 15, lineHeight: 1.45 }}><span aria-hidden style={{ color: accent, fontWeight: 600 }}>✓</span><span>{x}</span></div>)}</div>
         {!n.member && (
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>

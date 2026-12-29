@@ -496,7 +496,7 @@ export class ProgramPlaysService {
       // off = nobody can join and nothing is given; who joined stays on file for the day it comes back
       if (!on) { await need(set).updateNearbyPerks(user, { hood: { enabled: false } }); return; }
       const l = await need(set).getLoyaltySettings(tenantId);
-      if (!l.enabled) throw new BadRequestException('Quà hàng xóm được cộng bằng điểm. Vui lòng bật tích điểm trước.');
+      if (!l.enabled) throw new BadRequestException('Quà thành viên khu vực được cộng bằng điểm. Vui lòng bật tích điểm trước.');
       const { zips, tick } = await this.hoodOf(tenantId);
       if (!zips.length && !tick) throw new BadRequestException('Chưa có mã vùng quanh tiệm. Vui lòng nhập ở mục "Nội dung", phần "Mức ưu đãi".');
       await need(set).updateNearbyPerks(user, { hood: { enabled: true, zips, welcome: pointsFor(v.hood, l.redeemCentsPerPoint) } });
@@ -535,7 +535,7 @@ export class ProgramPlaysService {
     const near = String(t?.nearbyZips ?? '').split(/[\s,;]+/); const own = t?.postalCode || parseAddress(extra?.address, (t?.market ?? 'US') as never)?.postalCode;
     return { zips: cleanZips([own ?? '', ...near]), tick: false, saved: false };
   }
-  private async needHood(tenantId: string) { if (!(await this.settings?.getNearbyPerks(tenantId))?.hood.enabled) throw new BadRequestException('Vui lòng bật "Đăng ký hàng xóm" trước.'); }
+  private async needHood(tenantId: string) { if (!(await this.settings?.getNearbyPerks(tenantId))?.hood.enabled) throw new BadRequestException('Vui lòng bật "Đăng ký thành viên khu vực" trước.'); }
   /** The team writes the codes around the shop. */
   async setHoodZips(user: AuthenticatedUser, body: { zips?: unknown }) {
     const tenantId = this.team(user); const s = await this.shop(tenantId); this.needGroup(s); const zips = cleanZips(body?.zips);

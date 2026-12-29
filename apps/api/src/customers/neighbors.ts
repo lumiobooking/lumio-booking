@@ -1,5 +1,5 @@
 /**
- * rt728 — "KHÁCH HÀNG XÓM". A client who lives or works near the salon joins
+ * rt728 — "KHÁCH KHU VỰC". A client who lives or works near the salon joins
  * once with a ZIP / postal code (in countries where people do not know theirs:
  * with one tick) and is a neighbour from then on. Their perks are read from
  * the salon's own setting (settings/nearby-perks.ts); membership is on the

@@ -14,6 +14,8 @@ import { evidenceForDay, autoDone, type AutoKey, type PostEvidence } from './aut
 import { buildCampaignSpec } from './campaign-spec';
 import { buildSignalProfile, signalsToPrompt, SignalProfile } from './content-signals';
 import { applyCapToOffer, buildRevenueProfile, revenueToPrompt, RevenueProfile } from './revenue-signals';
+import { isWashHouse } from '../common/wash-house';
+import { originalText } from '../google-reviews/reply-language';
 import { regionEvents, eventsToPrompt, type ResolvedRegion, type DatedEvent } from './region-events';
 import { resolveShopLocation, type ResolvedShopLocation } from './shop-location';
 import { trendLinks, trendLinksToPrompt } from './trend-sources';
@@ -97,7 +99,7 @@ import { buildPromoStrategy, strategyApplies, strategyToPrompt, type PromoStrate
 import { fetchCensus, describeArea, normaliseZips, type CensusResult } from './census';
 import { fetchAreaAudience, type AreaAudience } from './census-audience';
 import { buildMarketPlan } from './market-target';
-import { leadTime, cpaCeiling, budgetPlan, runWindow, adAudiences } from './ads-plan';
+import { leadTime, cpaCeiling, budgetPlan, startBudget, runWindow, adAudiences } from './ads-plan';
 import { adsCalendar } from './ads-calendar';
 import { adsReceipt, type AdsReceipt } from './ads-receipt';
 import { adsPitch, type AdsPitch } from './ads-pitch';
@@ -326,16 +328,21 @@ export class ContentService {
     // first, enum last. An unknown or empty value falls back to the enum, so
     // this can never make the industry worse than it was — only sharper.
     const declaredTrade = String((profileRow?.value as { trade?: string } | null)?.trade ?? '').toUpperCase();
-    const industry = knownTrades().includes(declaredTrade)
+    const filed = knownTrades().includes(declaredTrade)
       ? declaredTrade
       : String((tenant as { businessType?: string } | null)?.businessType ?? 'SALON');
+    // rt737: "gội đầu dưỡng sinh" is filed as a spa, and was told to film faces and acne. Its trends and keywords are the
+    // massage trade's (which in Vietnam lists head washes first); its shoot list is its own.
+    const wash = filed === 'SPA' && isWashHouse(((await Promise.resolve(this.prisma.service?.findMany?.({ where: { tenantId, isActive: true }, select: { name: true, category: { select: { name: true } } }, take: 400 })).catch(() => [])) ?? [])
+      .map((x: { name: string; category?: { name?: string | null } | null }) => ({ name: x.name, cat: x.category?.name ?? null })));
+    const industry = wash ? 'MASSAGE' : filed;
     // A business outside the built-in trades runs on a playbook written for
     // it (trade-profile.ts). Only the catch-all trade reads it: a person who
     // chose RESTAURANT gets the restaurant book, whatever the scan wrote.
     const tradeProfile = wantsTradeProfile(industry)
       ? cleanTradeProfile((await this.prisma.setting.findFirst({ where: { tenantId, key: TRADE_PROFILE_KEY }, select: { value: true } }).catch(() => null))?.value)
       : null;
-    const playbook = tradeProfile ? playbookOf(tradeProfile) : playbookFor(industry);
+    const playbook = tradeProfile ? playbookOf(tradeProfile) : playbookFor(wash ? 'WASH' : industry);
 
     const ex = (extra?.value ?? {}) as { address?: string; country?: string };
     const locale = localeForCountry(ex.country ?? '', tz);
@@ -566,7 +573,7 @@ export class ContentService {
       market: t.market ?? ex.country ?? 'US',
       city: loc.city,
       region: loc.region,
-    }, { horizonDays: 45 });
+    }, { horizonDays: 45, trade: industry });
 
     // The commission rate the shop is already paying, from the staff records it
     // set up for payroll. Nobody types it twice, and it is a measurement rather
@@ -811,6 +818,7 @@ export class ContentService {
       salonName: ctx.tenantName,
       city: ctx.city,
       currency: currencySign(ctx.currency),
+      vn: ctx.region.market === 'VN',
       // The week's floor: work built from what we already hold, so a week the
       // shop sends nothing still ships something. See ./no-media-content.
       bank: await this.bankFor(tenantId, ctx).catch(() => null),
@@ -840,13 +848,15 @@ export class ContentService {
       }).catch(() => []) ?? Promise.resolve([]),
     ]);
     const reviews = (reviewRows as { starRating?: number; comment?: string | null; reviewerName?: string | null }[])
-      .map((r) => ({ stars: Number(r.starRating ?? 0), text: String(r.comment ?? ''), author: r.reviewerName ?? null }))
+      .map((r) => ({ stars: Number(r.starRating ?? 0), text: originalText(r.comment), author: r.reviewerName ?? null }))
       .filter((r) => r.text.trim().length >= 40);
     return {
       bankItems: Number(bankItems) || 0,
       reviews,
       menu: (ctx.menu ?? []).map((m) => ({ name: m.name, priceCents: m.priceCents })),
       city: ctx.region.city,
+      money: ctx.money,
+      trade: ctx.playbook.trade,
       week: 0,
     };
   }
@@ -1595,7 +1605,7 @@ export class ContentService {
       grossMarginPct: ctx.promo.margin.grossMarginPct,
       medianGapDays: regulars?.medianGapDays ?? null,
     });
-    const budget = budgetPlan({ ceiling });
+    const budget = budgetPlan({ ceiling, fallbackCents: startBudget(ctx.currency) });
     // The calendar is the only part that can be done without: a month total is
     // nice, the daily figure and the ceiling are the answer. A salon whose
     // region cannot be resolved must still be told what a customer may cost.
@@ -1605,7 +1615,7 @@ export class ContentService {
           baseDailyCents: budget.dailyCents,
           events: regionEvents(new Date(), {
             market: ctx.region.market, city: ctx.region.city, region: ctx.region.region,
-          }, { horizonDays: 90 }).events,
+          }, { horizonDays: 90, trade: ctx.industry }).events,
           leadDays: ctx.lead.medianDays,
         });
       } catch { return null; }
@@ -1770,7 +1780,7 @@ export class ContentService {
     // than printing a zero it cannot stand behind.
     const openSlots = capacity.slots === null ? null : (isFull(capacity) ? 0 : capacity.slots);
 
-    const budget = budgetPlan({ ceiling, openSlots });
+    const budget = budgetPlan({ ceiling, openSlots, fallbackCents: startBudget(ctx.currency) });
 
     // The four questions the owner asks after "how much": where, what, when,
     // and then what. Every answer below is a fact this salon already produced —
@@ -2043,7 +2053,7 @@ export class ContentService {
     const raw = shopPatchToDays(days, patch);
     if (!raw) return { ok: true, weekKey: key, changed: false };
     const lang = patch.lang === 'en' ? 'en' : 'vi';
-    const next = { ...base, days: sanitizeDays(raw, days, lang, { salonName: tenant?.name, city: tenant?.city }) };
+    const next = { ...base, days: sanitizeDays(raw, days, lang, { salonName: tenant?.name, city: tenant?.city, trade: (base as { trade?: Txt }).trade ?? null }) };
     await loose.contentWeek?.update({
       where: { id: row.id },
       data: { edited: next as never, editedById: user.userId ?? null, editedByName: `Tiệm · ${user.email ?? tenant?.name ?? 'salon'}`, editedAt: new Date() },
@@ -2063,7 +2073,7 @@ export class ContentService {
     const ctx = await this.gather(tenantId);
     const { events } = regionEvents(new Date(), {
       market: ctx.region.market, city: ctx.region.city, region: ctx.region.region,
-    }, { horizonDays: 60 });
+    }, { horizonDays: 60, trade: ctx.industry });
     return holidayIdeas(events, { industry: ctx.industry, ceilingPct: ctx.promo?.ceiling ?? null, horizonDays: 60 });
   }
 
@@ -2142,7 +2152,7 @@ export class ContentService {
       const lang = patch.lang === 'en' ? 'en' : 'vi';
       const tenant = await this.prisma.tenant.findUnique({ where: { id: tenantId }, select: { name: true, city: true } as never })
         .catch(() => null) as { name?: string | null; city?: string | null } | null;
-      next.days = sanitizeDays(patch.days, (base.days ?? []) as never, lang, { salonName: tenant?.name, city: tenant?.city });
+      next.days = sanitizeDays(patch.days, (base.days ?? []) as never, lang, { salonName: tenant?.name, city: tenant?.city, trade: (base as { trade?: Txt }).trade ?? null });
     }
 
     await loose.contentWeek?.update({
@@ -3132,7 +3142,7 @@ TRẢ VỀ JSON THUẦN, không markdown, không lời dẫn:
       // 45-day `events` list above stays the urgent one.
       calendar: regionEvents(new Date(), {
         market: ctx.region.market, city: ctx.region.city, region: ctx.region.region,
-      }, { horizonDays: 180 }).events,
+      }, { horizonDays: 180, trade: ctx.industry }).events,
       week,
       // Which week this is, and whether a human has been through it.
       weekMeta: kept ? {
@@ -3714,7 +3724,7 @@ TRẢ VỀ JSON THUẦN, không markdown, không lời dẫn:
     // than printing a zero it cannot stand behind.
     const openSlots = capacity.slots === null ? null : (isFull(capacity) ? 0 : capacity.slots);
 
-    const budget = budgetPlan({ ceiling, openSlots });
+    const budget = budgetPlan({ ceiling, openSlots, fallbackCents: startBudget(ctx.currency) });
     const window = runWindow({
       quietWeekdays: quiet.map((q) => q.weekday),
       busyWeekdays: [...ctx.revenue.loads].reverse().slice(0, 2).map((l) => l.weekday),
@@ -3753,7 +3763,7 @@ TRẢ VỀ JSON THUẦN, không markdown, không lời dẫn:
       baseDailyCents: budget.dailyCents,
       events: regionEvents(new Date(), {
         market: ctx.region.market, city: ctx.region.city, region: ctx.region.region,
-      }, { horizonDays: 90 }).events,
+      }, { horizonDays: 90, trade: ctx.industry }).events,
       leadDays: ctx.lead.medianDays,
     });
 

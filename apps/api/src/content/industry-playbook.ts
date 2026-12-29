@@ -289,6 +289,27 @@ const MASSAGE: Playbook = {
   ],
 };
 
+/** rt737: gội đầu dưỡng sinh / head spa. Filed as a spa; filmed as water, hands and hair, never as a face or a skin result. */
+const WASH: Playbook = {
+  trade: bi('ngành gội đầu dưỡng sinh', 'head spas'),
+  dailySources: [
+    { label: bi('Nước chảy qua tóc, bọt thảo dược', 'Water running through the hair, herbal foam'), when: bi('lúc bắt đầu gội', 'at the start of the wash'), why: bi('Tiếng nước thật là thứ giữ người xem lại, không cần ai nói', 'The real sound of water keeps people watching; nobody has to speak') },
+    { label: bi('Tay kỹ thuật viên massage da đầu, vai gáy', 'Hands on the scalp, the neck and shoulders'), when: bi('giữa buổi, quay từ phía sau', 'mid-session, filmed from behind'), why: bi('Người đang mỏi nhìn là muốn tới. Quay từ phía sau thì khách vẫn thoải mái', 'Anyone who is tired wants to be there. From behind, the client stays at ease') },
+    { label: bi('Giường gội đã dọn, khăn mới, khay thảo dược, tách trà', 'The wash bed ready: fresh towels, herbs, tea'), when: bi('trước khi khách vào', 'before the client comes in'), why: bi('Khách lần đầu muốn biết chỗ có sạch không. Một tấm ảnh trả lời được', 'A first-time client wants to know if the place is clean. One photo answers it') },
+  ],
+  postTypes: [
+    { label: bi('Một buổi gội diễn ra thế nào', 'What happens in one session'), job: bi('Người chưa đi bao giờ ngại vì không biết phải làm gì', 'People who have never been are put off by not knowing what happens'), shots: bi('Đón khách · gội hai nước · massage đầu, vai gáy · xả ủ · sấy · uống trà', 'Welcome · two washes · scalp and neck massage · rinse · dry · tea') },
+    { label: bi('Gội dưỡng sinh khác gội thường ở chỗ nào', 'How it differs from a normal wash'), job: bi('Khách so giá với tiệm tóc. Thấy rõ thời gian và các bước thì họ hiểu vì sao', 'People compare the price with a hair salon. Seeing the time and the steps explains it'), shots: bi('Hai cột: các bước, thời gian, giá từ menu', 'Two columns: steps, minutes, price from the menu') },
+    { label: bi('Mỏi chỗ nào thì chọn gói nào', 'Where it is tight, and which session to choose'), job: bi('Menu nhiều gói tên gần giống nhau. Giúp khách chọn trong mười giây', 'Many sessions have similar names. This helps people choose in ten seconds'), shots: bi('Vai gáy · tay chân · lưng, mỗi vùng một gói kèm giá', 'Neck · arms and legs · back, one session and its price each') },
+    { label: bi('Lối vào tiệm và chỗ để xe', 'The way in, and where to park'), job: bi('Nhiều tiệm nằm trong hẻm. Khách không tìm thấy thì bỏ đi', 'Many shops are down an alley. People who cannot find it leave'), shots: bi('Từ đầu đường đi vào tới cửa · địa chỉ, giờ mở cửa', 'From the street to the door · address and hours') },
+    { label: bi('Người làm và tay nghề của họ', 'The therapist and her hands'), job: bi('Khách quay lại vì quen tay kỹ thuật viên', 'Clients come back for the therapist they know'), shots: bi('Thao tác tay cận cảnh · số năm làm nghề · một câu về nghề', 'Close on the hands · years of work · one line about it') },
+  ],
+  habits: [
+    { kind: 'engage', who: 'agency', text: bi('Nhắn khách quen đã hơn hai tuần chưa quay lại', 'Message regulars two weeks overdue'), why: bi('Gội dưỡng sinh là thói quen mỗi một, hai tuần, không ai nhắc thì khách quên', 'It is a habit of every week or two; without a nudge people forget'), when: bi('đầu tuần', 'start of the week') },
+    { kind: 'story', who: 'salon', text: bi('Đăng story giường gội đã dọn sẵn', 'Story the wash bed, ready'), why: bi('Nhanh nhất, và cho khách biết hôm nay còn chỗ', 'The fastest shot there is, and it says there is room today'), when: bi('trước giờ mở cửa', 'before opening') },
+  ],
+};
+
 const PMU: Playbook = {
   trade: bi('ngành phun xăm thẩm mỹ', 'permanent makeup'),
   dailySources: [
@@ -315,7 +336,7 @@ const PLAYBOOKS: Record<string, Playbook> = {
   SALON, RESTAURANT, REAL_ESTATE, SERVICE,
   // NAIL is SALON under its own name: the original playbook was written for
   // a nail salon, so aliasing is honest where copying would drift.
-  NAIL, HAIR, LASH, BROW, SPA, MASSAGE, PMU,
+  NAIL, HAIR, LASH, BROW, SPA, MASSAGE, WASH, PMU,
 };
 
 /**

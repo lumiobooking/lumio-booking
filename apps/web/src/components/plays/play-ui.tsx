@@ -5,6 +5,8 @@
  */
 import type { CSSProperties, ReactNode } from 'react';
 
+/** Therapists, not "thợ": spa, massage and head-wash shops (rt737). */
+export const bodyTrade = (t?: string | null): boolean => t === 'SPA' || t === 'MASSAGE' || t === 'WASH';
 export type PlayGroup = 'NAIL' | 'HAIR' | 'LASH' | 'SPA' | 'FOOD' | 'CAFE' | 'DENTAL' | 'SERVICE' | 'REALTY';
 /** rt722: a line of the nail board. */
 export interface BoardLine { /** nothing would be left for the shop: not shown to the owner */ thin?: string; part: 1 | 2 | 3 | 4 | 5; how: 'ready' | 'switch' | 'open' | 'event'; href: string | null; en: { title: string; sub: string; worst: string; rules: string }; span: { from: string; to: string } | null; /** rt732: a line of another trade the shop also does; who it is for; honoured by the staff */ trade?: string; who?: { vi: string; en: string }; house?: boolean }

@@ -1,3 +1,4 @@
+import { isWashHouse } from '../../common/wash-house';
 import { ForbiddenException, Injectable, Logger, Optional } from '@nestjs/common';
 import { UserRole } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
@@ -728,11 +729,15 @@ export class TrendFeedService {
     const lensRows = await this.prisma.setting.findMany({ where: { key: TREND_LENS_KEY }, select: { tenantId: true, value: true }, take: 2000 }).catch(() => []) as { tenantId: string; value: unknown }[];
     const hasLens = new Set(lensRows.filter((o) => cleanTrendLens(o.value)).map((o) => o.tenantId));
     const lensSeen = new Set(lensRows.map((o) => o.tenantId));
+    // rt737: a "spa" whose menu is head washes reads the massage trade's feed (content.service gather), so that is what is pulled for it
+    const spas = tenants.filter((t) => declared.get(t.id) === 'SPA').map((t) => t.id);
+    const lines = spas.length ? await Promise.resolve((this.prisma as unknown as { service?: { findMany?: (a: unknown) => Promise<{ tenantId: string; name: string; category?: { name?: string | null } | null }[]> } }).service?.findMany?.({ where: { tenantId: { in: spas }, isActive: true }, select: { tenantId: true, name: true, category: { select: { name: true } } }, take: 5000 })).catch(() => []) ?? [] : [];
+    const washes = new Set(spas.filter((id) => isWashHouse(lines.filter((x) => x.tenantId === id).map((x) => ({ name: x.name, cat: x.category?.name ?? null })))));
     let lensWritten = 0;
     const scopes = new Map<string, string[]>();
     for (const t of tenants) {
       const trade = declared.get(t.id);
-      const industry = trade && knownTrades().includes(trade) ? trade : t.businessType;
+      const industry = washes.has(t.id) ? 'MASSAGE' : trade && knownTrades().includes(trade) ? trade : t.businessType;
       if (!hasOwn.has(t.id) && wantsTrendLens(industry) && !hasLens.has(t.id) && lensWritten < 5 && (!lensSeen.has(t.id) || lensWritten < 2)) {
         lensWritten += 1;
         if (await this.ensureLens(t.id).catch(() => null)) hasLens.add(t.id);

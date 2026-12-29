@@ -27,6 +27,6 @@ describe('rt730 a beauty salon whose name does not say what it does', () => {
     const svc = new GrowthService(db as never) as unknown as { tradeOfShop(t: string, tr: object, ind: unknown): Promise<string> };
     const shop = { businessType: 'SALON', name: 'Saigon Spa & Tattoo' };
     expect(await svc.tradeOfShop('A', shop, null)).toBe('NAIL'); expect(await svc.tradeOfShop('B', shop, null)).toBe('BEAUTY'); expect(asked).toEqual(['A', 'B']);
-    expect(await svc.tradeOfShop('A', { businessType: 'SALON', name: 'Hoa Nails' }, null)).toBe('NAIL'); expect(await svc.tradeOfShop('A', shop, { key: 'SPA' })).toBe('SPA'); expect(asked).toHaveLength(2);
+    expect(await svc.tradeOfShop('A', { businessType: 'SALON', name: 'Hoa Nails' }, null)).toBe('NAIL'); expect(await svc.tradeOfShop('A', shop, { key: 'SPA' })).toBe('SPA'); expect(asked).toEqual(['A', 'B', 'A']); // rt737: a spa's menu says whether it is a head-wash shop
   });
 });

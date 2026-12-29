@@ -1,5 +1,6 @@
 import { bi, isBi, viOf, enOf, type Txt } from './i18n';
 import { composeCaption } from './caption-style';
+import { sheetFor, shootKind } from './shoot-sheets';
 import type { AutoKey } from './auto-ticks';
 import type { Job, JobKind } from './weekly-plan';
 
@@ -51,6 +52,8 @@ export interface BriefContext {
   city?: string | null;
   /** The trade word the playbook uses ('tiệm nail' / 'nail salon'). */
   trade?: Txt | null;
+  /** a shop in Vietnam: Vietnamese tags */
+  vn?: boolean;
 }
 
 // ---- helpers -----------------------------------------------------------------
@@ -73,7 +76,8 @@ const BASE_TAGS = ['nailsofinstagram', 'naildesign', 'nailsalon', 'nailinspo'];
 
 /** Five to eight: the city first, then the service, then the broad ones. */
 function tags(ctx: BriefContext, extra: string[] = []): string[] {
-  const c = cityTag(ctx.city);
+  const c = cityTag(ctx.city); const k = shootKind(ctx.trade);
+  if (k !== 'nail') { const t = sheetFor(k).tags; return Array.from(new Set([...(c ? [c] : []), ...(ctx.vn ? t.vi : t.en)])).slice(0, 8); }
   const out = [...(c ? [`${c}nails`, `${c}nailsalon`] : []), ...extra, ...BASE_TAGS];
   return Array.from(new Set(out)).slice(0, 8);
 }
@@ -84,6 +88,8 @@ const name = (ctx: BriefContext, lang: 'vi' | 'en') =>
 // ---- the sheets -----------------------------------------------------------------
 
 function filmSheet(job: Job, ctx: BriefContext): JobBrief {
+  const k = shootKind(ctx.trade);
+  if (k !== 'nail') return { steps: sheetFor(k).film, channel: bi('Kho clip của tuần — đội Lumio dựng thành Reels', 'The week\'s clip bank — the team cuts Reels from it') };
   const holiday = /lễ|tết|holiday|christmas|valentine|halloween|labor|thanksgiving/i.test(viOf(job.text) + enOf(job.text));
   return {
     steps: [
@@ -107,7 +113,9 @@ function filmSheet(job: Job, ctx: BriefContext): JobBrief {
   };
 }
 
-function photoSheet(): JobBrief {
+function photoSheet(ctx: BriefContext): JobBrief {
+  const k = shootKind(ctx.trade);
+  if (k !== 'nail') return { steps: sheetFor(k).photo, channel: bi('Kho ảnh của tuần — bộ ảnh, hồ sơ Google, story', 'The week\'s photo bank — carousels, Google profile, stories') };
   return {
     steps: [
       bi('Ảnh 1 — TRƯỚC: móng cũ lúc khách vừa ngồi xuống, chụp thẳng từ trên', 'Photo 1 — BEFORE: the old set as the client sits down, straight from above'),
@@ -132,6 +140,7 @@ function photoSheet(): JobBrief {
  * on no number gets a proof line that promises none.
  */
 function postCaption(job: Job, ctx: BriefContext): Txt {
+  const kind = shootKind(ctx.trade); const own = kind === 'nail' ? null : sheetFor(kind);
   const nVi = name(ctx, 'vi'); const nEn = name(ctx, 'en');
   const tp = job.topic ?? null;
   const f = tp?.figure ?? null;
@@ -143,41 +152,42 @@ function postCaption(job: Job, ctx: BriefContext): Txt {
     const nm = tp?.name?.trim();
     if (nm && tp?.angle === 'question') return nm.endsWith('?') ? nm : `${nm}?`;
     if (nm && tp?.angle === 'before-after') return lang === 'vi' ? `${nm} — trước và sau.` : `${nm} — before and after.`;
-    if (nm && tp?.angle === 'tech') return lang === 'vi' ? `Người làm ra bộ móng của bạn: ${nm}.` : `The hands behind your set: ${nm}.`;
+    if (nm && tp?.angle === 'tech') return lang === 'vi' ? (own ? `Người chăm sóc bạn tại tiệm: ${nm}.` : `Người làm ra bộ móng của bạn: ${nm}.`) : own ? `The person looking after you: ${nm}.` : `The hands behind your set: ${nm}.`;
     if (nm) return `${nm}.`;
-    if (tp?.angle === 'tech') return lang === 'vi' ? `Người đứng sau mỗi bộ móng ở ${nVi}.` : `The hands behind every set at ${nEn}.`;
+    if (tp?.angle === 'tech') return lang === 'vi' ? (own ? `Những người chăm sóc bạn ở ${nVi}.` : `Người đứng sau mỗi bộ móng ở ${nVi}.`) : own ? `The people looking after you at ${nEn}.` : `The hands behind every set at ${nEn}.`;
     const s = subjectOf(job.text, lang).split(/\s+—\s+/)[0].replace(/^"|"$/g, '').trim();
     return s.endsWith('?') ? s : `${s}.`;
   };
-  const proofVi = f?.kind === 'bookings' ? `${f.value} lượt đặt tháng này — bộ được chọn nhiều nhất tại ${nVi}.`
+  const proofVi = f?.kind === 'bookings' ? `${f.value} lượt đặt tháng này — ${own ? viOf(own.one) : 'bộ'} được chọn nhiều nhất tại ${nVi}.`
     : f?.kind === 'minutes' ? `${f.value} phút từ lúc ngồi xuống đến lúc xong, tại ${nVi}.`
       : f?.kind === 'asked' ? `Câu này ${f.value} khách đã hỏi bên em — trả lời một lần cho rõ.`
         : f?.kind === 'rising' ? `Tháng này nhiều khách chọn hơn tháng trước ${f.value}% — có lý do cả.`
-          : tp?.angle === 'tech' ? 'Mỗi bộ một người làm từ đầu đến cuối — không đổi tay giữa chừng.'
+          : tp?.angle === 'tech' ? (own ? 'Một người chăm sóc bạn từ đầu đến cuối.' : 'Mỗi bộ một người làm từ đầu đến cuối — không đổi tay giữa chừng.')
             : `Làm tại ${nVi}${ctx.city ? `, ${ctx.city.split(',')[0]}` : ''}.`;
-  const proofEn = f?.kind === 'bookings' ? `${f.value} bookings this month — the most-chosen set at ${nEn}.`
+  const proofEn = f?.kind === 'bookings' ? `${f.value} bookings this month — the most-chosen ${own ? enOf(own.one) : 'set'} at ${nEn}.`
     : f?.kind === 'minutes' ? `${f.value} minutes from sitting down to walking out, at ${nEn}.`
       : f?.kind === 'asked' ? `${f.value} customers have asked us this — here is the answer, once and for all.`
         : f?.kind === 'rising' ? `${f.value}% more of you chose this than last month — there is a reason.`
-          : tp?.angle === 'tech' ? 'One person on your set from start to finish — no switching hands halfway.'
+          : tp?.angle === 'tech' ? (own ? 'One person with you from start to finish.' : 'One person on your set from start to finish — no switching hands halfway.')
             : `Done at ${nEn}${ctx.city ? `, ${ctx.city.split(',')[0]}` : ''}.`;
   return bi(
     composeCaption({
       hook: head('vi'),
       proof: proofVi,
-      ask: 'Đặt lịch 30 giây — link trong bio. Chọn giờ, chọn thợ, xác nhận ngay.',
-      talk: 'Bạn thích dáng nào hơn? Bình luận bên dưới 👇',
+      ask: own ? 'Đặt lịch online trong một phút — link ở phần giới thiệu trang.' : 'Đặt lịch 30 giây — link trong bio. Chọn giờ, chọn thợ, xác nhận ngay.',
+      talk: own ? viOf(own.talk) : 'Bạn thích dáng nào hơn? Bình luận bên dưới 👇',
     }),
     composeCaption({
       hook: head('en'),
       proof: proofEn,
-      ask: 'Book in 30 seconds — link in bio. Pick your time, pick your tech, confirmed instantly.',
-      talk: 'Which shape would you pick? Tell us below 👇',
+      ask: own ? 'Book online in a minute — link in bio.' : 'Book in 30 seconds — link in bio. Pick your time, pick your tech, confirmed instantly.',
+      talk: own ? enOf(own.talk) : 'Which shape would you pick? Tell us below 👇',
     }),
   );
 }
 
 function postSheet(job: Job, ctx: BriefContext): JobBrief {
+  const k = shootKind(ctx.trade); const own = k === 'nail' ? null : sheetFor(k);
   const isPhotoSet = /bộ ảnh|photo set|carousel/i.test(viOf(job.text) + enOf(job.text));
   return {
     // The steps the queue can prove are marked in `auto` below, by index.
@@ -186,20 +196,20 @@ function postSheet(job: Job, ctx: BriefContext): JobBrief {
     // phone and stays a person's box, because nothing here can see it.
     steps: isPhotoSet
       ? [
-        bi('Chọn 4–6 ảnh — ảnh SAU đẹp nhất để đầu, ảnh TRƯỚC thứ hai (người xem sẽ vuốt)',
+        own?.postLead ?? bi('Chọn 4–6 ảnh — ảnh SAU đẹp nhất để đầu, ảnh TRƯỚC thứ hai (người xem sẽ vuốt)',
           'Pick 4–6 photos — best AFTER first, BEFORE second (people swipe to see)'),
         bi('Cắt về 4:5, cùng tông màu cả bộ', 'Crop to 4:5, one colour tone across the set'),
-        bi('Dán caption bên dưới vào bài, sửa tên mẫu/giá cho đúng', 'Put the caption below on the post, fix the design name/price'),
+        own ? bi('Dán caption bên dưới vào bài, kiểm tra tên dịch vụ và giá', 'Put the caption below on the post, check the service name and price') : bi('Dán caption bên dưới vào bài, sửa tên mẫu/giá cho đúng', 'Put the caption below on the post, fix the design name/price'),
         bi('Hẹn giờ đăng Instagram + Facebook — hệ thống tự đăng đúng khung giờ', 'Schedule Instagram + Facebook — the queue posts it in the time window'),
         bi('Ghim bình luận đầu tiên có link đặt lịch', 'Pin the first comment with the booking link'),
         bi('Trả lời mọi bình luận trong 30 phút đầu', 'Answer every comment in the first 30 minutes'),
       ]
       : [
-        bi('Chọn đúng clip ghi trên việc. Cắt 15–30 giây; 2 giây đầu = cận bộ móng xoay',
+        own?.clipLead ?? bi('Chọn đúng clip ghi trên việc. Cắt 15–30 giây; 2 giây đầu = cận bộ móng xoay',
           'Pick the clip on the job. Cut to 15–30 seconds; first 2 seconds = the set turning'),
-        bi('Một dòng chữ nổi ở giây 1–3 (tên mẫu hoặc câu hỏi), nhạc trending không lời',
+        own ? bi('Một dòng chữ ở 3 giây đầu: tên dịch vụ hoặc câu hỏi', 'One line of text in the first 3 seconds: the service or a question') : bi('Một dòng chữ nổi ở giây 1–3 (tên mẫu hoặc câu hỏi), nhạc trending không lời',
           'One text line at seconds 1–3 (design name or a question), trending instrumental audio'),
-        bi('Dán caption bên dưới vào bài, sửa tên mẫu/giá cho đúng', 'Put the caption below on the post, fix the design name/price'),
+        own ? bi('Dán caption bên dưới vào bài, kiểm tra tên dịch vụ và giá', 'Put the caption below on the post, check the service name and price') : bi('Dán caption bên dưới vào bài, sửa tên mẫu/giá cho đúng', 'Put the caption below on the post, fix the design name/price'),
         bi('Hẹn giờ đăng Instagram Reels + Facebook Reels — hệ thống tự đăng đúng khung giờ',
           'Schedule Instagram Reels + Facebook Reels — the queue posts it in the time window'),
         bi('Đăng TikTok từ điện thoại, cùng clip, cùng caption', 'Post to TikTok from the phone — same clip, same caption'),
@@ -218,12 +228,13 @@ function postSheet(job: Job, ctx: BriefContext): JobBrief {
   };
 }
 
-function storySheet(job: Job): JobBrief {
+function storySheet(job: Job, ctx: BriefContext): JobBrief {
+  const k = shootKind(ctx.trade); const own = k === 'nail' ? null : sheetFor(k);
   const countdown = /đếm ngược|countdown/i.test(viOf(job.text) + enOf(job.text));
   return {
     steps: countdown
       ? [
-        bi('Khung 1: ảnh bộ móng đẹp nhất + chữ to "Còn hôm nay" + sticker đếm ngược tới giờ đóng cửa',
+        own ? bi(`Khung 1: ${viOf(own.hero)} + chữ to "Còn hôm nay" + sticker đếm ngược tới giờ đóng cửa`, `Frame 1: ${enOf(own.hero)} + big text "Last day" + countdown sticker to closing time`) : bi('Khung 1: ảnh bộ móng đẹp nhất + chữ to "Còn hôm nay" + sticker đếm ngược tới giờ đóng cửa',
           'Frame 1: the best set + big text "Last day" + countdown sticker to closing time'),
         bi('Khung 2: nhắc lại ưu đãi đúng 1 dòng (%, khung giờ) + sticker "Nhắn tin"',
           'Frame 2: the offer in one line (%, time slot) + a "Send message" sticker'),
@@ -234,8 +245,8 @@ function storySheet(job: Job): JobBrief {
           'Open the raw clips the shop sent this week — take a frame from the set-up or the opening shot'),
         bi('Khung 1: cảnh đang chuẩn bị + chữ "Hôm nay làm gì đây?"',
           'Frame 1: the set-up shot + text "Guess what we\'re doing today?"'),
-        bi('Khung 2: cắt 5 giây tay thợ đang làm, không chữ', 'Frame 2: a 5-second cut of the hands at work, no text'),
-        bi('Khung 3: sticker bình chọn — "Mẫu A hay B?"', 'Frame 3: poll sticker — "Design A or B?"'),
+        own ? bi('Khung 2: cắt 5 giây tay người đang làm, không chữ', 'Frame 2: a 5-second cut of the hands at work, no text') : bi('Khung 2: cắt 5 giây tay thợ đang làm, không chữ', 'Frame 2: a 5-second cut of the hands at work, no text'),
+        own ? bi(`Khung 3: sticker câu hỏi — "${viOf(own.talk).split('?')[0]}?"`, `Frame 3: question sticker — "${enOf(own.talk).split('?')[0]}?"`) : bi('Khung 3: sticker bình chọn — "Mẫu A hay B?"', 'Frame 3: poll sticker — "Design A or B?"'),
         bi('Khung 4: khung áp chót của clip + "Bài đầy đủ tối nay 👀"',
           'Frame 4: the second-to-last frame of the clip + "Full post tonight 👀"'),
       ],
@@ -259,24 +270,24 @@ function engageSheet(): JobBrief {
 
 function gbpSheet(job: Job, ctx: BriefContext): JobBrief {
   const check = /kiểm tra|check|giờ mở cửa|hours|bảng giá|prices/i.test(viOf(job.text) + enOf(job.text));
-  const nVi = name(ctx, 'vi'); const nEn = name(ctx, 'en');
+  const nVi = name(ctx, 'vi'); const nEn = name(ctx, 'en'); const k = shootKind(ctx.trade); const own = k === 'nail' ? null : sheetFor(k);
   return {
     steps: check
       ? [
         bi('Mở Google Business Profile → xem giờ mở cửa đúng chưa, ngày lễ sắp tới có ghi giờ riêng chưa',
           'Open Google Business Profile → check the hours, and that the coming holiday has its own hours'),
-        bi('Ảnh: ảnh bìa là bộ móng đẹp nhất tháng? Xoá ảnh mờ/cũ. Thêm 3 ảnh mới từ buổi chụp',
+        own ? bi(`Ảnh: ảnh bìa có phải ${viOf(own.hero)} không? Xoá ảnh mờ, ảnh cũ. Thêm 3 ảnh mới từ buổi chụp`, `Photos: is the cover ${enOf(own.hero)}? Remove blurry and old ones. Add 3 new from the shoot`) : bi('Ảnh: ảnh bìa là bộ móng đẹp nhất tháng? Xoá ảnh mờ/cũ. Thêm 3 ảnh mới từ buổi chụp',
           'Photos: is the cover the best set of the month? Remove blurry/old ones. Add 3 new from the shoot'),
         bi('Dịch vụ & giá: khớp bảng giá trong tiệm', 'Services & prices: match the in-store menu'),
         bi('Trả lời mọi đánh giá chưa trả lời — 1–2 câu, gọi tên khách', 'Reply to every unanswered review — 1–2 sentences, use the customer\'s name'),
       ]
       : [
         bi('Google Business Profile → "Thêm bài cập nhật"', 'Google Business Profile → "Add update"'),
-        bi('1 ảnh SAU đẹp nhất (ngang hoặc vuông)', 'One best AFTER photo (landscape or square)'),
+        own ? bi(`Chọn ${viOf(own.hero)} (ngang hoặc vuông)`, `Pick ${enOf(own.hero)} (landscape or square)`) : bi('1 ảnh SAU đẹp nhất (ngang hoặc vuông)', 'One best AFTER photo (landscape or square)'),
         bi('Dán 2 câu bên dưới, thêm nút "Đặt lịch" với link đặt lịch của tiệm', 'Paste the 2 sentences below, add a "Book" button with the salon\'s booking link'),
         bi('Đăng — bài Google hết hạn sau 7 ngày, nên mỗi tuần 1 bài', 'Publish — Google posts expire after 7 days, so one per week'),
       ],
-    caption: check ? undefined : bi(
+    caption: check ? undefined : own ? bi(`Tuần này ${nVi} còn giờ trống. Đặt lịch online 24/7, xác nhận ngay.`, `${nEn} has openings this week. Book online 24/7, confirmed instantly.`) : bi(
       `Bộ móng tuần này tại ${nVi}. Đặt lịch online 24/7 — chọn giờ và thợ, xác nhận ngay.`,
       `This week\'s set at ${nEn}. Book online 24/7 — pick your time and tech, confirmed instantly.`),
     channel: bi('Hồ sơ Google (Maps)', 'Google Business Profile (Maps)'),
@@ -324,11 +335,12 @@ export function offerSheet(o: {
   expires?: string | null;
 }, ctx: BriefContext): JobBrief {
   const nVi = name(ctx, 'vi'); const nEn = name(ctx, 'en');
+  const k = shootKind(ctx.trade); const own = k === 'nail' ? null : sheetFor(k);
   const exp = o.expires ? ` Hết hạn ${o.expires}.` : '';
   const expEn = o.expires ? ` Ends ${o.expires}.` : '';
   return {
     steps: [
-      bi('Ảnh: 1 bộ móng đẹp nhất + chữ TO ghi đúng ưu đãi (con số, khung giờ). Không quá 8 chữ trên ảnh',
+      own ? bi(`Ảnh: ${viOf(own.hero)} + chữ to ghi đúng ưu đãi (con số, khung giờ). Không quá 8 chữ trên ảnh`, `Image: ${enOf(own.hero)} + big text with the exact offer (number, time slot). No more than 8 words on the image`) : bi('Ảnh: 1 bộ móng đẹp nhất + chữ TO ghi đúng ưu đãi (con số, khung giờ). Không quá 8 chữ trên ảnh',
         'Image: one best set + BIG text with the exact offer (number, time slot). No more than 8 words on the image'),
       bi('Dán caption bên dưới vào bài — điều kiện ghi rõ, có hạn chót', 'Put the caption below on the post — conditions spelled out, with a deadline'),
       bi('Hẹn giờ đăng Facebook + Instagram — hệ thống tự đăng đúng giờ', 'Schedule Facebook + Instagram — the queue posts it on time'),
@@ -341,12 +353,12 @@ export function offerSheet(o: {
       composeCaption({
         hook: `${viOf(o.headline)} tại ${nVi}.`,
         proof: `${viOf(o.rules)}${exp}`,
-        ask: 'Đặt lịch 30 giây — link trong bio. Khung này ít chỗ, đặt sớm giữ được giờ đẹp 💅',
+        ask: own ? 'Đặt lịch online trong một phút. Khung giờ này ít chỗ, bạn đặt sớm nhé.' : 'Đặt lịch 30 giây — link trong bio. Khung này ít chỗ, đặt sớm giữ được giờ đẹp 💅',
       }),
       composeCaption({
         hook: `${enOf(o.headline)} at ${nEn}.`,
         proof: `${enOf(o.rules)}${expEn}`,
-        ask: 'Book in 30 seconds — link in bio. This slot fills up, so book early for the good times 💅',
+        ask: own ? 'Book online in a minute. This slot is small, so book early.' : 'Book in 30 seconds — link in bio. This slot fills up, so book early for the good times 💅',
       })),
     hashtags: tags(ctx, ['nailsdeal', 'nailspecial']),
     auto: { 0: 'media', 1: 'caption', 2: 'posted' },
@@ -360,9 +372,9 @@ export function offerSheet(o: {
 export function briefFor(job: Job, ctx: BriefContext): JobBrief | null {
   switch (job.kind as JobKind) {
     case 'film': return filmSheet(job, ctx);
-    case 'photo': return photoSheet();
+    case 'photo': return photoSheet(ctx);
     case 'post': return postSheet(job, ctx);
-    case 'story': return storySheet(job);
+    case 'story': return storySheet(job, ctx);
     case 'engage': return engageSheet();
     case 'gbp': return gbpSheet(job, ctx);
     case 'winback': return winbackSheet(ctx);

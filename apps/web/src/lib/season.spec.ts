@@ -70,3 +70,13 @@ describe('which calendar', () => {
     expect(seasonCountry('', 'Asia/Ho_Chi_Minh')).toBe('VN');
   });
 });
+
+describe('rt737 the season line is of the shop’s own trade', () => {
+  it('nails stay with nails; food speaks of a table; the salon’s own line still wins', () => {
+    for (const k of ['christmas', 'newyear', 'lunar', 'valentine', 'spring', 'summer', 'mother', 'halloween', 'thanksgiving', 'fall', 'winter'] as const) {
+      const s = seasonFor(k, d('2026-12-29'))!;
+      for (const t of ['SPA', 'MASSAGE', 'HAIR', 'DENTAL', 'RESTAURANT', 'CAFE', 'SERVICE']) for (const l of ['vi', 'en'] as const) expect([k, t, /móng|\bset\b|nail|làm đẹp|pamper|colou?r/i.exec(seasonLine(s, l, null, t))?.[0] ?? null]).toEqual([k, t, null]);
+    }
+    const ny = seasonFor('newyear', d('2026-12-29'))!; expect(seasonLine(ny, 'vi', null, 'NAIL')).toBe('Năm mới, bộ móng mới: đặt lịch ngay'); expect(seasonLine(ny, 'vi', null, 'RESTAURANT')).toContain('đặt bàn'); expect(seasonLine(ny, 'vi', 'Gội 199k', 'SPA')).toBe('Gội 199k');
+  });
+});

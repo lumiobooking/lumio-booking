@@ -134,6 +134,16 @@ const BY_FAM: Record<Fam, Angles> = {
     new: ['Liệu trình mới', 'Gói massage theo mùa', 'Combo massage và ngâm chân'],
     space: ['Không gian tiệm', 'Phòng massage', 'Trải nghiệm thư giãn'],
   },
+  wash: {
+    tips: ['Gội dưỡng sinh khác gội thường thế nào', 'Chọn gói 60 hay 90 phút', 'Da đầu dầu, da đầu khô gội khác nhau ra sao'],
+    problem: ['Mỏi vai gáy vì ngồi máy tính', 'Đầu nặng sau ngày dài làm việc', 'Tóc bết, da đầu dầu'],
+    process: ['Vệ sinh bồn gội và khăn', 'Một buổi gội dưỡng sinh diễn ra thế nào', 'Quy trình {svc}'],
+    home: ['Tự massage da đầu 3 phút', 'Gội đầu đúng cách tại nhà', 'Thả lỏng vai gáy ngay tại bàn làm việc'],
+    faq: ['Gội dưỡng sinh mất bao lâu?', 'Bao lâu nên gội dưỡng sinh một lần?', 'Có cần đặt lịch trước không?'],
+    engage: ['Bạn mỏi chỗ nào nhất hôm nay?', 'Cuối tuần của bạn: gội hay massage body?', 'Chọn mùi thảo dược bạn thích'],
+    new: ['Gói gội mới', 'Thảo dược mới tiệm dùng', 'Combo gội và massage body'],
+    space: ['Không gian tiệm', 'Góc uống trà sau khi gội', 'Đường vào tiệm'],
+  },
   beauty: {
     tips: ['Chọn dịch vụ hợp với bạn', 'Lợi ích của {svc}', 'Chăm sóc đúng cách'],
     problem: ['Vấn đề khách hay gặp nhất', 'Kết quả không giữ được lâu', 'Không biết bắt đầu từ đâu'],

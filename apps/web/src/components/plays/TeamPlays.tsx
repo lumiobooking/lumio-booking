@@ -15,7 +15,7 @@ import { useIsMobile } from '../../lib/responsive';
 import { PlanLinkButton } from '../PlanLinkButton';
 import { OwnerPlays } from './OwnerPlays';
 import { HoodZips, LevelFields, TeamBoardDo, TeamBoardRead, type BoardInfo, type Levels, type ReadInfo } from './TeamBoard';
-import { HeadCard, PlayFacts, Poster, Tag, daysOf, playColor, type OwnerPlaysView, type PlayFace, type PlayGroup, type Road } from './play-ui';
+import { bodyTrade, HeadCard, PlayFacts, Poster, Tag, daysOf, playColor, type OwnerPlaysView, type PlayFace, type PlayGroup, type Road } from './play-ui';
 
 interface Priced { name: string; cents: number; min: number }
 interface Nums { main: Priced | null; side: Priced | null; pct: number; gift: number; cardPay: number; cardKeep: number; ads: number; lv: Levels; more?: Record<string, Priced | null> }
@@ -101,7 +101,7 @@ function PriceOf({ label, value, menu, vnd, onChange }: { label: string; value: 
   );
 }
 
-const BEAUTY = ['NAIL', 'HAIR', 'LASH', 'SPA', 'MASSAGE'];
+const BEAUTY = ['NAIL', 'HAIR', 'LASH', 'SPA', 'WASH', 'MASSAGE'];
 /**
  * What this place does. The team settles it before anything reaches the client. rt732: a beauty shop may do several
  * things at once; the one it lives on comes first, the others add their own offers. Only what it really does.
@@ -355,7 +355,7 @@ export function TeamPlaysView({ d, err, busy, shareLink, onSave, onZips, onSend,
                 {g === 'DENTAL' && d.board && !nums.main?.cents && <span style={{ fontSize: 14, lineHeight: 1.45, ...mute }}>Có giá khám lần đầu thì chương trình có thêm một dòng về giá này.</span>}
                 {(d.more ?? []).map((x) => <PriceOf key={x.key} label={x.label} value={nums.more?.[x.key] ?? null} menu={d.menu} vnd={vnd} onChange={(p) => num({ more: { ...nums.more, [x.key]: p } })} />)}
                 {d.help.side && !d.board && <PriceOf label={d.help.side} value={nums.side} menu={d.menu} vnd={vnd} onChange={(side) => num({ side })} />}
-                {d.help.pct && <label style={lab}>Phần chia cho thợ (%)<input style={field} inputMode="numeric" value={nums.pct} onChange={(e) => num({ pct: Math.min(90, Number(e.target.value.replace(/\D/g, '')) || 0) })} />{d.read?.pct && d.read.pct.value === nums.pct && <span style={{ fontSize: 13, fontWeight: 500, ...mute }}>{d.read.pct.from === 'shop' ? 'Lấy từ cài đặt của tiệm' : 'Lấy từ phần chia của thợ trong tiệm'}</span>}</label>}
+                {d.help.pct && <label style={lab}>Phần chia cho {bodyTrade(d.trade) ? 'kỹ thuật viên' : 'thợ'} (%)<input style={field} inputMode="numeric" value={nums.pct} onChange={(e) => num({ pct: Math.min(90, Number(e.target.value.replace(/\D/g, '')) || 0) })} />{d.read?.pct && d.read.pct.value === nums.pct && <span style={{ fontSize: 13, fontWeight: 500, ...mute }}>{d.read.pct.from === 'shop' ? 'Lấy từ cài đặt của tiệm' : 'Lấy từ phần chia của thợ trong tiệm'}</span>}</label>}
                 {d.help.gift && !d.board && <Money label="Ưu đãi lần hẹn thứ hai" value={nums.gift} vnd={vnd} onChange={(gift) => num({ gift })} />}
                 {!d.board && <Money label="Quảng cáo mỗi ngày" value={nums.ads} vnd={vnd} onChange={(ads) => num({ ads })} />}
                 {g !== 'DENTAL' && !d.board && <Money label="Giá trị gift card" value={nums.cardPay} vnd={vnd} onChange={(cardPay) => num({ cardPay })} />}

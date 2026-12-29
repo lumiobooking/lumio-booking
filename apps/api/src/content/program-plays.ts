@@ -28,13 +28,14 @@
 import { isVnd } from '../growth/money';
 import { buildHouse, isHouseTrade } from './program-house';
 import { isBeauty, KITS, type BeautyKey } from '../settings/trade-kit';
+import { WASH_LINE } from '../common/wash-house';
 import { BOARD_KEYS, buildBoard, cleanLevels, needsHand, startLevels, type BoardLevels, type BoardMeta } from './program-board';
 import type { Road } from './program-facts';
 
 export const CLIENT_PLAYS_KEY = 'client_plays';
 
 export type PlayGroup = 'NAIL' | 'HAIR' | 'LASH' | 'SPA' | 'FOOD' | 'CAFE' | 'DENTAL' | 'SERVICE' | 'REALTY';
-const GROUP: Record<string, PlayGroup> = { NAIL: 'NAIL', HAIR: 'HAIR', LASH: 'LASH', SPA: 'SPA', MASSAGE: 'SPA', RESTAURANT: 'FOOD', FAST_FOOD: 'FOOD', CAFE: 'CAFE', DENTAL: 'DENTAL', SERVICE: 'SERVICE', REAL_ESTATE: 'REALTY' };
+const GROUP: Record<string, PlayGroup> = { NAIL: 'NAIL', HAIR: 'HAIR', LASH: 'LASH', SPA: 'SPA', MASSAGE: 'SPA', WASH: 'SPA', RESTAURANT: 'FOOD', FAST_FOOD: 'FOOD', CAFE: 'CAFE', DENTAL: 'DENTAL', SERVICE: 'SERVICE', REAL_ESTATE: 'REALTY' };
 /** Trades that sell nothing at a menu price the sums need. */
 const NO_PRICE: PlayGroup[] = ['DENTAL', 'SERVICE', 'REALTY'];
 /** Trades that never had the older set. */
@@ -86,6 +87,8 @@ export interface PlaysConfig {
   extra: string[];
   /** the trade a team member confirmed by hand */
   tradeOk: string | null;
+  /** rt737: a person looked at a head-wash menu and still said "spa" */
+  asSpa?: boolean;
   sent: boolean; sentAt: string | null; ready: boolean;
   nums: PlayNums; off: string[]; text: Record<string, Partial<Record<Editable, string>>>;
   decision: PlayDecision | null; ask: PlayAsk | null;
@@ -499,7 +502,7 @@ export function cleanPlays(stored: unknown, trade: string, currency: string): Pl
   const extra = isBeauty(String(trade).toUpperCase()) && Array.isArray(o.extra) ? [...new Set(o.extra.map((x) => String(x).toUpperCase()))].filter((x) => isBeauty(x) && x !== String(trade).toUpperCase()) : [];
   const picks = Array.isArray(d.picks) ? [...new Set(d.picks.map(String))].filter((k) => BOARD_KEYS.includes(k)) : null;
   return {
-    group: g, board, extra, tradeOk: str(o.tradeOk, 20) || null, sent: o.sent === true, sentAt: str(o.sentAt, 40) || null, ready: o.ready === true,
+    group: g, board, extra, tradeOk: str(o.tradeOk, 20) || null, asSpa: o.asSpa === true, sent: o.sent === true, sentAt: str(o.sentAt, 40) || null, ready: o.ready === true,
     nums: { main: priced(n.main), side: priced(n.side), pct: int(n.pct, 0, 90, base.pct), gift: int(n.gift, 0, cap, base.gift), cardPay: int(n.cardPay, 0, cap, base.cardPay), cardKeep: int(n.cardKeep, 0, cap, base.cardKeep), ads: int(n.ads, 0, isVnd(currency) ? 5_000_000 : 50_000, base.ads), lv: cleanLevels(n.lv, vnd, trade), more: Object.fromEntries(extra.map((t) => [t, priced(obj(n.more)[t])])) },
     off: Array.isArray(o.off) && !older ? [...new Set(o.off.map(String))].filter((k) => KEYS.has(k)) : [],
     text, done, run,
@@ -510,7 +513,7 @@ export function cleanPlays(stored: unknown, trade: string, currency: string): Pl
 }
 
 /** "Nhuộm chân tóc (Tóc)": what the price of another trade is the price of. */
-export const mainLabel = (trade: string): string => { const g = playGroup(trade); const vi = isBeauty(trade) ? KITS[trade].name.vi : ''; return `${trade === 'MASSAGE' ? 'Suất massage 60 phút' : trade === 'SPA' ? 'Suất chăm sóc da' : g ? NUM_HELP[g].main : ''}${vi ? ` (${vi})` : ''}`; };
+export const mainLabel = (trade: string): string => { const g = playGroup(trade); const vi = isBeauty(trade) ? KITS[trade].name.vi : ''; return `${trade === 'MASSAGE' ? 'Suất massage 60 phút' : trade === 'WASH' ? 'Gói gội hay bán nhất' : trade === 'SPA' ? 'Suất chăm sóc da' : g ? NUM_HELP[g].main : ''}${vi ? ` (${vi})` : ''}`; };
 /** Why it cannot go to the client yet; [] = it can. */
 export function blockers(trade: string, currency: string, c: PlaysConfig): string[] {
   const g = playGroup(trade); if (!g) return ['Ngành này chưa có bộ chương trình.'];
@@ -610,7 +613,7 @@ export function runDay(r: { from: string; to: string | null } | undefined, today
 
 /** One shop, one trade, one set. What the client reads names their own trade. */
 const SHOP_KIND: Record<string, { vi: string; en: string }> = {
-  NAIL: { vi: 'tiệm nail', en: 'nail salon' }, HAIR: { vi: 'tiệm tóc', en: 'hair salon' }, LASH: { vi: 'tiệm mi', en: 'lash studio' }, SPA: { vi: 'spa', en: 'spa' }, MASSAGE: { vi: 'tiệm massage', en: 'massage studio' },
+  NAIL: { vi: 'tiệm nail', en: 'nail salon' }, HAIR: { vi: 'tiệm tóc', en: 'hair salon' }, LASH: { vi: 'tiệm mi', en: 'lash studio' }, SPA: { vi: 'spa', en: 'spa' }, MASSAGE: { vi: 'tiệm massage', en: 'massage studio' }, WASH: { vi: 'tiệm gội dưỡng sinh', en: 'head spa' },
   RESTAURANT: { vi: 'nhà hàng', en: 'restaurant' }, FAST_FOOD: { vi: 'quán ăn', en: 'eatery' }, CAFE: { vi: 'quán cà phê', en: 'café' }, DENTAL: { vi: 'phòng khám', en: 'clinic' }, SERVICE: { vi: 'đơn vị dịch vụ', en: 'service business' }, REAL_ESTATE: { vi: 'văn phòng nhà đất', en: 'real estate office' },
 };
 /** Why these two, for this trade: what stops a stranger from coming, and what stops them from coming back. */
@@ -628,7 +631,7 @@ const ADVICE: Record<PlayGroup, string> = {
 
 /** One menu line → a beauty trade. Lash first: "full set" and "fill" are also nail words. */
 const LINE: [string, RegExp][] = [
-  ['LASH', /lash|\bbrow|nối mi|dặm mi|chân mày/i], ['NAIL', /nail|manicure|\bmani\b|pedi|gel[- ]?x|\bgel\b|acrylic|\bdip\b|shellac|polish|móng|sơn gel/i], ['MASSAGE', /massage|mát ?xa|bấm huyệt|shiatsu|reflexology/i],
+  ['WASH', WASH_LINE], ['LASH', /lash|\bbrow|nối mi|dặm mi|chân mày/i], ['NAIL', /nail|manicure|\bmani\b|pedi|gel[- ]?x|\bgel\b|acrylic|\bdip\b|shellac|polish|móng|sơn gel/i], ['MASSAGE', /massage|mát ?xa|bấm huyệt|shiatsu|reflexology/i],
   ['HAIR', /hair|\bcut\b|colou?r|blow ?(dry|out)|perm\b|balayage|highlight|root|barber|tóc|uốn|nhuộm/i], ['SPA', /facial|\bspa\b|skin|peel|scrub|chăm sóc da/i],
 ];
 /** How many lines of the menu belong to each beauty trade, the most first. A trade needs three lines and a twentieth of the menu to count as one the shop really does. */
@@ -659,15 +662,15 @@ export interface TradeState { key: string; options: { key: string; vi: string }[
  */
 /** Sure enough to show without a person: chosen or confirmed, or the menu itself says so, or a type picked when the shop was opened (food, clinic). */
 export const tradeShown = (t: TradeState, salon = ''): boolean => {
-  if (t.sure || !['NAIL', 'HAIR', 'LASH', 'SPA', 'MASSAGE'].includes(t.key)) return true;
+  if (t.sure || !isBeauty(t.key)) return true;
   // rt733: "Fremantle Nail Spa" says what it is. A name or a menu that says something else waits for a person.
   const said = NAMED.filter(([, re]) => re.test(salon)).map(([g]) => g); const mine = playGroup(t.key)!;
   return said.includes(mine) || (!said.length && !t.menuSays);
 };
-const NAMED: [PlayGroup, RegExp][] = [['NAIL', /nail|móng/i], ['HAIR', /hair|barber|tóc/i], ['LASH', /lash|\bbrow|\bmi\b/i], ['SPA', /\bspa\b|massage|skin|facial/i]];
+const NAMED: [PlayGroup, RegExp][] = [['NAIL', /nail|móng/i], ['HAIR', /hair|barber|tóc/i], ['LASH', /lash|\bbrow|\bmi\b/i], ['SPA', /\bspa\b|massage|skin|facial|gội|dưỡng sinh/i]];
 export function tradeState(trade: string, picked: boolean, names: string[], tradeOk: string | null, extra: string[] = []): TradeState {
-  const family = [['NAIL', 'HAIR', 'LASH', 'SPA', 'MASSAGE'], ['RESTAURANT', 'FAST_FOOD', 'CAFE'], ['DENTAL', 'SERVICE']].find((f) => f.includes(trade)) ?? [trade];
-  const VI: Record<string, string> = { NAIL: 'Nail', HAIR: 'Tóc', LASH: 'Mi, chân mày', SPA: 'Spa', MASSAGE: 'Massage', RESTAURANT: 'Nhà hàng', FAST_FOOD: 'Quán ăn', CAFE: 'Cà phê, trà sữa', DENTAL: 'Nha khoa, phòng khám', SERVICE: 'Dịch vụ khác', REAL_ESTATE: 'Bất động sản' };
+  const family = [['NAIL', 'HAIR', 'LASH', 'SPA', 'WASH', 'MASSAGE'], ['RESTAURANT', 'FAST_FOOD', 'CAFE'], ['DENTAL', 'SERVICE']].find((f) => f.includes(trade)) ?? [trade];
+  const VI: Record<string, string> = { NAIL: 'Nail', HAIR: 'Tóc', LASH: 'Mi, chân mày', SPA: 'Spa', WASH: 'Gội dưỡng sinh', MASSAGE: 'Massage', RESTAURANT: 'Nhà hàng', FAST_FOOD: 'Quán ăn', CAFE: 'Cà phê, trà sữa', DENTAL: 'Nha khoa, phòng khám', SERVICE: 'Dịch vụ khác', REAL_ESTATE: 'Bất động sản' };
   const says = family[0] === 'NAIL' ? menuTrade(names) : null;
   const other = says && playGroup(says) !== playGroup(trade) ? says : null;
   return { key: trade, options: family.map((key) => ({ key, vi: VI[key] ?? key })), sure: tradeOk === trade || (picked && !other), menuSays: tradeOk === trade ? null : other, extra, seen: family[0] === 'NAIL' ? menuTrades(names) : [] };

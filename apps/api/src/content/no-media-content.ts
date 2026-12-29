@@ -1,4 +1,5 @@
 import { bi, viOf, type Txt } from './i18n';
+import { isNailTrade } from './shoot-sheets';
 import type { Job } from './weekly-plan';
 
 /**
@@ -45,6 +46,10 @@ export interface BankContext {
   /** The price list — a card of three services is a post on its own. */
   menu: { name: string; priceCents: number }[];
   city?: string | null;
+  /** the shop's own currency; "$1790" was printed for 179.000đ (rt737) */
+  money?: (minor: number) => string;
+  /** "ngành massage"; absent = a nail salon, as this file was first written */
+  trade?: Txt | null;
   /** Rotates the pick so a salon does not get the same one twice running. */
   week: number;
 }
@@ -66,6 +71,7 @@ type Candidate = { job: Job; rank: number };
  */
 export function noMediaJobs(ctx: BankContext): Job[] {
   const out: Candidate[] = [];
+  const say = ctx.money ?? fmt; const nail = isNailTrade(ctx.trade);
   const wk = Math.max(0, Math.round(ctx.week || 0));
 
   const best = (ctx.reviews ?? []).filter((r) => r && r.stars >= 5 && String(r.text ?? '').trim().length >= 40)[0];
@@ -127,15 +133,16 @@ export function noMediaJobs(ctx: BankContext): Job[] {
         kind: 'post',
         fromBank: true,
         text: bi(
-          `Card bảng giá: ${priced.map((m) => `${m.name} ${fmt(m.priceCents)}`).join(' · ')}`,
-          `Price card: ${priced.map((m) => `${m.name} ${fmt(m.priceCents)}`).join(' · ')}`),
+          `Card bảng giá: ${priced.map((m) => `${m.name} ${say(m.priceCents)}`).join(' · ')}`,
+          `Price card: ${priced.map((m) => `${m.name} ${say(m.priceCents)}`).join(' · ')}`),
         why: bi(
           'Câu người lạ hỏi nhiều nhất trong inbox là giá. Trả lời trước khi họ phải hỏi thì bớt được một bước trước lúc đặt lịch — và bài này chỉ cần bảng giá tiệm đã khai.',
           'Price is the most common question a stranger sends. Answering it before they ask removes a step before booking — and this post needs only the price list already on file.'),
         brief: {
           steps: [
             bi('Ba dịch vụ, ba giá, nền một màu. Không nhồi cả bảng giá vào một ảnh.', 'Three services, three prices, one flat colour. Never the whole menu in one image.'),
-            bi('Ghi rõ giá đã gồm gì — "gồm tháo bộ cũ" cắt được nửa số câu hỏi', 'Say what the price includes — "removal included" kills half the questions'),
+            nail ? bi('Ghi rõ giá đã gồm gì — "gồm tháo bộ cũ" cắt được nửa số câu hỏi', 'Say what the price includes — "removal included" kills half the questions')
+              : bi('Ghi rõ mỗi giá gồm những gì và làm trong bao lâu', 'Say what each price includes and how long it takes'),
             bi('Kết bằng lời mời đặt lịch, kèm link', 'End with an invitation to book, and the link'),
           ],
           channel: bi('Instagram · Facebook · Hồ sơ Google', 'Instagram · Facebook · Google profile'),
@@ -152,8 +159,8 @@ export function noMediaJobs(ctx: BankContext): Job[] {
         kind: 'post',
         fromBank: true,
         text: bi(
-          `Bài địa phương: "Làm nail ở ${city}" — ảnh kho + 3 câu về khu vực`,
-          `Local post: "Getting your nails done in ${city}" — a bank photo and three lines about the area`),
+          nail ? `Bài địa phương: "Làm nail ở ${city}" — ảnh kho + 3 câu về khu vực` : `Bài địa phương: tiệm ở đâu tại ${city}, đi đường nào, để xe ở đâu — ảnh kho + 3 câu`,
+          nail ? `Local post: "Getting your nails done in ${city}" — a bank photo and three lines about the area` : `Local post: where we are in ${city}, how to get here, where to park — a bank photo and three lines`),
         why: bi(
           `Người tìm tiệm gõ kèm tên khu. Một bài có chữ ${city} trong đó là một bài Google đọc được, và nó không tốn của tiệm một phút nào.`,
           `People search with the area name in the query. A post with ${city} in it is a post Google can read, and it costs the shop nothing.`),

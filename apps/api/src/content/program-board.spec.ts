@@ -43,7 +43,7 @@ describe('rt722 the nail program in four parts', () => {
     expect(board('USD', {}, true).find((x) => x.key === 'evToes')!.board!.span).toEqual({ from: '2027-12-01', to: '2027-12-15' });
     const june = board('USD', {}, false, '2027-06-10').filter((x) => x.board!.span).map((x) => [x.key, x.board!.span!.from]);
     expect(june[0]).toEqual(['evToes', '2027-06-01']); expect(june.at(-1)).toEqual(['evMom', `2028-05-01`]);
-    expect(board('VND').filter((x) => x.board!.span).map((x) => x.key)).toEqual(['evWomen', 'evMom', 'evToes', 'evVnWomen', 'evXmas']);
+    expect(board('VND').filter((x) => x.board!.span).map((x) => x.key)).toEqual(['evTet', 'evWomen', 'evMom', 'evToes', 'evVnWomen', 'evXmas']);
   });
   it('an event over does not ask the owner to say yes again', () => {
     const c = cfg(); const y = yesAll(); const later = buildPlays('NAIL', 'USD', c.nums, {}, { board: true, today: '2027-08-01' });

@@ -2103,7 +2103,7 @@ function BrandingSection({ data, onSave }: { data: SettingsData; onSave: SaveFn 
         </Field>
         {seasonFor(season) && (
           <Field label={lang === 'vi' ? 'Dòng chữ mùa lễ trên trang đặt lịch' : 'Season line on the booking page'}>
-            <input style={ui.input} maxLength={120} value={f.seasonBanner ?? ''} placeholder={seasonLine(seasonFor(season)!, lang === 'vi' ? 'vi' : 'en')}
+            <input style={ui.input} maxLength={120} value={f.seasonBanner ?? ''} placeholder={seasonLine(seasonFor(season)!, lang === 'vi' ? 'vi' : 'en', null, uiIndustry())}
               onChange={(e) => setF({ ...f, seasonBanner: e.target.value })} />
           </Field>
         )}

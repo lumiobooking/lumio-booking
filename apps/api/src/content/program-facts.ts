@@ -35,7 +35,7 @@ export interface FactRows {
   menu: { name: string; cat: string | null }[];
   bookable: boolean; booked60: number;
   reviews: { total: number; avg: number } | null;
-  google: boolean; chat: boolean; voice: boolean; pay: boolean;
+  google: boolean; chat: boolean; page?: boolean; voice: boolean; pay: boolean;
   birthdays: number;
   pct: { value: number; from: 'shop' | 'staff' } | null;
   /** rt732: the trades this shop does, the main one first; and how long its clients stay away when its own rhythm is not known */
@@ -57,7 +57,7 @@ export interface ShopFacts {
   blind: boolean; completes: boolean;
   booked60: number; bookable: boolean;
   reviews: { total: number; avg: number; last30: number } | null;
-  google: boolean; chat: boolean; voice: boolean; pay: boolean;
+  google: boolean; chat: boolean; /** Facebook is connected, only its automatic answers are off */ page?: boolean; voice: boolean; pay: boolean;
   birthdays: number; reach: { days: number; n: number }; pedi: boolean; sets: boolean; pct: FactRows['pct']; /** what the menu has, trade by trade */ fit?: Record<string, Fit>;
   /** rt733: no service on the menu at all, so what the shop does is not known */ unlisted?: boolean; /** no price on it either */ unpriced?: boolean;
 }
@@ -113,7 +113,7 @@ export function readFacts(r: FactRows): ShopFacts {
     returned: !blind && cohort >= ENOUGH_NEW ? { pct: Math.round((back / cohort) * 100), of: cohort } : null, gap,
     blind, completes: r.visits.some((v) => v.completed), booked60: r.booked60, bookable: r.bookable,
     reviews: r.reviews ? { ...r.reviews, last30: sum('reviews', last30) } : null,
-    google: r.google, chat: r.chat, voice: r.voice, pay: r.pay, birthdays: r.birthdays,
+    google: r.google, chat: r.chat, page: r.page === true, voice: r.voice, pay: r.pay, birthdays: r.birthdays,
     reach: { days: away, n: [...people.values()].filter((p) => p.email && p.last && gapOf(p.last, r.today) < away).length },
     pedi: r.menu.some((m) => PEDI.test(`${m.name} ${m.cat ?? ''}`)), sets: r.menu.some((m) => SETS.test(`${m.name} ${m.cat ?? ''}`)), pct: r.pct,
     unlisted: !r.menu.length, fit: Object.fromEntries((r.trades ?? ['NAIL']).filter(isBeauty).map((t) => [t, fitOf(r.menu, t)])),
@@ -203,7 +203,8 @@ export function buildRoad(plays: Play[], f: ShopFacts, on: Record<string, BoardS
     mark: { vi: 'Quầy bấm “Đã đến” cho từng lịch hẹn, để hệ thống biết khách đến lần thứ mấy', en: 'Mark each client as arrived, so visits can be counted', href: '/salon/calendar' },
     finish: { vi: 'Quầy bấm “Hoàn tất” sau mỗi lần làm, để hệ thống biết khách đã vắng bao lâu', en: 'Mark each visit as completed, so we know how long a client has been away', href: '/salon/calendar' },
     google: { vi: 'Kết nối trang Google của tiệm để theo dõi và trả lời đánh giá', en: 'Connect your Google profile to follow and answer reviews', href: '/salon/channels' },
-    chat: { vi: 'Kết nối Facebook hoặc bật tổng đài tự động để trả lời khách ngoài giờ', en: 'Connect Facebook or switch on the phone assistant, to answer after hours', href: '/salon/channels' },
+    chat: f.page ? { vi: 'Facebook đã kết nối. Bật trả lời tin nhắn tự động để khách hỏi ngoài giờ vẫn có câu trả lời', en: 'Facebook is connected. Switch on automatic replies, so messages after hours get an answer', href: '/salon/channels' }
+      : { vi: 'Kết nối Facebook hoặc bật tổng đài tự động để trả lời khách ngoài giờ', en: 'Connect Facebook or switch on the phone assistant, to answer after hours', href: '/salon/channels' },
     pay: { vi: 'Kết nối thanh toán online để bán gift card trên mạng', en: 'Connect online payments to sell gift cards on the web', href: '/salon/payment-terminals' },
   };
 

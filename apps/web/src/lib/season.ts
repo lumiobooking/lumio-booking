@@ -138,7 +138,38 @@ export function seasonFor(setting: string | null | undefined, now = new Date(), 
 }
 
 /** The band line: the salon's own words, else the built-in one. */
-export function seasonLine(s: Season, lang: 'vi' | 'en', own?: string | null): string {
-  const mine = String(own ?? '').trim();
-  return mine || s.line[lang];
+export function seasonLine(s: Season, lang: 'vi' | 'en', own?: string | null, industry?: string | null): string {
+  const mine = String(own ?? '').trim(); const t = String(industry ?? '').toUpperCase();
+  const set = !t || t === 'NAIL' ? null : FOOD.has(t) ? FOOD_LINES : OTHER_LINES;
+  return mine || (set?.[s.key] ?? s.line)[lang];
 }
+
+/**
+ * rt737 — "Năm mới, bộ móng mới: đặt lịch ngay" stood at the top of a head-wash shop's booking page. The lines above
+ * are a nail salon's; a spa, a hair salon, a clinic and a restaurant read these where a line spoke of nails or beauty.
+ */
+const FOOD = new Set(['RESTAURANT', 'FAST_FOOD', 'CAFE', 'BAKERY', 'BUBBLE_TEA']);
+type Lines = Partial<Record<SeasonKey, { vi: string; en: string }>>;
+const OTHER_LINES: Lines = {
+  newyear: { vi: 'Chúc mừng năm mới: đặt lịch sớm để có giờ phù hợp', en: 'Happy New Year: book early for the time that suits you' },
+  lunar: { vi: 'Tết đang đến gần: đặt lịch sớm để giữ giờ trước lễ', en: 'Lunar New Year: book early, the days before Tết fill fast' },
+  summer: { vi: 'Mùa hè: đặt lịch trước để không phải chờ', en: 'Summer: book ahead and skip the wait' },
+  spring: { vi: 'Mùa xuân: dành thời gian cho mình, đặt lịch ngay', en: 'Spring is here: make time for yourself' },
+  mother: { vi: 'Ngày của Mẹ: đặt một buổi tặng mẹ', en: "Mother's Day: book something for Mom" },
+  halloween: { vi: 'Mùa Halloween: đặt lịch trước cho cuối tuần', en: 'Halloween season: book ahead for the weekend' },
+  fall: { vi: 'Mùa thu: đặt lịch trước để có giờ phù hợp', en: 'Fall is here: book ahead for the time that suits you' },
+  winter: { vi: 'Mùa đông: đặt lịch trước để có giờ phù hợp', en: 'Winter: book ahead for the time that suits you' },
+};
+const FOOD_LINES: Lines = {
+  christmas: { vi: 'Mùa Giáng sinh: đặt bàn sớm cho buổi họp mặt', en: 'Holiday season: reserve early for your get-together' },
+  newyear: { vi: 'Chúc mừng năm mới: đặt bàn cho gia đình và bạn bè', en: 'Happy New Year: reserve a table for family and friends' },
+  lunar: { vi: 'Tết đang đến gần: đặt bàn sớm cho buổi sum họp', en: 'Lunar New Year: reserve early for the family meal' },
+  valentine: { vi: 'Valentine sắp đến: đặt bàn cho hai người', en: "Valentine's is close: reserve a table for two" },
+  summer: { vi: 'Mùa hè: đặt bàn trước để không phải chờ', en: 'Summer: reserve ahead and skip the wait' },
+  spring: { vi: 'Mùa xuân: hẹn nhau một bữa ngon', en: 'Spring is here: share a good meal' },
+  mother: { vi: 'Ngày của Mẹ: đặt bàn mời mẹ', en: "Mother's Day: reserve a table for Mom" },
+  halloween: { vi: 'Mùa Halloween: đặt bàn trước cho cuối tuần', en: 'Halloween season: reserve ahead for the weekend' },
+  thanksgiving: { vi: 'Lễ Tạ ơn: đặt bàn trước kỳ nghỉ', en: 'Thanksgiving: reserve before the long weekend' },
+  fall: { vi: 'Mùa thu: đặt bàn trước để có chỗ đẹp', en: 'Fall is here: reserve ahead for the best table' },
+  winter: { vi: 'Mùa đông: hẹn nhau một bữa ấm', en: 'Winter: a warm meal together' },
+};

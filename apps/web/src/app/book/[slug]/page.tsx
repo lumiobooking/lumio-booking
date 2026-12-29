@@ -1254,7 +1254,7 @@ export default function PublicBookingPage() {
       <div style={{ margin: '0 0 6px' }}>
                   {asks.length > 0 && (
                     <div style={{ marginTop: 8 }}>
-                      <SectionLabel accent={accent}>A quick question</SectionLabel>
+                      <SectionLabel accent={accent}>{bt('A quick question')}</SectionLabel>
                       <div style={{ display: 'grid', gap: 10 }}>
                         {asks.map((a) => {
                           const yes = viewAddonIds.includes(a.id);
@@ -1266,11 +1266,11 @@ export default function PublicBookingPage() {
                           };
                           return (
                             <div key={a.id} style={{ ...rowCard, display: 'block', borderColor: yes || no ? '#e6eaf2' : accent, background: '#fff' }}>
-                              <div style={rowTitle}>Would you like {a.name}?</div>
-                              <div style={rowMeta}>{a.durationMinutes > 0 && <>⏳ +{a.durationMinutes} min <span style={{ color: 'var(--ccbd5e1)' }}>|</span> </>}{!hidePrices && <b style={{ color: accent }}>+{fmt(a.priceCents)}</b>}{a.durationMinutes > 0 ? ' · we block the extra time so you are never rushed' : ''}</div>
+                              <div style={rowTitle}>{btf('Would you like {name}?', { name: a.name })}</div>
+                              <div style={rowMeta}>{a.durationMinutes > 0 && <>⏳ +{btf('{n} min', { n: a.durationMinutes })} <span style={{ color: 'var(--ccbd5e1)' }}>|</span> </>}{!hidePrices && <b style={{ color: accent }}>+{fmt(a.priceCents)}</b>}{a.durationMinutes > 0 ? bt(' · we block the extra time so you are never rushed') : ''}</div>
                               <div style={{ display: 'flex', gap: 8, marginTop: 10 }}>
-                                <button type="button" onClick={() => pick('yes')} style={{ flex: 1, padding: '10px 12px', borderRadius: 10, border: `2px solid ${yes ? accent : '#e6eaf2'}`, background: yes ? '#fffaf0' : '#fff', color: '#1e293b', fontWeight: 700, cursor: 'pointer' }}>Yes, please</button>
-                                <button type="button" onClick={() => pick('no')} style={{ flex: 1, padding: '10px 12px', borderRadius: 10, border: `2px solid ${no ? accent : '#e6eaf2'}`, background: no ? '#fffaf0' : '#fff', color: '#1e293b', fontWeight: 700, cursor: 'pointer' }}>No, thanks</button>
+                                <button type="button" onClick={() => pick('yes')} style={{ flex: 1, padding: '10px 12px', borderRadius: 10, border: `2px solid ${yes ? accent : '#e6eaf2'}`, background: yes ? '#fffaf0' : '#fff', color: '#1e293b', fontWeight: 700, cursor: 'pointer' }}>{bt('Yes, please')}</button>
+                                <button type="button" onClick={() => pick('no')} style={{ flex: 1, padding: '10px 12px', borderRadius: 10, border: `2px solid ${no ? accent : '#e6eaf2'}`, background: no ? '#fffaf0' : '#fff', color: '#1e293b', fontWeight: 700, cursor: 'pointer' }}>{bt('No, thanks')}</button>
                               </div>
                             </div>
                           );
@@ -1280,7 +1280,7 @@ export default function PublicBookingPage() {
                   )}
                   {opts.length > 0 && (
                     <div style={{ marginTop: 8 }}>
-                      <SectionLabel accent={accent}>Add-ons for {sv.name}</SectionLabel>
+                      <SectionLabel accent={accent}>{btf('Add-ons for {name}', { name: sv.name })}</SectionLabel>
                       <div style={{ display: 'grid', gap: 10, alignContent: 'start', alignItems: 'start', gridAutoRows: 'min-content' }}>
                         {opts.map((a) => {
                           const on = viewAddonIds.includes(a.id);
@@ -1290,7 +1290,7 @@ export default function PublicBookingPage() {
                               style={{ ...rowCard, borderColor: on ? accent : '#e6eaf2', background: on ? '#fffaf0' : '#fff' }}>
                               <span style={{ flex: 1, textAlign: 'left' }}>
                                 <span style={rowTitle}>{a.name}</span>
-                                <span style={rowMeta}>{a.durationMinutes > 0 && <>⏳ {a.durationMinutes} min <span style={{ color: 'var(--ccbd5e1)' }}>|</span> </>}{!hidePrices && <><b style={{ color: accent }}>+{salon?.cardFee?.enabled && salon.cardFee.percent > 0 ? <>💵 </> : null}{fmt(a.priceCents)}</b>{salon?.cardFee?.enabled && salon.cardFee.percent > 0 && <span style={{ color: '#8fa0bb', fontWeight: 600 }}> · 💳 +{fmt(Math.round(a.priceCents * (1 + salon.cardFee.percent / 100)))}</span>}</>}</span>
+                                <span style={rowMeta}>{a.durationMinutes > 0 && <>⏳ {btf('{n} min', { n: a.durationMinutes })} <span style={{ color: 'var(--ccbd5e1)' }}>|</span> </>}{!hidePrices && <><b style={{ color: accent }}>+{salon?.cardFee?.enabled && salon.cardFee.percent > 0 ? <>💵 </> : null}{fmt(a.priceCents)}</b>{salon?.cardFee?.enabled && salon.cardFee.percent > 0 && <span style={{ color: '#8fa0bb', fontWeight: 600 }}> · 💳 +{fmt(Math.round(a.priceCents * (1 + salon.cardFee.percent / 100)))}</span>}</>}</span>
                               </span>
                               <PlusCheck on={on} accent={accent} />
                             </button>
@@ -1339,8 +1339,8 @@ export default function PublicBookingPage() {
                 ? (salePrice(b) > salePrice(sv) ? <b style={{ color: accent }}>+{fmt(salePrice(b) - salePrice(sv))}</b> : null)
                 : (b.priceCents > 0 && !b.isFree ? <b style={{ color: accent }}>+{fmt(salePrice(b))}</b> : null)}
               {upsellTarget.kind === 'upgrade'
-                ? (b.durationMinutes > sv.durationMinutes && sv.durationMinutes > 0 ? <> · +{b.durationMinutes - sv.durationMinutes} min</> : null)
-                : (b.durationMinutes > 0 ? <> · +{b.durationMinutes} min</> : null)}
+                ? (b.durationMinutes > sv.durationMinutes && sv.durationMinutes > 0 ? <> · +{btf('{n} min', { n: b.durationMinutes - sv.durationMinutes })}</> : null)
+                : (b.durationMinutes > 0 ? <> · +{btf('{n} min', { n: b.durationMinutes })}</> : null)}
             </div>
           </div>
           <button type="button" onClick={() => { if (upsellTarget.kind === 'upgrade') takeUpgrade(sv.id, b.id); else { toggleService(b.id); setUpsellDone(true); } }}
@@ -1565,7 +1565,7 @@ export default function PublicBookingPage() {
               {step === 1 && season && (
                 <div style={{ display: 'flex', alignItems: 'center', gap: 10, margin: '0 0 12px', padding: '10px 14px', borderRadius: 12, background: tint(season.accent, 0.07), border: `1px solid ${tint(season.accent, 0.25)}`, color: INK, fontSize: 14, fontWeight: 600, lineHeight: 1.4 }}>
                   <SeasonMark season={season} />
-                  {seasonLine(season, bookLang() === 'vi' ? 'vi' : 'en', salon?.branding?.seasonBanner)}
+                  {seasonLine(season, bookLang() === 'vi' ? 'vi' : 'en', salon?.branding?.seasonBanner, salon?.industry)}
                 </div>
               )}
               <Progress step={step} accent={accent} allowStaff={chooseStaff} />
@@ -2537,7 +2537,7 @@ function ServicePicker({ services, categories, selectedIds, onToggle, fmt, accen
                     {/* rt291: price and "Show more" share ONE line — on a phone they
                         were three stacked lines and the card ballooned. */}
                     <ServiceDescription text={s.description?.trim() ?? ''} meta={<span style={rowMetaInline}>
-                      {s.durationMinutes > 0 && <>⏳ {s.durationMinutes} min {!HIDE_PRICES && <span style={{ color: 'var(--ccbd5e1)' }}>|</span>}{' '}</>}
+                      {s.durationMinutes > 0 && <>⏳ {btf('{n} min', { n: s.durationMinutes })} {!HIDE_PRICES && <span style={{ color: 'var(--ccbd5e1)' }}>|</span>}{' '}</>}
                       {HIDE_PRICES ? null : !(s.priceCents > 0) ? (
                         // No price: never "$0.00" — the tech quotes at the salon.
                         <b style={{ color: s.isFree ? '#15803d' : '#6b4a2f', background: s.isFree ? '#dcfce7' : '#f5ebe1', borderRadius: 999, padding: '2px 9px', fontSize: 12 }}>
@@ -3155,7 +3155,7 @@ function ConfirmStep({ offers, promoGift, onRepick, unpriced, salon, slot, emplo
               <CartThumb url={l.imageUrl} />
               <div style={{ minWidth: 0 }}>
               <div style={{ fontSize: 14, fontWeight: 600, color: INK }}>{l.name}</div>
-              <div style={{ fontSize: 12.5, color: 'var(--c94a3b8)', marginTop: 2 }}>{l.durationMinutes > 0 ? `${l.durationMinutes} min` : ''}{employee && <>{l.durationMinutes > 0 ? ' · ' : ''}👤 <b style={{ color: accent }}>{employee.firstName}</b></>}</div>
+              <div style={{ fontSize: 12.5, color: 'var(--c94a3b8)', marginTop: 2 }}>{l.durationMinutes > 0 ? btf('{n} min', { n: l.durationMinutes }) : ''}{employee && <>{l.durationMinutes > 0 ? ' · ' : ''}👤 <b style={{ color: accent }}>{employee.firstName}</b></>}</div>
               </div>
             </div>
             <div style={{ fontSize: 14, fontWeight: 700, color: INK, whiteSpace: 'nowrap' }}>{lineMoney(l, fmt)}</div>

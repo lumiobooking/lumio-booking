@@ -376,6 +376,12 @@ const VI: Record<string, string> = {
   'Cash or card when you arrive.': 'Trả tiền mặt hoặc thẻ khi bạn đến tiệm.',
   'Pay deposit now · {amount}': 'Đặt cọc ngay · {amount}',
   '{n} min': '{n} phút',
+  ' · we block the extra time so you are never rushed': ' · tiệm giữ thêm thời gian để bạn không bị vội',
+  'Would you like {name}?': 'Bạn có muốn thêm {name} không?',
+  'Yes, please': 'Có',
+  'No, thanks': 'Không, cảm ơn',
+  'A quick question': 'Một câu hỏi nhỏ',
+  'Add-ons for {name}': 'Thêm cho {name}',
 
   // ---- text-message consent ---------------------------------------------
   // STOP and HELP stay in English: they are the literal keywords a phone

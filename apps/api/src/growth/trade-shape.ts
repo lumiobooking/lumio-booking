@@ -17,7 +17,7 @@
 import { NO_BOOKING_FAMS, type Fam } from './content-plan';
 /** rt537: cafés and bakeries get their words too (the food route was written for a restaurant). */
 const WORD_FAMS: Fam[] = [...NO_BOOKING_FAMS, 'cafe', 'bakery'];
-import { placeWords, tradeWordPairs } from './trade-voice';
+import { BODY_FAMS, placeWords, tradeWordPairs } from './trade-voice';
 
 const BOOKING_ONLY_CHECKS = new Set(['services', 'source']);
 const BOOKING_ONLY_SYSTEMS = new Set(['booking', 'deposit']);
@@ -94,9 +94,9 @@ export function shapeForTrade<T extends Record<string, unknown>>(shape: { fam: F
     if (Array.isArray(v.systems)) v.systems = (v.systems as { key?: string }[]).filter((c) => !BOOKING_ONLY_SYSTEMS.has(String(c?.key)));
   }
   // the prose passes first; the web label pairs are added after them, so their patterns stay as written
-  if (WORD_FAMS.includes(shape.fam)) v = words(shape.fam, v, 0, guard((t) => placeWords(shape.fam, t))) as Record<string, unknown>;
+  if (WORD_FAMS.includes(shape.fam) || BODY_FAMS.includes(shape.fam)) v = words(shape.fam, v, 0, guard((t) => placeWords(shape.fam, t))) as Record<string, unknown>;
   if (shape.walk && FOOD_WORD_FAMS.includes(shape.fam)) v = words(shape.fam, v, 0, guard((t) => walkinFoodWords(t, !!shape.vn))) as Record<string, unknown>;
-  else if (shape.vn) v = words(shape.fam, v, 0, guard((t) => t.replace(/\bnear me\b/g, 'gần đây'))) as Record<string, unknown>;
+  else if (shape.vn) v = words(shape.fam, v, 0, guard((t) => t.replace(/\bnear me\b/g, 'gần đây').replace(/Nút "Book"/g, 'Nút "Đặt lịch"'))) as Record<string, unknown>;
   let pairs: [string, string, string][] = WORD_FAMS.includes(shape.fam) ? tradeWordPairs(shape.fam) : [];
   // rt556: the web labels of a walk-in food business lose their booking words too
   if (shape.walk && FOOD_WORD_FAMS.includes(shape.fam)) pairs = [...pairs, ['có tìm thấy, có đặt', 'g', 'có tìm thấy, có ghé'], ...WALKIN_FOOD.map(([re, to]) => [re.source, re.flags, to] as [string, string, string])];

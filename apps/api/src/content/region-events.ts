@@ -26,6 +26,7 @@
  */
 
 import { bi, viOf, type Txt } from './i18n';
+import { noteFor } from './shoot-sheets';
 
 export type Market = 'US' | 'CA' | 'AU' | 'VN';
 export type Precision = 'exact' | 'approximate';
@@ -716,7 +717,7 @@ function vnSeeds(y: number): Seed[] {
 export function regionEvents(
   today: Date,
   input: RegionInput = {},
-  opts: { horizonDays?: number; includeCultural?: boolean } = {},
+  opts: { horizonDays?: number; includeCultural?: boolean; /** the trade the notes are for (rt737); absent = as written, for a nail salon */ trade?: string | null } = {},
 ): { region: ResolvedRegion; events: DatedEvent[] } {
   const r = resolveRegion(input);
   const horizon = opts.horizonDays ?? 45;
@@ -768,7 +769,7 @@ export function regionEvents(
       date: iso(s.ts),
       daysAway,
       spanDays: span,
-      note: s.note,
+      note: noteFor(s.name, s.note, opts.trade),
       scope: s.scope,
       precision: s.precision ?? 'exact',
       ...(s.caveat ? { caveat: s.caveat } : {}),

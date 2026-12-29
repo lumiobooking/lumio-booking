@@ -20,6 +20,8 @@ import { addDaysToKey, startOfDayTz } from '../common/salon-time';
 import { salonYmd } from '../settings/promo-window';
 import { cleanZips } from '../settings/nearby-perks';
 import { GAIN_TIMES, readTag, type OffersPatch } from '../settings/new-client-offers';
+import { spaKind } from '../common/wash-house';
+import { cleanOffers, NEW_OFFERS_KEY } from '../settings/new-client-offers';
 import { isBeauty, kitOf, splitKey, type BeautyKey } from '../settings/trade-kit';
 import { TRADE_LINES } from './trade-lines';
 import { parseAddress } from './region-events';
@@ -34,7 +36,7 @@ import {
 type Row = any;
 /** One shop read once: `config` holds only what is known, `view` has a usual price where none is (never stored). */
 interface ForShop { config: PlaysConfig; view: PlaysConfig; usual: boolean; facts: ShopFacts | null; road: Road | null }
-interface Shop { slug: string; trade: string; currency: string; name: string; /** Australia: the seasons are the other way round */ south: boolean; /** somebody chose the trade; false = it is only the default */ picked: boolean }
+interface Shop { slug: string; trade: string; currency: string; name: string; /** Australia: the seasons are the other way round */ south: boolean; /** somebody chose the trade; false = it is only the default */ picked: boolean; /** the industry on file: a head spa is filed as a spa (rt737) */ filed: string }
 
 /**
  * rt712 — the two kinds of programs for ONE shop: the team prepares and sends,
@@ -63,7 +65,21 @@ export class ProgramPlaysService {
     ]);
     const trade = tradeOf(ind?.value, t?.businessType);
     const stored = String((ind?.value as { key?: string } | null)?.key ?? ind?.value ?? '').toUpperCase();
-    return { trade, currency: currencyOf(t?.market), name: String(t?.name ?? ''), slug: String(t?.slug ?? ''), south: String(t?.market ?? '').toUpperCase() === 'AU', picked: stored === trade };
+    const kind = trade === 'SPA' ? await this.spaKindOf(tenantId) : trade;
+    return { trade: kind, filed: trade, currency: currencyOf(t?.market), name: String(t?.name ?? ''), slug: String(t?.slug ?? ''), south: String(t?.market ?? '').toUpperCase() === 'AU', picked: stored === trade };
+  }
+  /**
+   * rt737: a spa whose menu is head washes is written for as one. Not when a person said "spa" after seeing the choice,
+   * and not over words an owner agreed to or offers clients already read: those change only when a person changes them.
+   */
+  private async spaKindOf(tenantId: string): Promise<string> {
+    const rows: Row[] = await Promise.resolve(this.db.setting.findMany({ where: { tenantId, key: { in: [CLIENT_PLAYS_KEY, NEW_OFFERS_KEY] } }, select: { key: true, value: true } })).catch(() => []) ?? [];
+    const c = rows.find((r) => r.key === CLIENT_PLAYS_KEY)?.value ?? {}; if (c.tradeOk === 'WASH') return 'WASH'; if (c.asSpa === true) return 'SPA';
+    if (c.decision?.at) return 'SPA';
+    const o = cleanOffers(rows.find((r) => r.key === NEW_OFFERS_KEY)?.value ?? null);
+    if (o.trade === 'SPA' && [o.art, o.duo, o.redo, o.tryNail].some((x) => x.enabled)) return 'SPA';
+    const menu: Row[] = await Promise.resolve(this.db.service.findMany({ where: { tenantId, isActive: true, archivedAt: null }, select: { name: true, category: { select: { name: true } } }, take: 400 })).catch(() => []) ?? [];
+    return spaKind('SPA', menu.map((x) => ({ name: x.name, cat: x.category?.name ?? null })));
   }
   private async read(tenantId: string, s: Shop, db: Row = this.db): Promise<PlaysConfig> {
     const row: Row = await db.setting.findUnique({ where: { tenantId_key: { tenantId, key: CLIENT_PLAYS_KEY } }, select: { value: true } });
@@ -98,7 +114,8 @@ export class ProgramPlaysService {
     // rt723: what this shop really books most comes first, so "hay bán nhất" is its own best seller and not the first line of the menu
     const sold: Row[] = await Promise.resolve(this.db.appointment?.groupBy?.({ by: ['serviceId'], where: { tenantId, status: { notIn: ['CANCELLED', 'REJECTED', 'NO_SHOW'] }, startTime: { gte: new Date(Date.now() - 120 * 86_400_000) } }, _count: { _all: true } })).catch(() => []) ?? [];
     const n = new Map<string, number>(sold.map((x) => [String(x.serviceId), Number(x._count?._all) || 0]));
-    if (n.size) rows.sort((a, b) => (n.get(String(b.id)) ?? 0) - (n.get(String(a.id)) ?? 0));
+    // a handful of bookings is not a best seller yet (rt737: two bookings made Annie's dearest line "the" price)
+    if ([...n.values()].reduce((a, x) => a + x, 0) >= 10) rows.sort((a, b) => (n.get(String(b.id)) ?? 0) - (n.get(String(a.id)) ?? 0));
     return rows.map((r) => ({ name: String(r.name).slice(0, 80), cents: Number(r.priceCents) || 0, min: Number(r.durationMinutes) || 60, ...(r.category?.name ? { cat: String(r.category.name).slice(0, 60) } : {}) }));
   }
 
@@ -155,7 +172,7 @@ export class ProgramPlaysService {
       menu: services.map((x) => ({ name: String(x.name ?? ''), cat: x.category?.name ?? null })),
       bookable: bookingReady({ services: online.length, zeroMinutes: online.filter((x) => !(Number(x.durationMinutes) > 0)).length, staff }, false).state === 'ready', booked60,
       reviews: total > 0 ? { total, avg: Number(rating._avg?.starRating) || 0 } : null,
-      google: (running.get('googleReviews') as Row)?.connected === true, chat: chat?.enabled === true, voice: voice > 0, pay, birthdays,
+      google: (running.get('googleReviews') as Row)?.connected === true, chat: chat?.enabled === true, page: !!chat, voice: voice > 0, pay, birthdays,
       pct: own ? { value: Math.round(shopPct), from: 'shop' } : pays.length ? { value: pays[Math.floor(pays.length / 2)], from: 'staff' } : null,
     });
     return { facts, running };
@@ -189,7 +206,7 @@ export class ProgramPlaysService {
   }
 
   private async tradeFor(tenantId: string, s: Shop, c: PlaysConfig): Promise<TradeState> {
-    const beauty = ['NAIL', 'HAIR', 'LASH', 'SPA', 'MASSAGE'].includes(s.trade);
+    const beauty = isBeauty(s.trade);
     return tradeState(s.trade, s.picked, beauty ? (await this.menu(tenantId, false)).map((m) => m.name) : [], c.tradeOk, c.extra);
   }
 
@@ -264,13 +281,14 @@ export class ProgramPlaysService {
     const tenantId = this.team(user); const s = await this.shop(tenantId); const key = String(raw ?? '').toUpperCase(); const before = await this.read(tenantId, s);
     const extra = isBeauty(key) && Array.isArray(others) ? [...new Set(others.map((x) => String(x).toUpperCase()))].filter((x) => isBeauty(x) && x !== key) as BeautyKey[] : [];
     if (!(await this.tradeFor(tenantId, s, before)).options.some((o) => o.key === key)) throw new BadRequestException('Ngành này cần đổi trong Cài đặt của tiệm.');
-    if (key !== s.trade || !s.picked) {
-      await writeIndustry(this.prisma as never, tenantId, key);
-      await this.audit(tenantId, user.userId, 'settings.industry_updated', { from: s.trade, industry: key, by: 'programs' });
+    const file = key === 'WASH' ? 'SPA' : key;
+    if (file !== s.filed || !s.picked) {
+      await writeIndustry(this.prisma as never, tenantId, file);
+      await this.audit(tenantId, user.userId, 'settings.industry_updated', { from: s.filed, industry: file, by: 'programs' });
     }
-    const now = await this.shop(tenantId);
     await this.dropOffers(user, tenantId, s.trade === key ? null : s.trade, extra);
-    await this.change(tenantId, now, (c) => ({ ...c, tradeOk: key, extra }));
+    const now: Shop = { ...(await this.shop(tenantId)), trade: key };
+    await this.change(tenantId, now, (c) => ({ ...c, tradeOk: key, asSpa: key === 'SPA', extra }));
     await this.audit(tenantId, user.userId, 'client_plays.trade_confirmed', { trade: key, extra });
     return this.page(tenantId, now);
   }

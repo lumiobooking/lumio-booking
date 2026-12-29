@@ -41,11 +41,11 @@ export function retentionGroup(trade: string): Group | null {
   if (t === 'REAL_ESTATE') return null;
   if (t === 'DENTAL') return 'dental';
   if (FOOD.has(t)) return 'food';
-  if (['NAIL', 'LASH', 'HAIR', 'SPA', 'MASSAGE', 'BEAUTY'].includes(t)) return 'beauty';
+  if (['NAIL', 'LASH', 'HAIR', 'SPA', 'MASSAGE', 'WASH', 'BEAUTY'].includes(t)) return 'beauty';
   return 'service';
 }
 const LABEL: Record<string, string> = {
-  NAIL: 'Tiệm nail', LASH: 'Tiệm mi', HAIR: 'Tiệm tóc', SPA: 'Spa', MASSAGE: 'Tiệm massage', BEAUTY: 'Tiệm làm đẹp',
+  NAIL: 'Tiệm nail', LASH: 'Tiệm mi', HAIR: 'Tiệm tóc', SPA: 'Spa', MASSAGE: 'Tiệm massage', WASH: 'Tiệm gội dưỡng sinh', BEAUTY: 'Tiệm làm đẹp',
   DENTAL: 'Phòng khám', RESTAURANT: 'Nhà hàng', CAFE: 'Quán cà phê', BAKERY: 'Tiệm bánh', BUBBLE_TEA: 'Quán trà sữa', FAST_FOOD: 'Quán ăn',
 };
 export const tradeLabel = (trade: string) => LABEL[String(trade || '').toUpperCase()] ?? 'Cửa hàng';
@@ -63,7 +63,7 @@ function rebookName(trade: string): string {
     case 'LASH': return 'Nhắc dặm mi';
     case 'HAIR': return 'Nhắc hẹn tóc lần tới';
     case 'DENTAL': return 'Nhắc tái khám';
-    case 'SPA': case 'MASSAGE': case 'BEAUTY': return 'Nhắc lịch chăm sóc tiếp';
+    case 'SPA': case 'MASSAGE': case 'WASH': case 'BEAUTY': return 'Nhắc lịch chăm sóc tiếp';
     default: return 'Nhắc hẹn lần tới';
   }
 }

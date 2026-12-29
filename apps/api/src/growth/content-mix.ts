@@ -14,7 +14,7 @@ export interface ContentMix { trade: string; pillars: MixPillar[]; swaps: MixSwa
 const COLORS = ['#2563eb', '#0891b2', '#16a34a', '#d97706', '#9333ea'];
 const PCT = [35, 25, 20, 15, 5];
 
-type Family = 'nail' | 'lash' | 'hair' | 'spa' | 'massage' | 'beauty' | 'restaurant' | 'cafe' | 'bakery' | 'boba' | 'dental' | 'garden' | 'garden_pro' | 'shop';
+type Family = 'nail' | 'lash' | 'hair' | 'spa' | 'massage' | 'wash' | 'beauty' | 'restaurant' | 'cafe' | 'bakery' | 'boba' | 'dental' | 'garden' | 'garden_pro' | 'shop';
 
 function familyOf(trade: SeoTrade): Family {
   switch (trade) {
@@ -23,6 +23,7 @@ function familyOf(trade: SeoTrade): Family {
     case 'HAIR': return 'hair';
     case 'SPA': return 'spa';
     case 'MASSAGE': return 'massage';
+    case 'WASH': return 'wash';
     case 'RESTAURANT': case 'FAST_FOOD': return 'restaurant';
     case 'CAFE': return 'cafe';
     case 'BAKERY': return 'bakery';
@@ -36,7 +37,7 @@ function familyOf(trade: SeoTrade): Family {
 }
 
 const NAME: Record<Family, string> = {
-  nail: 'tiệm nail', lash: 'tiệm nối mi', hair: 'tiệm tóc', spa: 'spa', massage: 'tiệm massage', beauty: 'tiệm làm đẹp',
+  nail: 'tiệm nail', lash: 'tiệm nối mi', hair: 'tiệm tóc', spa: 'spa', massage: 'tiệm massage', wash: 'tiệm gội dưỡng sinh', beauty: 'tiệm làm đẹp',
   restaurant: 'nhà hàng', cafe: 'quán cà phê', bakery: 'tiệm bánh', boba: 'quán trà sữa', dental: 'phòng nha',
   garden: 'nhà vườn cây cảnh', garden_pro: 'nhà vườn cây cổ thụ, bán theo công trình', shop: 'cửa hàng',
 };
@@ -73,10 +74,17 @@ const PILLARS: Record<Family, [string, string][]> = {
   ],
   massage: [
     ['Liệu trình massage thật', 'Phòng, đá nóng, tinh dầu, động tác chính (không quay mặt khách)'],
-    ['Khách thật và cảm nhận', 'Khách kể hết đau vai gáy, ngủ ngon hơn, không gian yên tĩnh'],
+    ['Khách thật và cảm nhận', 'Khách kể cảm giác nhẹ người sau buổi, không gian yên tĩnh; không nói chữa bệnh'],
     ['Dịch vụ và giải đáp', 'Deep tissue khác Swedish thế nào, 60 hay 90 phút, foot massage có gì'],
     ['Giờ còn trống và lý do đặt hôm nay', 'Còn chỗ sau giờ làm, massage đôi, thẻ quà tặng'],
     ['Thợ, câu chuyện tiệm, dịp lễ', 'Kinh nghiệm thợ, quy trình vệ sinh'],
+  ],
+  wash: [
+    ['Buổi gội thật tại tiệm', 'Nước chảy, bọt thảo dược, tay massage da đầu, ghi tên gói và thời gian'],
+    ['Khách thật và không gian', 'Khách kể cảm giác nhẹ đầu sau buổi, góc uống trà, giường gội'],
+    ['Dịch vụ và giải đáp', 'Gội dưỡng sinh khác gội thường thế nào, gói 60 hay 90 phút, bao lâu nên quay lại'],
+    ['Giờ còn trống và lý do đặt hôm nay', 'Còn chỗ buổi trưa và sau giờ làm, combo gội và massage, thẻ quà tặng'],
+    ['Kỹ thuật viên, câu chuyện tiệm, dịp lễ', 'Kinh nghiệm kỹ thuật viên, vệ sinh bồn gội và khăn, Tết, 8/3, 20/10'],
   ],
   beauty: [
     ['Kết quả dịch vụ thật tại tiệm', 'Ảnh, video thật của dịch vụ vừa làm, ghi rõ tên dịch vụ'],
@@ -176,6 +184,14 @@ const SWAPS_EN: Partial<Record<Family, [string, string][]>> = {
     ['A stock spa photo', 'Our treatment room today, ready for you'],
     ['“Relax with us”', 'Which facial suits oily skin? Our therapist explains'],
     ['A discount every week', 'Weekday 11am–2pm: add a mask for free'],
+  ],
+  wash: [
+    ['Good Morning', 'Head spa openings today after 5pm'],
+    ['Happy Monday', 'Long Monday at the desk? 60-minute head spa'],
+    ['Happy weekend', 'Saturday head spa for two – book together'],
+    ['A stock spa photo', 'Our wash bed today, warm towels ready'],
+    ['“Relax with us”', 'What happens in a 90-minute head spa'],
+    ['A discount every week', 'Weekday lunch: 10 extra minutes on your neck'],
   ],
   massage: [
     ['Good Morning', 'After-work massage spots open today at 6pm'],

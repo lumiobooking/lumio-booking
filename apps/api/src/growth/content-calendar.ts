@@ -150,7 +150,7 @@ export function pickSlots(perMonth: number, daysInMonth: number): { slot: SlotKe
 }
 
 /** Trades where a before/after would read as a medical or body claim. */
-const NO_BEFORE_AFTER: Fam[] = ['spa', 'massage', 'dental'];
+const NO_BEFORE_AFTER: Fam[] = ['spa', 'massage', 'wash', 'dental'];
 
 /** The 9 subjects of the playbook, written for each trade. */
 const MATRIX: Record<Fam, string[]> = {
@@ -159,6 +159,7 @@ const MATRIX: Record<Fam, string[]> = {
   hair: ['Cắt, nhuộm, uốn, phục hồi', 'Chăm tóc, giữ màu', 'Kiểu tóc, màu tóc hoàn thiện', 'Quy trình làm tóc', 'Feedback khách', 'Stylist', 'Ưu đãi khung giờ vắng', 'Book Now', 'Nhắc lịch cắt, dặm màu'],
   spa: ['Facial, Massage, PMU', 'Chăm sóc da', 'Kết quả liệu trình', 'Quy trình trị liệu', 'Trải nghiệm khách', 'Chuyên viên', 'Treatment Package', 'Book Appointment', 'Nhắc lịch chăm sóc'],
   massage: ['Massage body, chân, đá nóng', 'Thư giãn, giảm mỏi vai gáy', 'Không gian và cảm giác sau buổi', 'Quy trình một buổi massage', 'Trải nghiệm khách', 'Kỹ thuật viên', 'Gói nhiều buổi, thẻ quà tặng', 'Book Appointment', 'Nhắc lịch thư giãn định kỳ'],
+  wash: ['Gội dưỡng sinh, massage cổ vai gáy, body', 'Thư giãn, chăm tóc và da đầu', 'Không gian và cảm giác sau buổi', 'Quy trình một buổi gội', 'Trải nghiệm khách', 'Kỹ thuật viên', 'Gói nhiều buổi, thẻ quà tặng', 'Book Appointment', 'Nhắc lịch gội sau 1–2 tuần'],
   beauty: ['Dịch vụ chính của tiệm', 'Mẹo chăm sóc tại nhà', 'Kết quả hoàn thiện', 'Quy trình làm dịch vụ', 'Feedback khách', 'Đội ngũ', 'Ưu đãi khung giờ vắng', 'Book Now', 'Nhắc lịch quay lại'],
   food: ['Món ăn đặc trưng', 'Kiến thức ẩm thực', 'Thành phẩm món ăn', 'Quy trình chế biến', 'Đánh giá món ăn', 'Đầu bếp, phục vụ', 'Lunch Special', 'Order Now', 'Loyalty, Gift Card'],
   cafe: ['Đồ uống signature', 'Kiến thức cà phê, trà', 'Ly đồ uống thật', 'Pha chế', 'Khách nói gì', 'Barista', 'Ưu đãi buổi sáng', 'Order Ahead', 'Thẻ tích điểm'],

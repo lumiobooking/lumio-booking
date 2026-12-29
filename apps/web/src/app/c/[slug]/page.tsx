@@ -20,7 +20,7 @@ import { SantaHat, SeasonDecor, SeasonMark } from '../../../components/SeasonDec
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:8005/api';
 const INK = '#0f2a52'; const MUTE = '#5b6b85'; const LINE = '#e6eaf2'; const BG = '#f4f6fa';
 
-type Salon = { giftShop?: boolean; name: string; slug: string; timezone: string; country?: string; contactPhone?: string | null; branding?: { accentColor?: string; logoUrl?: string; seasonalTheme?: string; seasonBanner?: string; seasonPickedAt?: string }; booking?: { currency?: string } };
+type Salon = { industry?: string; giftShop?: boolean; name: string; slug: string; timezone: string; country?: string; contactPhone?: string | null; branding?: { accentColor?: string; logoUrl?: string; seasonalTheme?: string; seasonBanner?: string; seasonPickedAt?: string }; booking?: { currency?: string } };
 type Appt = { when: string; status: string; services: string[]; staff: string | null; priceCents: number; currency: string; rebookUrl: string; manageUrl?: string };
 type Me = {
   renew?: string;
@@ -152,7 +152,7 @@ export default function CustomerAccountPage() {
   const band = season && (
     <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 14px', borderRadius: 12, background: tint(season.accent, 0.07), border: `1px solid ${tint(season.accent, 0.25)}`, color: INK, fontSize: 14, fontWeight: 600 }}>
       <SeasonMark season={season} />
-      {seasonLine(season, vi ? 'vi' : 'en', salon.branding?.seasonBanner)}
+      {seasonLine(season, vi ? 'vi' : 'en', salon.branding?.seasonBanner, salon.industry)}
     </div>
   );
 

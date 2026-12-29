@@ -97,6 +97,19 @@ export const VOICE: Record<Fam, TradeVoice> = {
     },
     privacy: 'Không quay khách đang massage; cảnh làm thật chỉ quay trên người nhà hoặc đồng nghiệp mặc đồ.',
   },
+  wash: {
+    place: 'tiệm', client: 'khách', staff: 'kỹ thuật viên', working: 'trong giờ làm việc', look: 'Gói gội',
+    clips: {
+      brand: 'mặt tiền, lối vào, giường gội, góc uống trà',
+      hero: 'nước chảy qua tóc, bọt thảo dược, tay kỹ thuật viên massage da đầu',
+      result: 'tóc vừa sấy xong nhìn từ phía sau, khách uống trà ở khu chờ (khách đồng ý)',
+      team: 'kỹ thuật viên chuẩn bị giường gội, lúc chào khách',
+      new: 'thảo dược, dầu gội hoặc gói gội mới trên khay',
+      process: 'rửa bồn gội, thay khăn mới, pha nước thảo dược',
+      space: 'đi một vòng từ đầu đường vào cửa tiệm tới giường gội',
+    },
+    privacy: 'Quay tay, tóc và nước; chỉ quay mặt khách khi khách đồng ý. Không quay khách đang massage body.',
+  },
   beauty: {
     place: 'tiệm', client: 'khách', staff: 'thợ', working: 'khi làm cho khách', look: 'Mẫu',
     clips: {
@@ -392,9 +405,21 @@ export function noBookWords(fam: Fam, text: string): string {
 }
 
 /** "tiệm" in a shared sentence, said the way this trade says it. */
+/** rt737: a spa, a massage or head-wash shop has therapists and sessions; "mẫu" and "thợ" are a nail shop's words. */
+export const BODY_FAMS: Fam[] = ['spa', 'massage', 'wash'];
+const BODY_PHRASES: [RegExp, string][] = [
+  [/Món \/ dịch vụ \/ mẫu mới tiệm đang có — hỏi tiệm hoặc xem menu mới nhất; chưa có gì mới thì làm mẫu theo mùa/g, 'Gói hoặc dịch vụ mới tiệm đang có — hỏi tiệm hoặc xem menu mới nhất; chưa có gì mới thì giới thiệu một gói ít người biết'],
+  [/Khách xem mẫu và không khí tiệm/g, 'Khách xem không gian và cách tiệm làm'],
+  [/Mẫu thật vừa làm hôm nay tại tiệm/g, 'Phòng và buổi làm thật hôm nay tại tiệm'],
+  [/mẫu thật/g, 'buổi làm thật'], [/mẫu mới/g, 'gói mới'],
+  [/(^|[^\p{L}])đích danh thợ/gu, '$1đích danh kỹ thuật viên'],
+  [/(^|[^\p{L}])Thợ(?=[^\p{L}]|$)/gu, '$1Kỹ thuật viên'], [/(^|[^\p{L}])thợ(?=[^\p{L}]|$)/gu, '$1kỹ thuật viên'],
+];
+const bodyWords = (fam: Fam, text: string): string => (BODY_FAMS.includes(fam) ? BODY_PHRASES.reduce((t, [re, to]) => t.replace(re, to), text) : text);
+
 export function placeWords(fam: Fam, text: string): string {
   const v = VOICE[fam];
-  text = foodWords(fam, drinkWords(fam, noBookWords(fam, text)));
+  text = bodyWords(fam, foodWords(fam, drinkWords(fam, noBookWords(fam, text))));
   if (v.place === 'tiệm') return text;
   return text
     .replace(/(^|[^\p{L}])chủ tiệm(?=[^\p{L}]|$)/gu, `$1${fam === 'dental' ? 'bác sĩ chủ phòng khám' : fam === 'garden' || fam === 'garden_pro' ? 'chủ vườn' : fam === 'shop' ? 'chủ cửa hàng' : 'chủ quán'}`)

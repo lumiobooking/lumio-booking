@@ -10,8 +10,9 @@
  *
  * Pure. The nail words are exactly those of rt729: salons already agreed to them.
  */
-export type BeautyKey = 'NAIL' | 'HAIR' | 'LASH' | 'SPA' | 'MASSAGE';
-export const BEAUTY: BeautyKey[] = ['NAIL', 'HAIR', 'LASH', 'SPA', 'MASSAGE'];
+/** WASH (rt737) = gội đầu dưỡng sinh, head spa: filed as a spa, read from its menu (common/wash-house.ts). */
+export type BeautyKey = 'NAIL' | 'HAIR' | 'LASH' | 'SPA' | 'MASSAGE' | 'WASH';
+export const BEAUTY: BeautyKey[] = ['NAIL', 'HAIR', 'LASH', 'SPA', 'MASSAGE', 'WASH'];
 export const isBeauty = (v: unknown): v is BeautyKey => BEAUTY.includes(v as BeautyKey);
 export type Two = { vi: string; en: string };
 
@@ -43,6 +44,9 @@ const BROW = 'brow|chân mày|lông mày';
 const FACIAL = 'facial|\\bskin\\b|\\bpeel|microderm|hydra|dermaplan|chăm sóc da|da mặt';
 const BODY = 'massage|\\bbody\\b|\\bback\\b|scrub|wrap|hot stone|toàn thân|mát ?xa|gội đầu';
 const RUB = 'massage|swedish|deep tissue|hot stone|shiatsu|mát ?xa|bấm huyệt|đá nóng|toàn thân';
+const WASHED = 'gội|dưỡng sinh|head ?spa|scalp';
+/** a body or foot massage that is not the head wash itself */
+const APART = `^(?!.*(?:${WASHED})).*(?:massage|mát ?xa|toàn thân|\\bbody\\b|\\bfoot\\b|bấm huyệt|đá nóng|trị liệu)`;
 const FEET = '\\bfoot\\b|\\bfeet\\b|reflexology|\\bhead\\b|scalp|ngâm chân|bấm chân|chân|gội|đầu';
 
 export const KITS: Record<BeautyKey, TradeKit> = {
@@ -86,6 +90,14 @@ export const KITS: Record<BeautyKey, TradeKit> = {
     redo: { title: { vi: 'Chưa hợp trong 15 phút đầu, bạn không phải trả tiền', en: 'Not for you in the first 15 minutes? You don’t pay' }, sub: { vi: 'Dành cho lần đầu đến', en: 'On your first visit' }, desk: 'Chưa hợp trong 15 phút đầu, không tính tiền', chat: 'On a first visit: if it is not for them, a client who says so in the first 15 minutes does not pay', still: null },
     fix: null,
   },
+  WASH: {
+    name: { vi: 'Gội dưỡng sinh', en: 'Head spa' }, match: { main: WASHED, today: WASHED, a: WASHED, b: APART, not: 'nail|polish|mani|pedi|móng|nhuộm|uốn|\\bcut\\b|colou?r' },
+    main: { vi: 'Khi gội dưỡng sinh', en: 'With a head spa' }, today: { vi: 'Khi gội dưỡng sinh hôm nay', en: 'With a head spa today' }, pair: { vi: 'Gội và massage body cùng lần', en: 'Head spa and body massage together' },
+    off: { vi: 'Thêm 10 phút vai gáy miễn phí', en: '10 extra minutes on neck and shoulders' }, art: { vi: 'Chườm nóng vai gáy miễn phí', en: 'Free warm neck compress' }, birthday: { vi: 'thêm 10 phút vai gáy miễn phí', en: '10 extra minutes on neck and shoulders' },
+    try: { title: { vi: 'Thử 10 phút vai gáy miễn phí', en: 'Try 10 minutes on neck and shoulders' }, sub: { vi: 'Miễn phí, còn {n} chỗ. Thấy hợp lực tay rồi mới chọn gói.', en: 'Free, {n} left today. Like the touch? Then choose a session.' }, desc: { vi: 'Dành cho khách mới, trong hôm nay. Khoảng 10 phút.', en: 'For new clients, today only. About 10 minutes.' }, minutes: 15, about: 10, refuse: { name: { vi: 'thử 10 phút', en: 'free 10-minute try' }, next: { vi: 'Bạn có thể chọn gói gội tại tiệm.', en: 'You can go on with a full session there.' } } },
+    redo: { title: { vi: 'Chưa hợp trong 15 phút đầu, bạn không phải trả tiền', en: 'Not for you in the first 15 minutes? You don’t pay' }, sub: { vi: 'Dành cho lần đầu đến', en: 'On your first visit' }, desk: 'Chưa hợp trong 15 phút đầu, không tính tiền', chat: 'On a first visit: if it is not for them, a client who says so in the first 15 minutes does not pay', still: null },
+    fix: null,
+  },
 };
 export const kitOf = (trade: unknown): TradeKit => KITS[isBeauty(trade) ? trade : 'NAIL'];
 export const fill = (s: string, n: number | string): string => s.replace('{n}', String(n));
@@ -111,5 +123,5 @@ export function fitOf(lines: { name: string; cat?: string | null }[], trade: unk
 /** What is written behind a key of another trade the salon also does: "off" + HAIR = "offhair". */
 export const keyFor = (base: string, trade: string): string => base + trade.toLowerCase();
 export function splitKey(key: string): { base: string; trade: BeautyKey | null } {
-  const m = /^(off|art|duo|try1|try|redo)(nail|hair|lash|spa|massage)$/.exec(key); return m ? { base: m[1], trade: m[2].toUpperCase() as BeautyKey } : { base: key, trade: null };
+  const m = /^(off|art|duo|try1|try|redo)(nail|hair|lash|spa|massage|wash)$/.exec(key); return m ? { base: m[1], trade: m[2].toUpperCase() as BeautyKey } : { base: key, trade: null };
 }

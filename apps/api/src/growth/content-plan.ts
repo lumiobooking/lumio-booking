@@ -26,7 +26,9 @@ export interface PlanWeek { no: number; from: string; to: string; focus: string;
 export type Phase = 'nen-tang' | 'tim-thay' | 'giu-khach';
 export interface ContentPlan { trade: string; phase: Phase; phaseName: string; phaseWhy: string; lean: string | null; weeks: PlanWeek[] }
 
-export type Fam = 'nail' | 'lash' | 'hair' | 'spa' | 'massage' | 'beauty' | 'food' | 'dental'
+export type Fam = 'nail' | 'lash' | 'hair' | 'spa' | 'massage'
+  /** rt737: gội đầu dưỡng sinh, head spa */
+  | 'wash' | 'beauty' | 'food' | 'dental'
   /** rt535: plant nursery, bonsai, flower garden — sells plants, nobody books a seat */
   | 'garden'
   /** rt537: coffee, tea and boba — a daily drink habit, not a meal */
@@ -121,6 +123,17 @@ export const KIT: Record<Fam, Kit> = {
     again: 'nên quay lại mỗi 2–4 tuần nếu ngồi nhiều, căng vai gáy',
     trend: 'quà tặng thẻ massage dịp lễ, massage sau tuần làm việc dài',
     seat: 'giường massage',
+  },
+  wash: {
+    name: 'tiệm gội dưỡng sinh', book: 'đặt lịch', svc: ['Gội đầu dưỡng sinh', 'Gội và massage cổ vai gáy', 'Massage body'],
+    close: 'nước chảy qua tóc, bọt thảo dược, tay kỹ thuật viên massage da đầu; góc quay từ phía sau, không thấy rõ mặt khách',
+    steps: 'đón khách, chải tóc, gội hai nước, massage đầu và vai gáy, xả ủ, sấy khô, uống trà',
+    clean: 'bồn gội được rửa sau mỗi khách, khăn mới cho từng khách, sản phẩm có nhãn rõ ràng',
+    proof: 'khách ngồi dậy uống trà và nói một câu thật — không nói chữa bệnh, không hứa hết đau',
+    ask: 'gội dưỡng sinh khác gội thường thế nào, mất bao lâu, có massage vai gáy không',
+    again: 'nên quay lại sau 1–2 tuần, chăm tóc và da đầu ở nhà giữa hai lần',
+    trend: 'gội thư giãn sau giờ làm, thẻ quà tặng mẹ và người thân dịp lễ',
+    seat: 'giường gội',
   },
   beauty: {
     name: 'tiệm làm đẹp', book: 'đặt lịch', svc: ['Dịch vụ chính', 'Dịch vụ bán chạy', 'Dịch vụ mới'],
@@ -219,6 +232,7 @@ export function famOf(trade: SeoTrade | string): Fam {
     case 'HAIR': return 'hair';
     case 'SPA': return 'spa';
     case 'MASSAGE': return 'massage';
+    case 'WASH': return 'wash';
     case 'RESTAURANT': case 'FAST_FOOD': return 'food';
     case 'CAFE': case 'BUBBLE_TEA': return 'cafe';
     case 'BAKERY': return 'bakery';

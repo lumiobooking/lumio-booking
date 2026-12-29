@@ -262,7 +262,7 @@ export const GROUP_NAME: Record<TradeGroup, string> = { beauty: 'Nail & Beauty',
 /** The trade's column in the agency's channel table. */
 export function tradeGroup(trade: string): TradeGroup {
   const t = String(trade ?? '').toUpperCase();
-  if (['SPA', 'MASSAGE'].includes(t)) return 'spa';
+  if (['SPA', 'MASSAGE', 'WASH'].includes(t)) return 'spa';
   if (['RESTAURANT', 'FAST_FOOD', 'CAFE', 'BAKERY', 'BUBBLE_TEA'].includes(t)) return 'fnb';
   // rt535: a garden or any business outside beauty and food — sold by call, message, visit.
   if (['GARDEN', 'GARDEN_PRO', 'SERVICE', 'REAL_ESTATE'].includes(t)) return 'retail';

@@ -168,16 +168,20 @@ export interface BudgetPlan {
  * via sizeCampaign, which is the same derivation the per-platform cards use —
  * so the two numbers on the screen cannot disagree.
  */
+/** $15 a day; in Vietnam 100.000đ (rt737: 1500 minor units there is 1.500đ, a number no ad runs on). */
+export const startBudget = (currency: string | null | undefined): number => (String(currency ?? '').toUpperCase() === 'VND' ? 100_000 : 1500);
 export function budgetPlan(input: {
   ceiling: CpaCeiling;
   /** Empty appointment slots in the quiet blocks over the campaign window. */
   openSlots?: number | null;
   dailyCents?: number;
+  /** what a small test starts at when the shop's own numbers are not known: startBudget(currency) */
+  fallbackCents?: number;
   days?: number;
 }): BudgetPlan {
   const sized = sizeCampaign(input.ceiling.strictCents, input.openSlots ?? null);
   const days = input.days ?? sized.days;
-  const daily = input.dailyCents ?? sized.dailyCents ?? 1500;
+  const daily = input.dailyCents ?? sized.dailyCents ?? input.fallbackCents ?? 1500;
   const total = daily * days;
   const ceiling = input.ceiling.strictCents;
   if (!ceiling) {

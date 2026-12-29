@@ -24,6 +24,7 @@ import { visitRulesOf } from '../settings/settings.constants';
 import { cleanOffers, GAIN_DAYS, GAIN_TIMES, minSpend, NEW_OFFERS_KEY, safeCut } from '../settings/new-client-offers';
 import { daysWords } from './program-facts';
 import { cleanHouse, HOUSE_KEY, HOUSE_KEYS } from '../settings/house-offers';
+import { lunarNewYear } from './region-events';
 import { isBeauty, keyFor, kitOf, KITS, splitKey, type BeautyKey, type Two } from '../settings/trade-kit';
 import { inTrade, TRADE_LINES, type SeasonGift } from './trade-lines';
 
@@ -45,6 +46,8 @@ export interface BoardMeta {
   trade?: BeautyKey;
   /** rt732: who it is for, and what stops them today */
   who?: Two;
+  /** rt737: a gift card season: what is added on top, in percent */
+  card?: number;
   /** rt732: what clients read under the headline, for an offer the staff honour by hand (program-house.ts) */
   house?: boolean;
 }
@@ -61,7 +64,7 @@ export function cleanLevels(raw: unknown, vn: boolean, trade: unknown = 'NAIL'):
     sup: n(o.sup, 0, vn ? 500_000 : 5000, s.sup), ...Object.fromEntries((['gain', 'trio', 'soon', 'duo'] as const).map((x) => [x, n(o[x], vn ? 10_000 : 500, vn ? 500_000 : 5000, s[x])])) as Pick<BoardLevels, 'gain' | 'trio' | 'soon' | 'duo'>, tries: n(o.tries, 1, 10, s.tries), redo: n(o.redo, 1, 14, s.redo), own: o.own === true };
 }
 
-export const EVENT_KEYS = ['evChrome', 'evHeart', 'evMom', 'evToes', 'evGlow', 'evWomen', 'evVnWomen', 'evXmas'] as const;
+export const EVENT_KEYS = ['evTet', 'evChrome', 'evHeart', 'evMom', 'evToes', 'evGlow', 'evWomen', 'evVnWomen', 'evXmas'] as const;
 /** The same five lines for each other trade a salon does: "offhair". */
 export const MORE_BASE = ['off', 'art', 'duo', 'try1', 'redo'] as const;
 export const MORE_KEYS: string[] = Object.keys(TRADE_LINES).flatMap((t) => MORE_BASE.map((b) => keyFor(b, t)));
@@ -82,6 +85,7 @@ export function mothersDay(year: number): string { const first = new Date(Date.U
 const plus = (day: string, n: number) => new Date(Date.parse(`${day}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
 type Span = (year: number) => { from: string; to: string };
 const fixed = (m: number, a: number, b: number): Span => (y) => ({ from: ymd(y, m, a), to: ymd(y, m, b) });
+const TET: Span = (y) => { const t = lunarNewYear(y); const d = t === null ? ymd(y, 1, 31) : new Date(t).toISOString().slice(0, 10); return { from: plus(d, -21), to: plus(d, -1) }; };
 const MOM: Span = (y) => { const d = mothersDay(y); return { from: plus(d, -13), to: plus(d, -1) }; };
 /** This year's days while they last, then next year's. */
 export function nextSpan(span: Span, today: string): { from: string; to: string } {
@@ -110,8 +114,8 @@ export function buildBoard(k: Kit): Play[] {
   const keeps = (take: number) => `the salon takes ${m(take)}, pays the technician ${m(cost)} and keeps ${m(Math.max(0, take - cost))}, before supplies`;
   const when = daysWords(v.days); const mid = daysWords(v.days, false).vi;
   const out: Play[] = []; const T = TRADE_LINES[k.trade]; const dn = (x: string, d: number) => x.replace(/\{d\}/g, String(d)).replace('{n}', d === 3 ? 'ba' : String(d));
-  const add = (key: string, part: BoardPart, how: BoardHow, href: string | null, p: { title: string; sub: string; head: string; worst: string; rules: string; en: BoardMeta['en']; why?: string; say?: string; loss?: string | null; span?: BoardMeta['span']; give?: BoardMeta['give']; thin?: string | null; who?: Two; trade?: BeautyKey }) =>
-    out.push({ key, type: part === 3 || part === 5 ? 2 : 1, kind: 'item', big: '', cta: '', why: p.why ?? p.sub, say: p.say ?? '', tasks: [], loss: p.loss ?? null, title: p.title, head: p.head, sub: p.sub, worst: p.worst, rules: p.rules, board: { part, how, href, en: p.en, span: p.span ?? null, ...(p.give ? { give: p.give } : {}), ...(p.thin ? { thin: p.thin } : {}), ...(p.who ? { who: p.who } : {}), ...(p.trade ? { trade: p.trade } : {}) } });
+  const add = (key: string, part: BoardPart, how: BoardHow, href: string | null, p: { title: string; sub: string; head: string; worst: string; rules: string; en: BoardMeta['en']; why?: string; say?: string; loss?: string | null; span?: BoardMeta['span']; give?: BoardMeta['give']; thin?: string | null; who?: Two; trade?: BeautyKey; card?: number }) =>
+    out.push({ key, type: part === 3 || part === 5 ? 2 : 1, kind: 'item', big: '', cta: '', why: p.why ?? p.sub, say: p.say ?? '', tasks: [], loss: p.loss ?? null, title: p.title, head: p.head, sub: p.sub, worst: p.worst, rules: p.rules, board: { part, how, href, en: p.en, span: p.span ?? null, ...(p.give ? { give: p.give } : {}), ...(p.thin ? { thin: p.thin } : {}), ...(p.who ? { who: p.who } : {}), ...(p.trade ? { trade: p.trade } : {}), ...(p.card ? { card: p.card } : {}) } });
 
   // 1 — "khách khu vực" (rt728): who lives or works around the shop joins once, and comes first from then on
   const zip = k.usd ? 'mã ZIP' : 'mã bưu chính';
@@ -256,13 +260,13 @@ export function buildBoard(k: Kit): Play[] {
 
   // 4 — a gift with the season
   const ten = (what: string) => ({ vi: `Khoảng 10 phút công thợ, tương đương ${k.trial(10)} mỗi khách${what}.`, en: `About 10 minutes of the technician’s time, ${k.trial(10)} per client.` });
-  const when0: Record<string, Span> = { evChrome: fixed(1, 4, 14), evHeart: fixed(2, 1, 13), evWomen: fixed(3, 1, 7), evMom: MOM, evToes: k.south && !vn ? fixed(12, 1, 15) : fixed(6, 1, 15), evVnWomen: fixed(10, 7, 19), evGlow: fixed(10, 18, 31), evXmas: fixed(12, 1, 14) };
-  const EV: (SeasonGift & { card?: number })[] = [...TRADE_LINES[k.trade].events[vn ? 'vn' : 'us'], { key: 'evMom', vi: ['', 'Ngày của Mẹ, mua tặng mẹ'], en: ['', 'Mother’s Day'], gift: ['', ''], card: 20 }];
+  const when0: Record<string, Span> = { evChrome: fixed(1, 4, 14), evHeart: fixed(2, 1, 13), evWomen: fixed(3, 1, 7), evMom: MOM, evTet: TET, evToes: k.south && !vn ? fixed(12, 1, 15) : fixed(6, 1, 15), evVnWomen: fixed(10, 7, 19), evGlow: fixed(10, 18, 31), evXmas: fixed(12, 1, 14) };
+  const EV: (SeasonGift & { card?: number })[] = [...TRADE_LINES[k.trade].events[vn ? 'vn' : 'us'], { key: 'evMom', vi: ['', 'Ngày của Mẹ, mua tặng mẹ'], en: ['', 'Mother’s Day'], gift: ['', ''], card: 20 }, ...(vn && lunarNewYear(Number(nextSpan(TET, k.today).to.slice(0, 4))) !== null ? [/* rt737: Vietnam's biggest gift season, when a shop is full anyway: the everyday card at the everyday level, no deeper cut */ { key: 'evTet', vi: ['', 'Quà Tết cho gia đình, đối tác'] as [string, string], en: ['', 'Lunar New Year gifts'] as [string, string], gift: ['', ''] as [string, string], card: v.card }] : [])];
   for (const e of EV.map((x) => ({ ...x, at: nextSpan(when0[x.key], k.today) })).sort((a, b) => a.at.from.localeCompare(b.at.from))) {
     const card = e.card ? { vi: `Gift card: ${m(C)} dùng ${m(worth(e.card))}`, en: `Gift card: pay ${m(C)}, spend ${m(worth(e.card))}` } : null;
     const c = ten('');
-    add(e.key, 4, 'event', '/salon/content', { title: card?.vi ?? e.vi[0], sub: e.vi[1], head: card ? L(`Pay ${m(C)}. Spend ${m(worth(e.card!))}`, `Trả ${m(C)}, dùng ${m(worth(e.card!))}`) : L(e.gift[0], e.gift[1]), span: e.at,
-      worst: card ? `Tiệm thu ${m(C)} trước và phục vụ ${m(worth(e.card!))}.` : c.vi, loss: card ? gcLoss(e.card!, 'Gift card Ngày của Mẹ đang lỗ') : null,
+    add(e.key, 4, 'event', '/salon/content', { title: card?.vi ?? e.vi[0], sub: e.vi[1], head: card ? L(`Pay ${m(C)}. Spend ${m(worth(e.card!))}`, `Trả ${m(C)}, dùng ${m(worth(e.card!))}`) : L(e.gift[0], e.gift[1]), span: e.at, ...(e.card ? { card: e.card } : {}),
+      worst: card ? `Tiệm thu ${m(C)} trước và phục vụ ${m(worth(e.card!))}.` : c.vi, loss: card ? gcLoss(e.card!, 'Gift card dịp lễ đang lỗ') : null,
       rules: card ? 'Tiền bán thẻ là khoản khách trả trước, tiệm nên để riêng.' : e.rule?.vi ?? 'Tặng kèm khi khách làm dịch vụ, trong những ngày của sự kiện.',
       say: 'Hệ thống làm sẵn bài đăng. Anh/chị xem và đồng ý rồi mới chạy, hết ngày thì tự tắt.',
       en: { title: card?.en ?? e.en[0], sub: e.en[1], worst: card ? `You take ${m(C)} now and serve ${m(worth(e.card!))}.` : c.en, rules: card ? 'Card money is prepaid: keep it aside until it is used.' : e.rule?.en ?? 'With a service, on the days of the event.' } });
@@ -284,8 +288,8 @@ const ORDER = ['hood', 'dbl', 'fix', 'wait', 'hqr', 'gain', 'trio', 'soon', 'off
 /** A dated line as the promotion window takes it. The category it goes with is looked for in the shop's own menu. */
 export function eventAsk(p: Play, today: string, trade: unknown = 'NAIL'): { body: { kind: 'gift' | 'card'; gift: string; percent: number; startDate: string; endDate: string }; goes: RegExp } | null {
   const s = p.board?.span; if (!s || s.to < today) return null;
-  const card = p.key === 'evMom'; const T = TRADE_LINES[isBeauty(trade) ? trade : 'NAIL']; const goes = [...T.events.us, ...T.events.vn].find((e) => e.key === p.key)?.goes;
-  return { body: { kind: card ? 'card' : 'gift', gift: card ? '' : p.head, percent: card ? 20 : 0, startDate: s.from < today ? today : s.from, endDate: s.to }, goes: goes ? new RegExp(goes, 'i') : isBeauty(trade) ? /full ?set|gel|acrylic|dip|bột|móng úp/i : /(?!)/ };
+  const card = p.board?.card ?? (p.key === 'evMom' ? 20 : undefined); const T = TRADE_LINES[isBeauty(trade) ? trade : 'NAIL']; const goes = [...T.events.us, ...T.events.vn].find((e) => e.key === p.key)?.goes;
+  return { body: { kind: card ? 'card' : 'gift', gift: card ? '' : p.head, percent: card ?? 0, startDate: s.from < today ? today : s.from, endDate: s.to }, goes: goes ? new RegExp(goes, 'i') : isBeauty(trade) ? /full ?set|gel|acrylic|dip|bột|móng úp/i : /(?!)/ };
 }
 /** How long before its first day an event is made: time for the owner to look, not so early the posts are stale. */
 export const EVENT_AHEAD = 14;

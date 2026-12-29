@@ -10,7 +10,7 @@
 import { useEffect, useMemo, useState, type CSSProperties } from 'react';
 import type { OwnerPlaysProps, PlaysAnswer } from './OwnerPlays';
 import { AccountPeek, BoardCards, RoadSteps, ShopStrip, lineWords } from './board-ui';
-import type { OwnerPlay, PlayFace } from './play-ui';
+import { bodyTrade, type OwnerPlay, type PlayFace } from './play-ui';
 import { startPicks } from '../../lib/program-board-picks';
 
 const C = { ink: '#1c1917', mute: '#6b645d', go: '#1f6b45', warnBg: '#fdeadd' };
@@ -88,7 +88,7 @@ export function OwnerBoard({ view: v, vi, phone, preview = false, withName, onAn
               <button type="button" onClick={() => setAsk(false)} style={btn(null)}>{T('Quay lại', 'Back')}</button>
             </>
           )}
-          {v.estimate && !v.estimate.usual && v.estimate.pct !== null && <p style={{ margin: 0, fontSize: 14, lineHeight: 1.5, color: C.mute }}>{T(`Giá lấy từ menu của tiệm, phần chia cho thợ ${v.estimate.real ? 'theo cài đặt của tiệm' : 'tính ví dụ'} ${v.estimate.pct ?? 60}%. Lumio xác nhận lại với anh/chị trước khi bắt đầu.`, `Prices come from your menu; the staff share is ${v.estimate.real ? 'from your settings' : 'an example'}, ${v.estimate.pct ?? 60}%. We confirm both with you before anything starts.`)}</p>}
+          {v.estimate && !v.estimate.usual && v.estimate.pct !== null && <p style={{ margin: 0, fontSize: 14, lineHeight: 1.5, color: C.mute }}>{T(`Giá lấy từ menu của tiệm, phần chia cho ${bodyTrade(v.trades?.[0]?.key) ? 'kỹ thuật viên' : 'thợ'} ${v.estimate.real ? 'theo cài đặt của tiệm' : 'tính ví dụ'} ${v.estimate.pct ?? 60}%. Lumio xác nhận lại với anh/chị trước khi bắt đầu.`, `Prices come from your menu; the staff share is ${v.estimate.real ? 'from your settings' : 'an example'}, ${v.estimate.pct ?? 60}%. We confirm both with you before anything starts.`)}</p>}
         </div>
       )}
     </div>

@@ -210,6 +210,8 @@ export function buildWeekPlan(input: {
    * it always was: entirely out of footage that has not arrived yet.
    */
   bank?: BankContext | null;
+  /** a shop in Vietnam: Vietnamese tags on the sheets (rt737) */
+  vn?: boolean;
 }): WeekPlan {
   const industry = (input.industry || 'SALON').toUpperCase();
   const book = input.playbook ?? playbookFor(industry);
@@ -274,7 +276,7 @@ export function buildWeekPlan(input: {
       `Film all ${clipsNeeded} clips in one session (15-30 seconds each)`),
     why: film.fromData
       ? bi(
-        `${WEEKDAY_VI[film.weekday]} là ngày vắng nhất của tiệm — thợ rảnh tay và phòng sạch, lên hình đẹp hơn ngày đông`,
+        `${WEEKDAY_VI[film.weekday]} là ngày vắng nhất của tiệm — mọi người rảnh tay và chỗ làm gọn, lên hình đẹp hơn ngày đông`,
         `${WEEKDAY_EN[film.weekday]} is your quietest day — the staff have their hands free and the room is clean, so it shoots better than a busy day`)
       : bi(
         'Chưa đủ dữ liệu đặt lịch để biết ngày nào tiệm vắng, tạm lấy thứ 3 — sửa lại khi tiệm chạy được vài tuần',
@@ -367,7 +369,7 @@ export function buildWeekPlan(input: {
   // A person's decision outranks the book: a custom offer replaces the
   // proposal, 'off' removes it and says so, 'auto' is the proposal below.
   const offer = input.offer ?? null;
-  const sheetCtx = { salonName: input.salonName, city: input.city, trade: book.trade };
+  const sheetCtx = { salonName: input.salonName, city: input.city, trade: book.trade, vn: input.vn === true };
   if (offer?.mode === 'custom') {
     const o = customOfferJob(offer, { ...sheetCtx, currency: input.currency });
     add(offerPostDay(offer, offerDay), { kind: 'offer', text: o.text, why: o.why, when: o.when, brief: o.brief }, undefined, true);

@@ -1,4 +1,5 @@
 import { planCoverage, tradeFromMenu, type PlanGate } from './trade-coverage';
+import { spaKind } from '../common/wash-house';
 import { BRIEF_KEY, BRIEF_MISSING_VI, briefReady, cleanBrief, needsBrief, tradeWithBrief, type BusinessBrief } from './business-brief';
 import type { SeoTrade } from '../public/seo-trade';
 import { shapeForTrade } from './trade-shape';
@@ -973,9 +974,11 @@ export class GrowthService {
    */
   private async tradeOfShop(tenantId: string, tr: Row | null, industry: unknown): Promise<string> {
     const trade = String(refineTrade(seoTrade({ businessType: tr?.businessType, storedIndustry: industry, tenantName: tr?.name }), tr?.name ?? ''));
-    if (trade !== 'BEAUTY') return trade;
+    if (trade !== 'BEAUTY' && trade !== 'SPA') return trade;
     const menu: Row[] = await Promise.resolve(this.db.service.findMany({ where: { tenantId, isActive: true }, select: { name: true, category: { select: { name: true } } }, take: 400 })).catch(() => []) ?? [];
-    return tradeFromMenu(menu.map((x) => ({ name: String(x.name ?? ''), cat: x.category?.name ?? null }))) ?? trade;
+    const lines = menu.map((x) => ({ name: String(x.name ?? ''), cat: x.category?.name ?? null }));
+    // rt737: a spa whose menu is head washes gets that plan, not a facial studio's
+    return spaKind(trade === 'SPA' ? trade : tradeFromMenu(lines) ?? trade, lines);
   }
 
   /**

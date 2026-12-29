@@ -142,6 +142,22 @@ export const TRADE_LINES: Record<BeautyKey, TradeLines> = {
     birth: { title: 'Sinh nhật, thêm 10 phút miễn phí', head: { en: '10 extra minutes free for your birthday', vi: 'Sinh nhật, thêm 10 phút miễn phí' }, mins: 10, en: 'Birthday: 10 extra minutes' }, photo: null,
     events: season(['đá nóng', 'hot stones'], ['tinh dầu thơm', 'aromatherapy'], ['khăn lạnh và 5 phút chân', 'cooling foot rub', 'Mùa nắng nóng', 'Hot weeks'], ['ngâm chân ấm', 'warm foot soak'], ['đá nóng', 'hot stones'], 'massage|mát ?xa'),
   },
+
+  WASH: {
+    first: { vi: 'Buổi gội đầu tiên', en: 'First session' }, firstWith: { vi: 'Áp dụng khi gội dưỡng sinh', en: 'With a head spa' },
+    sup: [500, 30_000], duo: [1500, 70_000], trio: null, refill: 14, away: 30, fix: 14, redo: 1, gainDays: 90,
+    gain: { say: 'Gội dưỡng sinh là thói quen mỗi một, hai tuần. Khoản tặng lại đi cùng khách qua ba lần tiếp theo, đủ để họ quen tiệm và quen kỹ thuật viên.', who: { vi: 'Người hay gội ngoài tiệm nhưng mỗi lần đi một nơi', en: 'People who like a wash out but try a new place each time' } },
+    soon: { say: 'Giường trống chiều nay thì mai không bán lại được. Khách vừa tan làm sẽ ghé ngay khi thấy còn chỗ.', who: { vi: 'Dân văn phòng quanh tiệm, giờ trưa hoặc vừa tan làm', en: 'Office workers nearby, at lunch or after work' } }, group: null,
+    off: { mins: 10, title: 'Lần đầu gội, thêm 10 phút vai gáy', sub: 'Dành cho lần đầu đến', rules: 'Dành cho khách chưa từng đến, khi gội dưỡng sinh. {from}. Mỗi khách một lần.', say: 'Khách đến gội phần lớn đang mỏi vai gáy. Thêm mười phút đúng chỗ đó thì họ thấy khác ngay và nhớ tiệm.', en: { title: '10 extra minutes on neck and shoulders', sub: 'On the first visit', rules: 'For clients who have never been here, with a head spa. {from}. Once per client.' }, who: { vi: 'Người lần đầu gội dưỡng sinh, chưa biết khác gội thường thế nào', en: 'First-timers who wonder how it differs from a normal wash' }, none: 'Menu của tiệm chưa có dịch vụ gội dưỡng sinh' },
+    art: { mins: 5, title: 'Chườm nóng vai gáy miễn phí', sub: 'Khi gội trong hôm nay', rules: 'Dành cho khách mới gội dưỡng sinh ngay trong ngày đặt. {from}. {full}.', say: 'Túi chườm đặt lên vai trong lúc gội nên gần như không tốn thêm thời gian, mà khách thấy dễ chịu ngay.', en: { title: 'Free warm neck compress', sub: 'With a head spa today', rules: 'For new clients who have a head spa the day they book. {from}. {full}.' }, who: { vi: 'Người ngồi phòng lạnh, làm việc nhiều với màn hình', en: 'People in air conditioning or at a screen all day' }, none: 'Menu của tiệm chưa có dịch vụ gội dưỡng sinh' },
+    pair: { title: 'Gội và massage body cùng lần', say: 'Khách đã nằm thư giãn rồi thì ở lại thêm một suất body. Hóa đơn cao hơn trong cùng một buổi.', en: 'Head spa and body massage', who: { vi: 'Người muốn nghỉ hẳn một buổi cuối tuần, người đi cùng bạn', en: 'People who want a whole afternoon off, or come with a friend' }, none: 'Menu của tiệm chưa có đủ gội và massage body', example: { vi: 'Ví dụ gội {a} và massage {b}', en: 'For example a head spa at {a} and a massage at {b}' }, share: 1, rule: { vi: 'gồm một suất gội và một suất massage', en: 'with one head spa and one massage' } },
+    try: { title: 'Thử 10 phút vai gáy miễn phí', sub: 'Thấy hợp lực tay mới chọn gói', worst: { vi: 'một khách làm gói gội', en: 'one head spa' }, rest: { vi: 'Cần có khách làm gói gội để bù lại', en: 'It takes a head spa to make up for it' }, say: 'Mỗi người hợp một lực tay khác nhau. Mười phút là đủ để khách biết mình có hợp hay không.', en: { title: 'Try 10 minutes on neck and shoulders, free', sub: 'Feels right? Then a full session.' }, who: { vi: 'Người chưa biết lực tay của tiệm', en: 'People who do not know the touch yet' }, perDay: 3 },
+    redoLine: { mins: 15, title: 'Chưa hợp trong 15 phút đầu, không tính tiền', sub: 'Dành cho lần đầu đến', rules: 'Khách mới, một lần. Tiệm mời đổi người làm trước. Sau 15 phút, dịch vụ tính đủ giá.', say: 'Khách mới ngại dành cả tiếng khi chưa biết có hợp hay không. Mười lăm phút đầu giúp họ yên tâm.', head: { en: 'Not for you in 15 minutes? You don’t pay', vi: 'Chưa hợp trong 15 phút, bạn không phải trả tiền' }, en: { title: 'Not for them in 15 minutes? No charge', sub: 'On a first visit', rules: 'New clients, once. Offer another therapist first. After 15 minutes the service is at full price.' }, who: { vi: 'Người lần đầu, chưa dám đặt gói dài', en: 'First-timers wary of a long session' } },
+    fixLine: null,
+    due: { title: 'Hai tuần rồi, nhắc khách đặt buổi gội tiếp theo', say: 'Khách gội dưỡng sinh thường quay lại sau một đến hai tuần. Nhắc đúng lúc thì họ đặt ngay, để lâu thì mất thói quen.', head: { en: 'Time for your next head spa', vi: 'Đến lúc thư giãn rồi' }, en: 'Two weeks on: a nudge to book' },
+    birth: { title: 'Sinh nhật, thêm 10 phút vai gáy miễn phí', head: { en: '10 extra minutes free for your birthday', vi: 'Sinh nhật, thêm 10 phút vai gáy miễn phí' }, mins: 10, en: 'Birthday: 10 extra minutes' }, photo: null,
+    events: season(['chườm nóng vai gáy', 'warm neck compress'], ['massage tay 10 phút', '10-minute hand massage'], ['khăn mát và gội bạc hà', 'cooling mint wash', 'Mùa nắng nóng', 'Hot weeks'], ['ngâm chân ấm', 'warm foot soak'], ['10 phút massage mặt', '10-minute face massage'], 'gội|dưỡng sinh|head ?spa|scalp'),
+  },
 };
 
 /** The nail words of the shared lines, in the words of the other trades: "thợ" is a stylist, a lash artist or a therapist, and only hair and nails have chairs. */
@@ -149,9 +165,9 @@ const VOICE: Record<BeautyKey, [RegExp, string][]> = {
   NAIL: [], HAIR: [[/technician’s/g, 'stylist’s'], [/\btechnicians\b/g, 'stylists'], [/\btechnician\b/gi, 'stylist']],
   LASH: [[/ghế trống/g, 'giường trống'], [/trống ghế/g, 'trống giường'], [/\bghế\b/g, 'chỗ'], [/open chair/g, 'open spot'], [/technician’s/g, 'lash artist’s'], [/\btechnicians\b/g, 'lash artists'], [/\btechnician\b/gi, 'lash artist'], [/\bsalon\b/g, 'studio']],
   SPA: [[/ghế trống/g, 'phòng trống'], [/trống ghế/g, 'trống phòng'], [/\bghế\b/g, 'chỗ'], [/\bthợ\b/g, 'kỹ thuật viên'], [/\bThợ\b/g, 'Kỹ thuật viên'], [/open chair/g, 'open room'], [/technician’s/g, 'therapist’s'], [/\btechnicians\b/g, 'therapists'], [/\btechnician\b/gi, 'therapist'], [/\bsalon\b/g, 'spa']],
-  MASSAGE: [],
+  MASSAGE: [], WASH: [],
 };
-VOICE.MASSAGE = VOICE.SPA.map(([a, b]) => [a, b === 'spa' ? 'studio' : b]);
+VOICE.MASSAGE = VOICE.SPA.map(([a, b]) => [a, b === 'spa' ? 'studio' : b]); VOICE.WASH = VOICE.SPA;
 export function inTrade(s: string, trade: BeautyKey): string {
   // \b does not know Vietnamese letters: "thợ" ends in one
   const vi = (re: RegExp) => new RegExp(re.source.replace(/\\b/g, () => ''), re.flags);

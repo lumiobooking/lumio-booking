@@ -66,6 +66,7 @@ export const VN_KEYWORDS: Record<string, string[]> = {
   HAIR: ['tiệm tóc gần đây', 'salon tóc', 'cắt tóc nữ đẹp', 'nhuộm tóc'],
   SPA: ['spa gần đây', 'chăm sóc da mặt', 'gội đầu dưỡng sinh', 'spa uy tín'],
   MASSAGE: ['massage gần đây', 'massage body', 'massage chân', 'massage thư giãn'],
+  WASH: ['gội đầu dưỡng sinh gần đây', 'gội đầu dưỡng sinh', 'massage cổ vai gáy', 'gội đầu thảo dược'],
   CAFE: ['quán cà phê gần đây', 'quán cafe đẹp', 'cafe sân vườn', 'cafe yên tĩnh làm việc'],
   BAKERY: ['tiệm bánh gần đây', 'bánh kem sinh nhật', 'bánh ngọt ngon', 'tiệm bánh mì'],
   BUBBLE_TEA: ['quán trà sữa gần đây', 'trà sữa ngon', 'trà trái cây', 'quán trà sữa đẹp'],
@@ -86,6 +87,7 @@ export function defaultKeywords(trade: SeoTrade, words: string, vn = false): str
     case 'HAIR': return ['hair salon near me', 'haircut near me', 'hair color near me'];
     case 'SPA': return ['spa near me', 'facial near me', 'day spa near me'];
     case 'MASSAGE': return ['massage near me', 'foot massage near me', 'deep tissue massage near me'];
+    case 'WASH': return ['head spa near me', 'japanese head spa near me', 'scalp massage near me'];
     case 'CAFE': return ['coffee shop near me', 'cafe near me', ...(viet ? ['vietnamese coffee near me'] : [])];
     case 'BAKERY': return ['bakery near me', ...(viet ? ['banh mi near me'] : ['cake shop near me'])];
     case 'BUBBLE_TEA': return ['bubble tea near me', 'boba near me', 'milk tea near me'];
@@ -105,12 +107,12 @@ export function defaultKeywords(trade: SeoTrade, words: string, vn = false): str
 export function aiCategory(trade: SeoTrade, words: string, vi: boolean): string {
   const viet = /\b(pho|phở|banh mi|bánh mì|viet|vietnamese)\b/i.test(words);
   const en: Record<string, string> = {
-    NAIL: 'nail salon', LASH: 'eyelash extension studio', HAIR: 'hair salon', SPA: 'spa', MASSAGE: 'massage spa',
+    NAIL: 'nail salon', LASH: 'eyelash extension studio', HAIR: 'hair salon', SPA: 'spa', MASSAGE: 'massage spa', WASH: 'head spa',
     CAFE: 'cafe', BAKERY: 'bakery', BUBBLE_TEA: 'bubble tea shop', RESTAURANT: viet ? 'Vietnamese restaurant' : 'restaurant',
     FAST_FOOD: viet ? 'Vietnamese restaurant' : 'restaurant', DENTAL: 'dental clinic', GARDEN: 'plant nursery', SERVICE: 'local business',
   };
   const vn: Record<string, string> = {
-    NAIL: 'tiệm nail', LASH: 'tiệm nối mi', HAIR: 'tiệm tóc', SPA: 'spa', MASSAGE: 'tiệm massage',
+    NAIL: 'tiệm nail', LASH: 'tiệm nối mi', HAIR: 'tiệm tóc', SPA: 'spa', MASSAGE: 'tiệm massage', WASH: 'tiệm gội đầu dưỡng sinh',
     CAFE: 'quán cà phê', BAKERY: 'tiệm bánh', BUBBLE_TEA: 'quán trà sữa', RESTAURANT: 'nhà hàng', FAST_FOOD: 'quán ăn', DENTAL: 'nha khoa', GARDEN: 'vườn cây cảnh', SERVICE: 'cửa hàng',
   };
   return (vi ? vn[trade] : en[trade]) ?? (vi ? 'tiệm làm đẹp' : 'beauty salon');

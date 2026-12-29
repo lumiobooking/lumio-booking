@@ -23,6 +23,8 @@ export { INDUSTRY_KEY };
 /** What the web page needs: a trade it has words for. */
 export type SeoTrade =
   | 'NAIL' | 'HAIR' | 'LASH' | 'SPA' | 'MASSAGE' | 'DENTAL' | 'BEAUTY'
+  /** rt737: gội đầu dưỡng sinh / head spa — filed as a spa, read from its menu for what is written about it; never returned here */
+  | 'WASH'
   | 'RESTAURANT' | 'CAFE' | 'BAKERY' | 'BUBBLE_TEA' | 'FAST_FOOD'
   | 'REAL_ESTATE' | 'SERVICE'
   /** rt535: a plant nursery, bonsai or flower garden — sells plants, no appointments. */

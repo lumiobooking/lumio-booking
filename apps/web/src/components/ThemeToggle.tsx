@@ -1,36 +1,23 @@
 'use client';
 
 import { useEffect, useState, type ReactNode } from 'react';
+import { usePathname } from 'next/navigation';
 import { useLang } from '../lib/i18n';
 import { useAuth } from '../lib/auth';
-import { apiFetch } from '../lib/api';
+import { chooseTheme, paintTheme, settleTheme, wantsDark } from '../lib/theme-choice';
 
 /**
- * The light/dark switch.
- *
- * The choice lives on the DEVICE (localStorage), not on the account: the same
- * receptionist wants light on the sun-lit front desk iPad and dark on her own
- * phone at night. Applying is one attribute on <html> — every colour in the
- * product is a CSS variable keyed off that attribute, so there is nothing else
- * to notify and nowhere for a stale colour to hide. rt249: the default is
- * LIGHT; dark only for someone who switched to it. The choice is kept on the
- * device and on the account (below), so nobody switches twice.
+ * The light/dark switch. Applying is one attribute on <html>: every colour in the product is a CSS variable keyed off
+ * it. rt736: light for everyone; dark stays with the person who chose it, on the device where they did
+ * (lib/theme-choice.ts), never on the account, which Lumio's staff share.
  */
 /** Every switch on the page shows the same state (the phone header and the menu sheet both carry one). */
-const EVT = 'lumio.theme.v2';
-const KEY = 'lumio.theme.v2';
-
-/** Paint the page in one theme and remember it on this device. Light = the attribute; dark = none (the :root palette). rt249: light is the default. */
-export function applyTheme(light: boolean) {
-  if (light) document.documentElement.dataset.theme = 'light';
-  else delete document.documentElement.dataset.theme;
-  try { localStorage.setItem(KEY, light ? 'light' : 'dark'); } catch { /* private mode */ }
-  try { window.dispatchEvent(new Event(EVT)); } catch { /* old browsers */ }
-}
+const EVT = 'lumio.theme';
+const tell = () => { try { window.dispatchEvent(new Event(EVT)); } catch { /* old browsers */ } };
 
 function useTheme(): [boolean, () => void] {
-  const { token } = useAuth();
-  const [light, setLight] = useState(false);
+  const { user } = useAuth();
+  const [light, setLight] = useState(true);
   useEffect(() => {
     const read = () => setLight(document.documentElement.dataset.theme === 'light');
     read();
@@ -38,37 +25,27 @@ function useTheme(): [boolean, () => void] {
     return () => window.removeEventListener(EVT, read);
   }, []);
   const flip = () => {
-    const next = document.documentElement.dataset.theme !== 'light';
-    applyTheme(next);
-    setLight(next);
-    // Kept on the ACCOUNT too, so the choice follows the person to their
-    // phone, the salon iPad, a reinstalled app or a cleared browser.
-    if (token) apiFetch('/me/preferences', { method: 'PATCH', token, body: { theme: next ? 'light' : 'dark' } }).catch(() => undefined);
+    const dark = document.documentElement.dataset.theme === 'light';
+    try { chooseTheme(window.localStorage, user?.id ?? null, dark); } catch { /* storage blocked */ }
+    paintTheme(dark);
+    setLight(!dark);
+    tell();
   };
   return [light, flip];
 }
 
 /**
- * On sign-in (and on every load while signed in) the account's choice wins
- * over whatever this device last showed. An account that never chose takes
- * this device's choice, so nobody's existing setting is lost. Renders nothing.
+ * Settles the look for whoever is signed in, and again on every page: a screen with its own fixed colours, or a page
+ * React had to redraw, can leave <html> without the attribute, and bare <html> is the dark palette. Renders nothing.
  */
 export function ThemeSync() {
-  const { token } = useAuth();
+  const { user, ready } = useAuth(); const path = usePathname(); const id = user?.id ?? null;
   useEffect(() => {
-    if (!token) return;
-    let alive = true;
-    apiFetch<{ theme: 'light' | 'dark' | null }>('/me/preferences', { token })
-      .then((r) => {
-        if (!alive || !r) return;
-        if (r.theme) { applyTheme(r.theme === 'light'); return; }
-        let local: string | null = null;
-        try { local = localStorage.getItem(KEY); } catch { /* private mode */ }
-        if (local === 'light' || local === 'dark') apiFetch('/me/preferences', { method: 'PATCH', token, body: { theme: local } }).catch(() => undefined);
-      })
-      .catch(() => undefined);
-    return () => { alive = false; };
-  }, [token]);
+    let dark = false;
+    try { dark = ready ? settleTheme(window.localStorage, id) : wantsDark(window.localStorage); } catch { /* storage blocked: light */ }
+    paintTheme(dark);
+    tell();
+  }, [id, ready, path]);
   return null;
 }
 

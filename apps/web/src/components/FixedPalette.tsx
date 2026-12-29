@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect } from 'react';
+import { paintTheme, wantsDark } from '../lib/theme-choice';
 
 /**
  * The screens CUSTOMERS look at — the customer display, the till's customer
@@ -23,13 +24,16 @@ export const FIXED_PALETTE_SCRIPT = "try{document.documentElement.removeAttribut
 export function FixedPalette() {
   useEffect(() => {
     const el = document.documentElement;
-    const before = el.dataset.theme;
     const drop = () => { if (el.dataset.theme) delete el.dataset.theme; };
     drop();
     // Something re-applying the device theme (a ThemeToggle elsewhere) is undone at once.
     const mo = new MutationObserver(drop);
     mo.observe(el, { attributes: true, attributeFilter: ['data-theme'] });
-    return () => { mo.disconnect(); if (before) el.dataset.theme = before; };
+    return () => { mo.disconnect(); 
+      // rt736: the inline script had already dropped the attribute, so "what it was before" read as dark
+      let dark = false; try { dark = wantsDark(window.localStorage); } catch { /* storage blocked: light */ }
+      paintTheme(dark);
+    };
   }, []);
   return <script dangerouslySetInnerHTML={{ __html: FIXED_PALETTE_SCRIPT }} />;
 }

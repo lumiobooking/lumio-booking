@@ -12,6 +12,7 @@
  * this link is sent to read Vietnamese.
  */
 
+import { paintTheme, wantsDark } from '../lib/theme-choice';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useParams } from 'next/navigation';
 import { PlanLinkView } from './PlanLinkView';
@@ -75,11 +76,8 @@ export function PlanLinkPage() {
   // A client opening the link has never chosen a theme: show the light page
   // (as approved in the mockup). Someone who picked dark on this device keeps it.
   useEffect(() => {
-    let chosen: string | null = null;
-    try { chosen = window.localStorage.getItem('lumio.theme.v2'); } catch { /* private mode */ }
-    if (chosen === 'dark' || document.documentElement.dataset.theme === 'light') return;
-    document.documentElement.dataset.theme = 'light';
-    return () => { delete document.documentElement.dataset.theme; };
+    let dark = false; try { dark = wantsDark(window.localStorage); } catch { /* private mode */ }
+    paintTheme(dark);
   }, []);
 
   // rt494: no key yet → the PIN screen first; nothing else is fetched until it opens.

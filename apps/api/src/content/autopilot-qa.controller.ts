@@ -8,6 +8,7 @@ import { AuthenticatedUser } from '../common/tenant/tenant-context';
 import { SUPPORT_ROLE } from '../support/support.service';
 import { AutopilotService } from './autopilot.service';
 import { RecipeLearnService } from './recipe-learn.service';
+import { PlanDraftService } from './plan-draft.service';
 
 /**
  * rt360: Lumio's spot check of autopilot posts — step 6 of the autopilot.
@@ -17,7 +18,7 @@ import { RecipeLearnService } from './recipe-learn.service';
  */
 @Controller('support')
 export class AutopilotQaController {
-  constructor(private readonly svc: AutopilotService, private readonly learn: RecipeLearnService) {}
+  constructor(private readonly svc: AutopilotService, private readonly learn: RecipeLearnService, private readonly drafts: PlanDraftService) {}
 
   @Roles(SUPPORT_ROLE, UserRole.SUPER_ADMIN)
   @Get('autopilot-qa')
@@ -50,6 +51,12 @@ export class AutopilotQaController {
   @Roles(SUPPORT_ROLE, UserRole.SUPER_ADMIN)
   @Get('autopilot-render/todo')
   renderTodo() { return this.svc.stationTodo(); }
+
+  /** rt745: the page has nothing left to draw and can film — a couple of waiting reels from before the hand-made look are queued for it */
+  @Roles(SUPPORT_ROLE, UserRole.SUPER_ADMIN)
+  @Post('autopilot-render/refresh-reels')
+  @HttpCode(200)
+  async refreshReels() { return { queued: await this.drafts.restyleReels() }; }
 
   @Roles(SUPPORT_ROLE, UserRole.SUPER_ADMIN)
   @Get('autopilot-render/assets/:id/bytes')

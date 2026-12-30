@@ -20,12 +20,17 @@ export const RESTYLE_MIN_HOURS = 48;
 export const RESTYLE_MAX_DAYS = 16;
 export const RESTYLE_ACTION = 'content.plan_restyled';
 
+/** Nobody has it in hand: a plain draft, two days off or more, not with the shop and not with a designer. */
+function stillWaiting(r: { status?: unknown; stage?: unknown; designState?: unknown; scheduledAt?: unknown; approvedAt?: unknown; reviewRequestedAt?: unknown; designerName?: unknown }, now: Date): boolean {
+  if (r.status !== 'draft' || r.designState !== 'done' || r.approvedAt || r.reviewRequestedAt || r.stage === 'ready' || String(r.designerName ?? '').trim()) return false;
+  const at = new Date(r.scheduledAt as string).getTime(); return Number.isFinite(at) && at >= now.getTime() + RESTYLE_MIN_HOURS * 3_600_000 && at <= now.getTime() + RESTYLE_MAX_DAYS * 86_400_000;
+}
+
 /** May the machine draw this waiting draft again on its own? Pure. */
 export function mayRestyle(p: unknown, now: Date): boolean {
   const r = (p && typeof p === 'object' ? p : {}) as { status?: unknown; stage?: unknown; designState?: unknown; scheduledAt?: unknown; approvedAt?: unknown; reviewRequestedAt?: unknown; writerName?: unknown; designerName?: unknown; media?: unknown; designSpec?: unknown };
   const s = (r.designSpec && typeof r.designSpec === 'object' ? r.designSpec : {}) as Record<string, unknown>;
-  if (r.status !== 'draft' || r.designState !== 'done' || r.approvedAt || r.reviewRequestedAt || r.stage === 'ready' || String(r.designerName ?? '').trim()) return false;
-  const at = new Date(r.scheduledAt as string).getTime(); if (!Number.isFinite(at) || at < now.getTime() + RESTYLE_MIN_HOURS * 3_600_000 || at > now.getTime() + RESTYLE_MAX_DAYS * 86_400_000) return false;
+  if (!stillWaiting(r, now)) return false;
   if (s.kind !== 'photo' || s.hand || s.redo || s.template || s.text || s.ba || s.promo || s.fixes || Number.isInteger(s.pin) || s.pickedBy === 'team') return false;
   const opts = Array.isArray(s.options) ? (s.options as { recipe?: unknown; template?: unknown }[]) : []; const drawn = Array.isArray(s.rendered) ? s.rendered : [];
   if (!opts.length || opts.some((o) => o?.template)) return false;
@@ -33,4 +38,28 @@ export function mayRestyle(p: unknown, now: Date): boolean {
   if (opts.some((o) => isHand(o?.recipe))) return false; // it was already offered the new sheets
   // the picture on the post is the machine's own, not one a person put in its place
   const cover = (Array.isArray(r.media) ? (r.media as { url?: unknown }[]) : [])[0]?.url; return typeof cover === 'string' && !!cover && cover === drawn[k];
+}
+
+/* ---- rt745: the reels, and the posts given up on ---- */
+export const RESTYLE_REEL_ACTION = 'content.plan_restyled_reel';
+/** a reel is filmed in a browser, in real time: two each time the page has nothing else to do */
+export const REELS_A_PASS = 2;
+export const REELS_A_DAY = 60;
+export const REELS_SHOP_DAY = 2;
+/** reels drawn from here on already wear the hand-made pieces (rt743 went live 30/12/2026, 12:45 in Vietnam) */
+export const REEL_HAND_FROM = Date.UTC(2026, 11, 30, 6, 0);
+
+/** May this waiting reel be filmed again? The same rules as a photo post; who touched it last is asked of the audit log. Pure. */
+export function mayRestyleReel(p: unknown, now: Date): boolean {
+  const r = (p && typeof p === 'object' ? p : {}) as Parameters<typeof stillWaiting>[0] & { designSpec?: unknown; media?: unknown };
+  const s = (r.designSpec && typeof r.designSpec === 'object' ? r.designSpec : {}) as Record<string, unknown>;
+  if (!stillWaiting(r, now) || s.kind !== 'reel' || !s.cut || s.hand || s.redo || s.promo || s.fixes || Number.isInteger(s.pin) || s.pickedBy === 'team') return false;
+  const m = (Array.isArray(r.media) ? r.media : []) as { kind?: unknown; url?: unknown }[]; return m.length === 1 && m[0]?.kind === 'video' && !!m[0].url;
+}
+
+export const RETRY_A_PASS = 10;
+/** A post the machine was to draw and gave up on, not yet given its second chance. Pure. */
+export function mayRetry(spec: unknown): boolean {
+  const s = (spec && typeof spec === 'object' ? spec : {}) as { kind?: unknown; assetIds?: unknown; again?: unknown };
+  return (s.kind === 'photo' || s.kind === 'reel') && !s.again && Array.isArray(s.assetIds) && s.assetIds.length > 0;
 }

@@ -47,7 +47,11 @@ export default function RenderStation() {
       if (document.visibilityState !== 'visible') { setNow('Cửa sổ đang ẩn — để trang này ở trên cùng thì mới dựng được.'); return; }
       const { items } = await apiFetch<{ items: Todo[] }>('/support/autopilot-render/todo', { token, quiet: true });
       const mp4 = clipFormat()?.ext === 'mp4';
-      if (!items.length) { setNow('Không có bài nào chờ thiết kế.'); return; }
+      if (!items.length) {
+        // rt745: free, and able to film → the waiting reels of the older look are taken a couple at a time (drawn in the next round)
+        const more = mp4 ? await apiFetch<{ queued: number }>('/support/autopilot-render/refresh-reels', { method: 'POST', token, quiet: true }).catch(() => ({ queued: 0 })) : { queued: 0 };
+        setNow(more.queued ? `Không còn bài chờ. Đang lấy ${more.queued} video cũ để dựng lại theo mẫu mới…` : 'Không có bài nào chờ thiết kế.'); return;
+      }
       for (const it of items) {
         if (it.spec.kind === 'reel' && !mp4) { note(`${it.salon}: trình duyệt này không quay được MP4 — dùng Chrome hoặc Edge mới.`, false); continue; }
         setNow(`Đang dựng ${it.spec.kind === 'reel' ? 'reel' : 'ảnh bìa'} cho ${it.salon}…`);

@@ -13,6 +13,7 @@ import { addDaysToKey, dayKeyTz, wallTimeToUtcTz } from '../common/salon-time';
 import { SocialPublishService } from './social-publish.service';
 import { PushService } from '../push/push.service';
 import { checkPost } from './post-kit';
+import { fixYears } from './post-year';
 import { UploadsService } from '../uploads/uploads.service';
 import { storagePathOf } from './media-retention';
 import { basesOf } from './media-store';
@@ -691,14 +692,14 @@ export class AutopilotService {
     // rt640: a reel's request also asks for the lines shown on screen — its steps when the clip is of work being done, else the details in view
     const kind: StoryKind | null = p.kind === 'video' || p.kind === 'slideshow' ? (p.category === 'process' ? 'steps' : 'detail') : null;
     if (!process.env.ANTHROPIC_API_KEY && !process.env.OPENAI_API_KEY) return fallback;
-    const month = new Date(p.slot.at).toLocaleDateString('en-US', { month: 'long', timeZone: info.tz });
+    const month = new Date(p.slot.at).toLocaleDateString('en-US', { month: 'long', year: 'numeric', timeZone: info.tz }); // rt745: the year too, as rt701 did for the plan's posts
     const ask = [
       `Business: ${info.name}${info.city ? ` in ${info.city}` : ''} — ${styleFor(info.industry ?? '').brief}`,
       "Use this trade's own vocabulary; never words that belong to another trade (no nails for a restaurant, no dishes for a salon).",
       ...(voice ? [`This business's own writing voice, learned from its samples (follow it): ${voice}`] : []),
       `Post type: ${p.kind === 'video' ? 'a short vertical video (Reel)' : p.kind === 'carousel' ? `a carousel of ${p.assetIds.length} photos` : 'one photo'}.`,
       `What it shows: ${p.subjects.join('; ') || CATEGORY_LABEL[p.category as keyof typeof CATEGORY_LABEL] || 'the business'}.`,
-      `Posting month: ${month}.`,
+      `Posting month: ${month}. If a year is named, it is this one.`,
       `Write the caption in ${lang === 'vi' ? 'Vietnamese' : lang === 'fr' ? 'Canadian French (Quebec)' : 'English'}: 2–4 short sentences, warm and specific to what is shown, one or two emoji at most,`,
       nameNote(lang),
       'end with an invitation to book online. NO hashtags, NO phone numbers, NO links, NO prices, NO offers or discounts,',
@@ -719,7 +720,7 @@ export class AutopilotService {
         model: out.ok ? out.reply.usage?.model ?? 'unknown' : 'unknown',
         input: out.ok ? out.reply.usage?.input ?? 0 : 0, output: out.ok ? out.reply.usage?.output ?? 0 : 0,
       });
-      const cut = splitScenes(textOf(out), kind);
+      const cut = splitScenes(fixYears(textOf(out), p.slot.at), kind);
       const split = splitHeadline(cut.body);
       const text = split.caption.replace(/^["“]|["”]$/g, '').trim();
       if (!text) continue;

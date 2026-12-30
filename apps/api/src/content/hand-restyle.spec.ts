@@ -1,5 +1,5 @@
 /** rt743 — the hand-made sheets reach every photo post, and the waiting drafts nobody has touched are drawn again in them. */
-import { RESTYLE_ACTION, RESTYLE_A_DAY, RESTYLE_A_PASS, RESTYLE_SHOP_DAY, mayRestyle } from './hand-restyle';
+import { REELS_A_DAY, REELS_A_PASS, REEL_HAND_FROM, RESTYLE_REEL_ACTION, mayRestyleReel, mayRetry, RESTYLE_ACTION, RESTYLE_A_DAY, RESTYLE_A_PASS, RESTYLE_SHOP_DAY, mayRestyle } from './hand-restyle';
 import { ANY, handLooks, isHand, topicRefs, TOPIC_TRADES } from './design-topics';
 import { recipesFor, suitsCount } from './design-recipes';
 import { PlanDraftService } from './plan-draft.service';
@@ -72,4 +72,47 @@ describe('rt743 the pass', () => {
     expect(await world(many('A', 9), Array.from({ length: RESTYLE_A_DAY }, () => ({ tenantId: 'B' }))).svc.restyleWaiting(NOW)).toBe(0);
   });
   it('and can be turned off', async () => { process.env.HAND_RESTYLE = 'false'; try { expect(await world([post()]).svc.restyleWaiting(NOW)).toBe(0); } finally { delete process.env.HAND_RESTYLE; } });
+});
+
+describe('rt745 the reels are filmed again too, and a post given up on gets one more go', () => {
+  const FILMED = new Date(REEL_HAND_FROM - 3_600_000);
+  const reel = (x: R = {}, spec: R = {}): R => ({ ...post(), media: [{ url: 'https://cdn/reel.mp4', kind: 'video' }], updatedAt: FILMED, designSpec: { kind: 'reel', cut: 'plain', headline: 'Fresh set', assetIds: ['A-1'], story: { kind: 'detail', lines: ['One', 'Two'] }, ...spec }, ...x });
+  const world = (posts: R[], logs: R[] = [], today: R[] = []) => {
+    const writes: { where: R; data: R }[] = []; const log = jest.fn(async (_x: R) => undefined); const reads: R[] = [];
+    const assets = ['A', 'B'].map((t) => ({ id: `${t}-1`, tenantId: t, url: `https://cdn/${t}-1.mp4`, posterUrl: null, mediaType: 'video', category: 'result', framing: null, purgedAt: null }));
+    const none = { findFirst: async () => null, findMany: async () => [], findUnique: async () => null, count: async () => 0 };
+    const db = { setting: none, service: none, tenant: { ...none, findUnique: async ({ where }: { where: R }) => ({ id: where.id, name: `Shop ${where.id}`, timezone: 'UTC', market: 'US', businessType: 'NAIL' }) },
+      auditLog: { findMany: async () => today, findFirst: async ({ where }: { where: R }) => logs.find((l) => l.tenantId === where.tenantId && l.resourceId === where.resourceId) ?? null, count: async () => 0 },
+      autopilotAsset: { ...none, findMany: async ({ where }: { where: { tenantId: string; id: { in: string[] } } }) => { reads.push(where as unknown as R); return assets.filter((a) => a.tenantId === where.tenantId && where.id?.in?.includes(a.id)); } },
+      scheduledPost: { ...none, findMany: async ({ where }: { where: R }) => posts.filter((p) => (where.tenantId ? p.tenantId === where.tenantId : p.designState === where.designState)),
+        updateMany: async (a: { where: R; data: R }) => { writes.push(a); const m = posts.filter((p) => p.id === a.where.id && p.tenantId === a.where.tenantId); m.forEach((p) => Object.assign(p, a.data)); return { count: m.length }; } } };
+    return { svc: new PlanDraftService(db as never, { kitForTenant: async () => null } as never, { log } as never), writes, log, posts, reads };
+  };
+  const filmed = (id: string, t = 'A', at = FILMED, action = 'autopilot.designed') => ({ tenantId: t, resourceId: id, action, createdAt: at });
+
+  it('a reel the machine filmed before the hand-made pieces, untouched since, is queued; the old one stays on the post', async () => {
+    const w = world([reel()], [filmed('p1')]); expect(await w.svc.restyleReels(NOW)).toBe(1); const p = w.posts[0];
+    expect(p.designState).toBe('todo'); expect((p.media as R[])[0].url).toBe('https://cdn/reel.mp4'); expect(p.designSpec).toMatchObject({ kind: 'reel', hand: 1, was: 'https://cdn/reel.mp4' });
+    expect(w.log.mock.calls[0][0]).toMatchObject({ tenantId: 'A', action: RESTYLE_REEL_ACTION, resourceId: 'p1' });
+  });
+  it.each<[string, R, R[]]>([
+    ['the staff saved the post after it was filmed', { updatedAt: new Date(REEL_HAND_FROM - 1_000_000) }, [filmed('p1')]], ['it was filmed with the new pieces', { updatedAt: new Date(REEL_HAND_FROM + 1) }, [filmed('p1', 'A', new Date(REEL_HAND_FROM + 1))]],
+    ['something else was done to it last', {}, [filmed('p1', 'A', FILMED, 'content.design_choose')]], ['only another shop has a line for it', {}, [filmed('p1', 'B')]], ['the shop approved it', { approvedAt: NOW }, [filmed('p1')]],
+  ])('not when %s', async (_n, x, logs) => { const w = world([reel(x)], logs); expect(await w.svc.restyleReels(NOW)).toBe(0); expect(w.writes).toHaveLength(0); });
+  it('not a raw clip, not one a person asked for again', () => { expect(mayRestyleReel(reel(), NOW)).toBe(true); expect(mayRestyleReel(reel({}, { cut: undefined }), NOW)).toBe(false); expect(mayRestyleReel(reel({}, { redo: 2 }), NOW)).toBe(false); });
+  it('two at a time, with a limit for the day', async () => {
+    const posts = ['1', '2', '3'].map((i) => reel({ id: i, tenantId: i === '3' ? 'B' : 'A' }, { assetIds: [i === '3' ? 'B-1' : 'A-1'] })); const logs = posts.map((p) => filmed(String(p.id), String(p.tenantId)));
+    const w = world(posts, logs); expect(await w.svc.restyleReels(NOW)).toBe(REELS_A_PASS); for (const x of w.writes) expect(x.where.tenantId).toBe('A');
+    expect(await world([reel()], [filmed('p1')], Array.from({ length: REELS_A_DAY }, () => ({ tenantId: 'B' }))).svc.restyleReels(NOW)).toBe(0);
+  });
+
+  it('a post given up on while it still shows the raw file is queued once more, once', async () => {
+    const w = world([reel({ designState: 'skipped', media: [{ url: 'https://cdn/A-1.mp4', kind: 'video' }] }, { cut: undefined })]); expect(await w.svc.retrySkipped(NOW)).toBe(1);
+    expect(w.posts[0].designState).toBe('todo'); expect(w.writes[0].where).toMatchObject({ tenantId: 'A', designState: 'skipped', approvedAt: null }); expect(mayRetry(w.posts[0].designSpec)).toBe(false);
+  });
+  it('and one still wearing the picture it had when a new design was asked for', async () => { expect(await world([reel({ designState: 'skipped' }, { was: 'https://cdn/reel.mp4' })]).svc.retrySkipped(NOW)).toBe(1); });
+  it('never one that wears what a person put there, nor another shop\'s file', async () => {
+    const own = world([reel({ designState: 'skipped', media: [{ url: 'https://cdn/staff.mp4', kind: 'video' }] }, { was: 'https://cdn/reel.mp4' })]); expect(await own.svc.retrySkipped(NOW)).toBe(0); expect(own.writes).toHaveLength(0);
+    const cross = world([reel({ designState: 'skipped', media: [{ url: 'https://cdn/B-1.mp4', kind: 'video' }] }, { assetIds: ['B-1'] })]); expect(await cross.svc.retrySkipped(NOW)).toBe(0); for (const q of cross.reads) expect(q.tenantId).toBe('A');
+  });
 });

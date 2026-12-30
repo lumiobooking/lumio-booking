@@ -20,6 +20,7 @@ import { reelCutNote } from './reel-formats';
 import { POST_CAMPAIGN, postCode, taggedBooking, wasTagged } from './post-link';
 import { planPurge, storagePathOf, DEFAULT_RETENTION_DAYS, type RetentionPost } from './media-retention';
 import { MEDIA_STORE, basesOf, type MediaStore } from './media-store';
+import { yearNote, yearSlips } from './post-year';
 import { buildPostKit, applyFooter, cleanFooter, POST_FOOTER_KEY, type ShopFacts } from './post-kit';
 import { channelCaption, channelCaptions, type CaptionChannel, type CaptionContext } from './channel-caption';
 import { captionContextFor } from './caption-context';
@@ -1119,6 +1120,8 @@ export class SocialPublishService {
       if (when.getTime() < Date.now() - PAST_GRACE_MS) {
         throw new BadRequestException('Giờ đăng đã qua — chọn một giờ trong tương lai, hoặc bấm "Đăng ngay".');
       }
+      const year = yearSlips(message, when)[0];
+      if (year) throw new BadRequestException(`${yearNote(year)} Sửa lại trong lời bài rồi duyệt.`);
       // Refuse at write time, while the person who wrote it is still looking at
       // it, rather than failing in a scheduler run nobody is watching.
       const conn = await this.pageFor(tenantId);
@@ -1271,9 +1274,10 @@ export class SocialPublishService {
       const gOpts = cleanGbpOptions((row as { google?: unknown }).google);
       const plan = planPublish({ channels: this.channelsOf(row), message: row.message, media: this.mediaOf(row), tiktok: this.tiktokOf(row), tiktokText: await this.ttText(tenantId, row.message, this.channelsOf(row)), gbpAck: gOpts?.ack ?? null }, conn?.page ?? null, await this.googleFor(tenantId), await this.tiktokFor(tenantId), await this.igdFor(tenantId));
       blockers = plan.ready ? [] : plan.problems;
+      blockers = [...blockers, ...yearSlips(row.message, row.scheduledAt).map(yearNote)];
       if (plan.ready && plan.plans.some((p) => p.channel === 'google')) {
         const g = await this.googleGate(tenantId, row.message, mediaForChannel('google', this.mediaOf(row), row.designSpec), { ack: gOpts?.ack ?? null, enforceAi: true });
-        if (g) blockers = [g];
+        if (g) blockers = [...blockers, g];
       }
       status = blockers.length === 0 ? 'scheduled' : 'draft';
     } else {
@@ -1561,6 +1565,8 @@ export class SocialPublishService {
     if (row.status === 'posted') throw new BadRequestException('Bài này đã đăng rồi.');
     if (row.status === 'publishing') throw new BadRequestException('Bài này đang được đăng, chờ một chút.');
     await this.promoGate(tenantId, row.id);
+    const year = yearSlips(row.message, new Date())[0];
+    if (year) throw new BadRequestException(`${yearNote(year)} Sửa lại trong lời bài rồi đăng.`);
 
     // "Post again, without Instagram": the one channel Meta is refusing is
     // dropped from THIS post so the rest goes out on time. The channel list is

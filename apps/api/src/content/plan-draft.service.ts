@@ -13,6 +13,7 @@ import { addDaysToKey, dayKeyTz } from '../common/salon-time';
 import { INDUSTRY_KEY, resolveIndustry } from '../common/industry';
 import { SocialPublishService } from './social-publish.service';
 import { checkPost } from './post-kit';
+import { fixYears, yearNote, yearSlips } from './post-year';
 import { COMPOSE_NAMES, cleanFraming, composesFor, composesWith, styleFor, withHouseStyle } from './design-style';
 import { recipesFor } from './design-recipes';
 import { reelDressFor, reelFormatFor, reelSeed, woreEdit } from './reel-formats';
@@ -41,7 +42,7 @@ import { cleanTune } from './music-library';
 import { occasionOf, occasionText } from './design-occasion';
 import { ANY, purposeOf } from './design-topics';
 import { storeReport } from '../uploads/store-link';
-import { RESTYLE_ACTION, RESTYLE_A_DAY, RESTYLE_A_PASS, RESTYLE_MAX_DAYS, RESTYLE_MIN_HOURS, RESTYLE_SHOP_DAY, mayRestyle } from './hand-restyle';
+import { REELS_A_DAY, REELS_A_PASS, REELS_SHOP_DAY, REEL_HAND_FROM, RESTYLE_REEL_ACTION, RETRY_A_PASS, mayRestyleReel, mayRetry, RESTYLE_ACTION, RESTYLE_A_DAY, RESTYLE_A_PASS, RESTYLE_MAX_DAYS, RESTYLE_MIN_HOURS, RESTYLE_SHOP_DAY, mayRestyle } from './hand-restyle';
 import { isWashHouse, WASH_BRIEF } from '../common/wash-house';
 import { FILL_A_DAY, FILL_A_PASS, hourIn, mayFill, stillArriving, wordsTouched } from './library-fill';
 import { albumAsk, baAsk, cleanAlbum, cleanBeforeAfter, isAlbumSlot, splitAlbum, splitBeforeAfter, type BeforeAfterAlbum, type TextAlbum } from './text-album';
@@ -217,7 +218,7 @@ export class PlanDraftService {
       }).catch(() => ({ ok: false }) as { ok: false });
       const reply = out.ok ? (out as Row).reply : null;
       this.usage?.record({ feature: 'autopilot', tenantId, model: reply?.usage?.model ?? 'unknown', input: reply?.usage?.input ?? 0, output: reply?.usage?.output ?? 0, failed: !out.ok });
-      const text = ((reply?.content ?? []) as { type: string; text?: string }[]).filter((b) => b.type === 'text').map((b) => b.text || '').join('\n').trim().replace(/^["“]|["”]$/g, '');
+      const text = fixYears(((reply?.content ?? []) as { type: string; text?: string }[]).filter((b) => b.type === 'text').map((b) => b.text || '').join('\n').trim().replace(/^["“]|["”]$/g, ''), `${day}T12:00:00Z`);
       if (!text) break;
       // rt651: the album's words come off the end first; they obey the one-language rule like everything printed
       // rt653: …and so do the words of a before/after album
@@ -743,6 +744,7 @@ export class PlanDraftService {
       const bad = checkPost(message, facts).findings;
       out.push(bad.length ? { ok: false, vi: `Có ${bad.length} thông tin không thuộc về tiệm này: "${bad[0].found}"` } : { ok: true, vi: 'Số điện thoại, địa chỉ, link trong bài đều là của tiệm này' });
     }
+    for (const y of yearSlips(message, p.scheduledAt)) out.push({ ok: false, vi: yearNote(y) });
     const media: Row[] = Array.isArray(p.media) ? p.media : [];
     out.push(media.length ? { ok: true, vi: `Có ${media.length} ảnh/clip` } : { ok: false, vi: 'Chưa có ảnh/clip' });
     if (p.designState === 'todo') out.push({ ok: false, vi: 'Máy đang dựng thiết kế, chưa xong' });
@@ -950,7 +952,78 @@ export class PlanDraftService {
     return sent;
   }
 
-  private async redesignOne(user: AuthenticatedUser, tenantId: string, p: Row, e: PlanSheet[string], day: string, /** rt743: the machine going back to its own waiting draft, not a person asking */ restyle = false) {
+  /** rt745: the newest thing the audit log says was done to this post, under its own shop. */
+  private async lastTouch(tenantId: string, postId: string): Promise<{ action: string; at: number } | null> {
+    const l: Row = await this.db.auditLog.findFirst({ where: { tenantId, resourceId: postId }, orderBy: { createdAt: 'desc' }, select: { action: true, createdAt: true } }).catch(() => null);
+    return l ? { action: String(l.action), at: new Date(l.createdAt).getTime() } : null;
+  }
+
+  /**
+   * rt745 — POSTS GIVEN UP ON ARE DRAWN AGAIN. A page that fails twice to hand in a drawing marks the post 'skipped' and
+   * nothing ever looks at it again. While the media host was full (30/12/2026) every drawing failed that way. Now that it
+   * takes files, each such post is queued once more — only where nobody has changed it since: it still shows the shop's
+   * raw files, or the very picture it wore when a new design was asked for (`was`). Costs no AI. Read across shops, written per shop.
+   */
+  async retrySkipped(now = new Date()): Promise<number> {
+    if (now.getTime() < this.skippedAfter || !storeReport().ok) return 0;
+    const rows: Row[] = await this.db.scheduledPost.findMany({
+      where: { designState: 'skipped', status: { in: ['draft', 'scheduled'] }, approvedAt: null, tenant: { status: 'ACTIVE' }, scheduledAt: { gte: new Date(now.getTime() + 3_600_000) } },
+      orderBy: { scheduledAt: 'asc' }, take: 200, select: { id: true, tenantId: true, designSpec: true, media: true },
+    }).catch(() => []);
+    let sent = 0;
+    for (const p of rows.filter((x) => mayRetry(x.designSpec))) {
+      if (sent >= RETRY_A_PASS) return sent;
+      const tenantId = String(p.tenantId); const spec = p.designSpec as { assetIds: unknown[] };
+      const files: Row[] = await this.db.autopilotAsset.findMany({ where: { tenantId, id: { in: spec.assetIds.map(String) }, purgedAt: null }, select: { id: true, url: true, posterUrl: true } }).catch(() => []);
+      if (files.length < spec.assetIds.length) continue;
+      const own = new Set(files.flatMap((f) => [f.url, f.posterUrl]).filter(Boolean).map(String)); const shown = (Array.isArray(p.media) ? p.media : []).map((m: Row) => String(m?.url ?? ''));
+      const raw = shown.length > 0 && shown.every((u: string) => own.has(u)); const was = (p.designSpec as Row).was; if (!raw && !(typeof was === 'string' && was && shown[0] === was)) continue;
+      const done = await this.db.scheduledPost.updateMany({ where: { id: p.id, tenantId, designState: 'skipped', approvedAt: null }, data: { designState: 'todo', designSpec: { ...spec, again: 1 } as never } });
+      if (!done?.count) continue;
+      sent += 1;
+      await this.audit?.log({ tenantId, userId: null, action: 'content.plan_design_retried', resourceType: 'scheduled_post', resourceId: String(p.id), metadata: { raw } }).catch(() => undefined);
+    }
+    this.skippedAfter = now.getTime() + 6 * 3_600_000;
+    return sent;
+  }
+  private skippedAfter = 0;
+
+  /**
+   * rt745 — THE REELS TOO. Photo drafts are drawn again by the server (restyleWaiting); a reel can only be drawn by a
+   * browser, so it is asked for by the designer-machine page itself, when that page is open, able to film and has nothing
+   * else to do: never queued with nobody there to draw it. Same rules as the photos, and the last thing done to the post
+   * must be the machine's own drawing, from before the hand-made reels. The old reel stays on the post until then.
+   */
+  async restyleReels(now = new Date()): Promise<number> {
+    if (process.env.HAND_RESTYLE === 'false' || now.getTime() < this.reelsAfter || !storeReport().ok) return 0;
+    const done: Row[] = await this.db.auditLog.findMany({ where: { action: RESTYLE_REEL_ACTION, createdAt: { gte: new Date(now.getTime() - 24 * 3_600_000) } }, select: { tenantId: true }, take: REELS_A_DAY });
+    if (done.length >= REELS_A_DAY) return 0;
+    const perShop = new Map<string, number>(); for (const d of done) perShop.set(String(d.tenantId), (perShop.get(String(d.tenantId)) ?? 0) + 1);
+    const rows: Row[] = await this.db.scheduledPost.findMany({
+      where: { status: 'draft', designState: 'done', approvedAt: null, tenant: { status: 'ACTIVE' }, scheduledAt: { gte: new Date(now.getTime() + RESTYLE_MIN_HOURS * 3_600_000), lte: new Date(now.getTime() + RESTYLE_MAX_DAYS * 86_400_000) } },
+      orderBy: { scheduledAt: 'asc' }, take: 600,
+      select: { id: true, tenantId: true, status: true, stage: true, designState: true, scheduledAt: true, approvedAt: true, reviewRequestedAt: true, designerName: true, designSpec: true, assetIds: true, message: true, media: true, updatedAt: true },
+    });
+    const who = { userId: null, email: 'Lumio (mẫu thủ công)', role: UserRole.SUPER_ADMIN } as unknown as AuthenticatedUser; let sent = 0; let more = false;
+    for (const p of rows) {
+      const tenantId = String(p.tenantId); if (this.notAgain.has(p.id) || !mayRestyleReel(p, now)) continue;
+      if (sent >= REELS_A_PASS || done.length + sent >= REELS_A_DAY) { more = true; break; }
+      if ((perShop.get(tenantId) ?? 0) >= REELS_SHOP_DAY) continue;
+      const t = await this.lastTouch(tenantId, String(p.id));
+      // a save by the staff leaves no line in the log but moves the post's own clock: only a reel untouched since it was filmed
+      if (!t || t.action !== 'autopilot.designed' || t.at >= REEL_HAND_FROM || Math.abs(new Date(p.updatedAt).getTime() - t.at) > 2 * 60_000) { this.notAgain.add(p.id); continue; }
+      try {
+        const { e, day } = await this.entryOf(tenantId, p);
+        await this.redesignOne(who, tenantId, p, e, e.day || day, true, RESTYLE_REEL_ACTION);
+        sent += 1; perShop.set(tenantId, (perShop.get(tenantId) ?? 0) + 1);
+      } catch (err) { this.notAgain.add(p.id); this.log.warn(`reel restyle ${tenantId} ${p.id}: ${(err as Error).message}`); }
+    }
+    if (!more) this.reelsAfter = now.getTime() + 6 * 3_600_000;
+    return sent;
+  }
+  private reelsAfter = 0;
+
+  private async redesignOne(user: AuthenticatedUser, tenantId: string, p: Row, e: PlanSheet[string], day: string, /** rt743: the machine going back to its own waiting draft, not a person asking */ restyle = false, restyleAs = RESTYLE_ACTION) {
     if (p.status === 'posted' || p.status === 'publishing') throw new BadRequestException('Bài đã đăng, không thiết kế lại được.');
     // rt604: a post already on the calendar can be designed again too — it keeps its slot, and its old picture
     // until the new one is ready. (Refusing here was a dead end for the person looking at the post.)
@@ -996,9 +1069,9 @@ export class PlanDraftService {
     const kept = promoOf(p.designSpec);
     // rt615: the album's other pictures go back to their originals so they are cut again (and signed with the shop's name)
     const album = kind === 'carousel' ? slidesToOriginals(p.media, assets.map((a) => (a.mediaType === 'video' ? null : String(a.url ?? '')))) : null;
-    const done = await this.db.scheduledPost.updateMany({ where: { id: p.id, tenantId, status: restyle ? 'draft' : { in: ['draft', 'scheduled'] }, ...(restyle ? { designState: 'done', approvedAt: null } : {}) }, data: { designState: 'todo', designSpec: { ...full, ...(restyle ? { hand: 1 } : {}), ...(Number.isInteger((p.designSpec as Row)?.fb) ? { fb: (p.designSpec as Row).fb } : {}), ...(tune ? { tune } : {}), ...(kept ? { headline: kept.headline, sub: kept.sub, promo: kept } : {}) } as never, ...(album ? { media: album as never } : {}) } });
+    const done = await this.db.scheduledPost.updateMany({ where: { id: p.id, tenantId, status: restyle ? 'draft' : { in: ['draft', 'scheduled'] }, ...(restyle ? { designState: 'done', approvedAt: null } : {}) }, data: { designState: 'todo', designSpec: { ...full, ...(typeof (p.media as Row[] | null)?.[0]?.url === 'string' ? { was: String((p.media as Row[])[0].url) } : {}), ...(restyle ? { hand: 1 } : {}), ...(Number.isInteger((p.designSpec as Row)?.fb) ? { fb: (p.designSpec as Row).fb } : {}), ...(tune ? { tune } : {}), ...(kept ? { headline: kept.headline, sub: kept.sub, promo: kept } : {}) } as never, ...(album ? { media: album as never } : {}) } });
     if (!done?.count) throw new BadRequestException('Bài vừa đổi trạng thái, thử lại.');
-    await this.audit?.log({ tenantId, userId: user.userId ?? null, action: restyle ? RESTYLE_ACTION : 'content.plan_redesign', resourceType: 'scheduled_post', resourceId: p.id, metadata: { day, kind } }).catch(() => undefined);
+    await this.audit?.log({ tenantId, userId: user.userId ?? null, action: restyle ? restyleAs : 'content.plan_redesign', resourceType: 'scheduled_post', resourceId: p.id, metadata: { day, kind } }).catch(() => undefined);
   }
 
   /**
@@ -1215,6 +1288,8 @@ export class PlanDraftService {
       if (bad.length) {
         throw new BadRequestException(`Bài có ${bad.length} thông tin không thuộc về tiệm này: ${bad.map((f) => f.expected ? `"${f.found}" → nên là "${f.expected}"` : `"${f.found}"`).join('; ')}. Sửa rồi gửi lại.`);
       }
+      const year = yearSlips(message, `${day}T12:00:00Z`)[0];
+      if (year) throw new BadRequestException(`${yearNote(year)} Sửa rồi gửi lại.`);
       // rt614: one language per post, and the shop's — a caption with a line in another language is not sent to the client
       const info = await this.info(tenantId);
       const stray = wrongLanguageLines(message, info.lang, info.name);

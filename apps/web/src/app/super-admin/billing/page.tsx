@@ -2,6 +2,8 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { GoogleDriveCard } from '../../../components/GoogleDriveCard';
+import { StoreSweepCard } from '../../../components/StoreSweepCard';
+import { StoreR2Card } from '../../../components/StoreR2Card';
 import { PinterestCard } from '../../../components/PinterestCard';
 import MarketBadge from '../../../components/MarketBadge';
 import { useRouter } from 'next/navigation';
@@ -338,6 +340,10 @@ export default function GatewaysPage() {
           </div>
         )}
       </section>
+
+      {/* -------- rt744: the media store (Cloudflare R2), and what of it nothing uses -------- */}
+      <StoreR2Card token={token} />
+      <StoreSweepCard token={token} />
 
       {/* -------- Image storage (Hostinger FTP) -------- */}
       <section id="image-storage" style={card}>

@@ -138,11 +138,13 @@ export interface DesignInput { photos: string[]; level: string | null; note: str
  * can never be made to show someone else's picture. A level the menu does not
  * have becomes null.
  */
-export function cleanDesignInput(raw: unknown, s: DesignSettings, ownPrefix: string): DesignInput {
+export function cleanDesignInput(raw: unknown, s: DesignSettings, ownPrefix: string | readonly string[]): DesignInput {
+  // rt744: this salon's folder, at every address our files have had
+  const own = (typeof ownPrefix === 'string' ? [ownPrefix] : ownPrefix).filter(Boolean); const nameIn = (p: string) => { const at = own.find((o) => p.startsWith(o)); return at ? p.slice(at.length) : ''; };
   const r = (raw && typeof raw === 'object' ? raw : {}) as { photos?: unknown; level?: unknown; note?: unknown };
   const photos = (Array.isArray(r.photos) ? r.photos : [])
     .map((p) => String(p ?? '').trim())
-    .filter((p, i, a) => ownPrefix && p.startsWith(ownPrefix) && /^[A-Za-z0-9_-]+\.(jpg|jpeg|png|webp|gif)$/i.test(p.slice(ownPrefix.length)) && a.indexOf(p) === i)
+    .filter((p, i, a) => /^[A-Za-z0-9_-]+\.(jpg|jpeg|png|webp|gif)$/i.test(nameIn(p)) && a.indexOf(p) === i)
     .slice(0, MAX_PHOTOS);
   const lv = str(r.level, 30);
   const level = lv === UNSURE || s.levels.some((l) => l.key === lv) ? lv : null;

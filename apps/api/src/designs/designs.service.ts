@@ -1,3 +1,4 @@
+import { basesOf } from '../content/media-store';
 import { BadRequestException, ForbiddenException, Injectable, Logger, NotFoundException, OnModuleDestroy, OnModuleInit, Optional } from '@nestjs/common';
 import { AppointmentStatus, UserRole } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
@@ -113,9 +114,8 @@ export class DesignsService implements OnModuleInit, OnModuleDestroy {
     return a;
   }
 
-  private async ownPrefix(tenantId: string): Promise<string> {
-    const base = await this.uploads.publicBase().catch(() => null);
-    return base ? `${base}/${tenantId.replace(/[^a-zA-Z0-9_-]/g, '')}/` : '';
+  private async ownPrefix(tenantId: string): Promise<string[]> {
+    return (await basesOf(this.uploads).catch(() => [] as string[])).map((base) => `${base}/${tenantId.replace(/[^a-zA-Z0-9_-]/g, '')}/`);
   }
 
   private view(row: Row | null) {
@@ -413,8 +413,8 @@ export class DesignsService implements OnModuleInit, OnModuleDestroy {
         take: 200,
       });
       if (!rows.length) return { rows: 0, files: 0 };
-      const base = await this.uploads.publicBase().catch(() => null);
-      const paths = rows.flatMap((r) => (Array.isArray(r.photos) ? r.photos : []).map((u: string) => storagePath(String(u), base))).filter((p): p is string => !!p);
+      const bases = await basesOf(this.uploads).catch(() => [] as string[]);
+      const paths = rows.flatMap((r) => (Array.isArray(r.photos) ? r.photos : []).map((u: string) => bases.map((b) => storagePath(String(u), b)).find(Boolean) ?? null)).filter((p): p is string => !!p);
       const { deleted } = paths.length ? await this.uploads.deletePaths(paths) : { deleted: 0 };
       await this.db.appointmentDesign.deleteMany({ where: { id: { in: rows.map((r) => r.id) } } });
       if (rows.length) this.log.log(`Design photos: ${rows.length} old design(s) removed, ${deleted} file(s).`);

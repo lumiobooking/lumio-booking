@@ -19,7 +19,7 @@ import { tuneName } from './music-library';
 import { reelCutNote } from './reel-formats';
 import { POST_CAMPAIGN, postCode, taggedBooking, wasTagged } from './post-link';
 import { planPurge, storagePathOf, DEFAULT_RETENTION_DAYS, type RetentionPost } from './media-retention';
-import { MEDIA_STORE, type MediaStore } from './media-store';
+import { MEDIA_STORE, basesOf, type MediaStore } from './media-store';
 import { buildPostKit, applyFooter, cleanFooter, POST_FOOTER_KEY, type ShopFacts } from './post-kit';
 import { channelCaption, channelCaptions, type CaptionChannel, type CaptionContext } from './channel-caption';
 import { captionContextFor } from './caption-context';
@@ -1674,8 +1674,8 @@ export class SocialPublishService {
    * has run, or deletes a file that was never ours.
    */
   async purgeOldMedia(now = new Date()): Promise<{ files: number; posts: number }> {
-    const publicBase = await this.uploads.publicBase().catch(() => null);
-    if (!publicBase) return { files: 0, posts: 0 };
+    const publicBase = await basesOf(this.uploads).catch(() => [] as string[]);
+    if (!publicBase.length) return { files: 0, posts: 0 };
 
     const days = Number(process.env.MEDIA_RETENTION_DAYS || DEFAULT_RETENTION_DAYS) || DEFAULT_RETENTION_DAYS;
     const rows = await this.posts?.findMany({

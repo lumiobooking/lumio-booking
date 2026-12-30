@@ -7,6 +7,7 @@ import { GoogleDriveService } from '../uploads/google-drive.service';
 import { UploadsService } from '../uploads/uploads.service';
 import { extOf } from '../uploads/media-mime';
 import { storagePathOf } from './media-retention';
+import { basesOf } from './media-store';
 import { hasAgencyWork } from './agency-work';
 import { SHOP, clientSuggestion, mediaOf, needsTeam, safeLink, suggestionStatus, type MediaRef, type SuggestionRow } from './client-view';
 
@@ -225,7 +226,7 @@ export class SuggestionsService {
       throw new ForbiddenException('Thẻ này tiệm đã gửi file — chỉ tài khoản Toàn quyền hoặc chủ hệ thống mới xoá được. Nhân viên dùng "Cất đi".');
     }
     // Staged copies on the hosting go; the Drive originals stay.
-    const publicBase = await this.uploads.publicBase();
+    const publicBase = await basesOf(this.uploads);
     const paths = mediaOf(row.media)
       .filter((m) => m.driveFileId && m.publicUrl)
       .map((m) => storagePathOf(m.publicUrl!, publicBase))
@@ -524,7 +525,7 @@ export class SuggestionsService {
    * would delete the only copy.
    */
   async sweepStaged(limit = 20): Promise<number> {
-    const publicBase = await this.uploads.publicBase();
+    const publicBase = await basesOf(this.uploads);
     if (!publicBase) return 0;
     const cutoff = Date.now() - 30 * 86_400_000;
     const rows = await this.table?.findMany({

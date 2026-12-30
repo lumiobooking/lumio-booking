@@ -40,6 +40,7 @@ import { fullEnough, HIDDEN_MOST, lookFill, subjectHidden } from './look-fill';
 import { cleanTune } from './music-library';
 import { occasionOf, occasionText } from './design-occasion';
 import { ANY, purposeOf } from './design-topics';
+import { storeReport } from '../uploads/store-link';
 import { RESTYLE_ACTION, RESTYLE_A_DAY, RESTYLE_A_PASS, RESTYLE_MAX_DAYS, RESTYLE_MIN_HOURS, RESTYLE_SHOP_DAY, mayRestyle } from './hand-restyle';
 import { isWashHouse, WASH_BRIEF } from '../common/wash-house';
 import { FILL_A_DAY, FILL_A_PASS, hourIn, mayFill, stillArriving, wordsTouched } from './library-fill';
@@ -923,7 +924,8 @@ export class PlanDraftService {
    * Read across shops, nearest first; every write names the post's own shop. Returns how many were sent to be drawn.
    */
   async restyleWaiting(now = new Date()): Promise<number> {
-    if (process.env.HAND_RESTYLE === 'false' || now.getTime() < this.restyleAfter) return 0;
+    // rt744: a draft with a picture is not sent back to be drawn while the media host takes nothing
+    if (process.env.HAND_RESTYLE === 'false' || now.getTime() < this.restyleAfter || !storeReport().ok) return 0;
     const since = new Date(now.getTime() - 24 * 3_600_000);
     const done: Row[] = await this.db.auditLog.findMany({ where: { action: RESTYLE_ACTION, createdAt: { gte: since } }, select: { tenantId: true }, take: RESTYLE_A_DAY });
     if (done.length >= RESTYLE_A_DAY) return 0;

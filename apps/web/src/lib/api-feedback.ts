@@ -131,6 +131,7 @@ const NEVER_CACHE: RegExp[] = [
   /^\/bookings(\/|\?|$)/,                                // the calendar, the day list, "my" bookings on a technician's phone
   /^\/my-chair(\/|\?|$)/,                                // the technician's chair
   /^\/walkins(\/|\?|$)/,                                 // all of the floor, not only the board
+  /^\/uploads\/storage\/(r2|sweep)$/, /^\/health$/,        // rt744: the media store being moved or counted, asked every few seconds
   /^\/(orders|waitlist|front-desk|kitchen)(\/|\?|$)/,    // live lists
 ];
 

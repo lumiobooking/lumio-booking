@@ -15,6 +15,7 @@ import { PushService } from '../push/push.service';
 import { checkPost } from './post-kit';
 import { UploadsService } from '../uploads/uploads.service';
 import { storagePathOf } from './media-retention';
+import { basesOf } from './media-store';
 import { Readable } from 'stream';
 import { checkStt, startStt, sttConfigured } from '../ai-video/av.providers';
 import { captionWords, type CaptionWord } from './autopilot';
@@ -937,6 +938,7 @@ export class AutopilotService {
    */
   async serverDraw(limit = 2, now = new Date()): Promise<number> {
     if (this.drawing || !this.uploads) return 0;
+    if (this.uploads.isFull?.()) return 0; // rt744: nowhere to put a drawing — the posts wait as they are, and none is counted as failed
     const drawer = this.getDrawer();
     if (!drawer) return 0;
     this.drawing = true; let done = 0; this.drawLog.lastRunAt = now.toISOString();
@@ -1419,7 +1421,7 @@ export class AutopilotService {
 
   private async deleteFiles(urls: (string | null | undefined)[]): Promise<number> {
     if (!this.uploads) return 0;
-    const base = await this.uploads.publicBase().catch(() => null);
+    const base = await basesOf(this.uploads).catch(() => [] as string[]);
     const paths = urls.filter((u): u is string => !!u).map((u) => storagePathOf(u, base)).filter((x): x is string => !!x);
     if (!paths.length) return 0;
     const out = await this.uploads.deletePaths(paths).catch(() => ({ deleted: 0, failed: paths.length }));

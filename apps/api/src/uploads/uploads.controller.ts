@@ -4,6 +4,8 @@ import { IsBoolean, IsOptional, IsString, MaxLength } from 'class-validator';
 import { UserRole } from '@prisma/client';
 import { UploadsService } from './uploads.service';
 import { MediaGuardService } from './media-guard.service';
+import { StoreSweepService } from './store-sweep.service';
+import { StoreMoveService } from './store-move.service';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { AuthenticatedUser, resolveTenantScope } from '../common/tenant/tenant-context';
@@ -27,7 +29,7 @@ function guardCtx(user: AuthenticatedUser, phash?: unknown) {
 
 @Controller('uploads')
 export class UploadsController {
-  constructor(private readonly uploads: UploadsService, private readonly guard: MediaGuardService) {}
+  constructor(private readonly uploads: UploadsService, private readonly guard: MediaGuardService, private readonly sweep: StoreSweepService, private readonly move: StoreMoveService) {}
 
   /** Any salon admin may upload a photo (goes to platform-configured storage). */
   @Roles(UserRole.SALON_ADMIN)
@@ -205,4 +207,35 @@ export class UploadsController {
   test() {
     return this.uploads.test();
   }
+
+  /** rt744 — Super Admin: Cloudflare R2, switching to it, and bringing the old files over. No key is ever sent back. */
+  @Roles(UserRole.SUPER_ADMIN)
+  @Get('storage/r2')
+  r2View() { return this.move.view(); }
+  @Roles(UserRole.SUPER_ADMIN)
+  @Post('storage/r2/setup')
+  r2Setup(@CurrentUser() user: AuthenticatedUser, @Body() body: Record<string, unknown>) { return this.move.setup(body ?? {}, user.userId ?? null); }
+  @Roles(UserRole.SUPER_ADMIN)
+  @Post('storage/r2/move')
+  r2Move(@CurrentUser() user: AuthenticatedUser, @Body() body: { on?: unknown }) { return body?.on === false ? this.move.stopMove(user.userId ?? null) : this.move.startMove(user.userId ?? null); }
+  @Roles(UserRole.SUPER_ADMIN)
+  @Post('storage/r2/confirm-old')
+  r2ConfirmOld(@CurrentUser() user: AuthenticatedUser) { return this.move.confirmOld(user.userId ?? null); }
+  @Roles(UserRole.SUPER_ADMIN)
+  @Post('storage/r2/budget')
+  r2Budget(@Body() body: { usd?: unknown }) { return this.move.setBudget(body?.usd); }
+
+  /** rt744 — Super Admin: what fills the media host, and clearing what nothing uses. */
+  @Roles(UserRole.SUPER_ADMIN)
+  @Get('storage/sweep')
+  sweepView() { return this.sweep.view(); }
+  @Roles(UserRole.SUPER_ADMIN)
+  @Post('storage/sweep/count')
+  sweepCount() { return this.sweep.startCount(); }
+  @Roles(UserRole.SUPER_ADMIN)
+  @Post('storage/sweep/clean')
+  sweepClean(@CurrentUser() user: AuthenticatedUser) { return this.sweep.startClean(user.userId ?? null); }
+  @Roles(UserRole.SUPER_ADMIN)
+  @Post('storage/sweep/auto')
+  sweepAuto(@CurrentUser() user: AuthenticatedUser, @Body() body: { on?: unknown }) { return this.sweep.setAuto(body?.on === true, user.userId ?? null); }
 }

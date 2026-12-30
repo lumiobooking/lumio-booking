@@ -5,6 +5,7 @@ import { Fragment, useCallback, useEffect, useState, FormEvent } from 'react';
 import MarketBadge from '../../../components/MarketBadge';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '../../../lib/auth';
+import { StoreAlert } from '../../../components/StoreR2Card';
 import { MARKET_OPTIONS, marketOption, marketTag } from '../../../lib/markets';
 import { apiFetch } from '../../../lib/api';
 import { DateRangeBar, SearchBox, matchesQuery, useDateRange, sortNewest, usePaged, Pager } from '../../../components/ListFilter';
@@ -189,6 +190,7 @@ export default function TenantsPage() {
 
   return (
     <main style={{ maxWidth: 1000, margin: '0 auto', padding: '32px 24px' }}>
+      <StoreAlert token={token} />
       <header
         style={{
           display: 'flex',

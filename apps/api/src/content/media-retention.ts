@@ -55,19 +55,22 @@ export interface PurgePlan {
 export const DEFAULT_RETENTION_DAYS = 30;
 
 /** Is this file one WE put in storage? A salon's own link is not ours to delete. */
-export function isOurs(url: string, publicBase: string | null | undefined): boolean {
-  const base = (publicBase ?? '').replace(/\/+$/, '');
-  if (!base) return false;
-  return (url ?? '').trim().startsWith(`${base}/`);
+export function isOurs(url: string, publicBase: Bases): boolean { return baseOf(url, publicBase) !== null; }
+
+/** rt744: our files have had two addresses (the old host's and the new store's); a post made before the move still carries the first. */
+export type Bases = string | readonly string[] | null | undefined;
+function baseOf(url: string, bases: Bases): string | null {
+  for (const b of typeof bases === 'string' ? [bases] : bases ?? []) { const base = b.replace(/\/+$/, ''); if (base && (url ?? '').trim().startsWith(`${base}/`)) return base; }
+  return null;
 }
 
 export function planPurge(
   posts: RetentionPost[],
-  publicBase: string | null | undefined,
+  publicBase: Bases,
   now: Date,
   retentionDays = DEFAULT_RETENTION_DAYS,
 ): PurgePlan {
-  if (!publicBase) return { urls: [], postIds: [] };
+  if (!publicBase?.length) return { urls: [], postIds: [] };
   const cutoff = now.getTime() - retentionDays * 86_400_000;
 
   const expired = (posts ?? []).filter((p) =>
@@ -111,9 +114,9 @@ export function planPurge(
  * arbitrary URL is a way to delete somebody else's file, so the check is here
  * rather than at the call site where it can be forgotten.
  */
-export function storagePathOf(url: string, publicBase: string | null | undefined): string | null {
-  if (!isOurs(url, publicBase)) return null;
-  const base = (publicBase ?? '').replace(/\/+$/, '');
+export function storagePathOf(url: string, publicBase: Bases): string | null {
+  const base = baseOf(url, publicBase);
+  if (!base) return null;
   const rel = url.trim().slice(base.length + 1);
   // No traversal, no absolute paths, no query strings — the uploader writes
   // "<tenant>/<uuid>.<ext>" and nothing else should ever be accepted here.

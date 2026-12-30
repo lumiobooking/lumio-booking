@@ -5,6 +5,8 @@ import { PrismaService } from '../prisma/prisma.service';
 import { AuditService } from '../audit/audit.service';
 import { UploadsService } from '../uploads/uploads.service';
 import { AuthenticatedUser } from '../common/tenant/tenant-context';
+import { basesOf } from './media-store';
+import { storagePathOf } from './media-retention';
 import { MUSIC_KEY, MUSIC_MAX, MUSIC_OFF_KEY, builtinTracks, checkNewTrack, chooseTune, cleanLibrary, cleanTune, MADE, type Track, type Tune } from './music-library';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -94,8 +96,7 @@ export class MusicLibraryService {
     if (!t) throw new NotFoundException('Không tìm thấy bài nhạc.');
     await this.write(list.filter((x) => x.id !== t.id));
     try {
-      const base = await this.uploads?.publicBase();
-      const path = base && t.url.startsWith(`${base.replace(/\/+$/, '')}/${MUSIC_FOLDER}/`) ? t.url.slice(base.replace(/\/+$/, '').length + 1) : null;
+      const path = storagePathOf(t.url, await basesOf(this.uploads));
       if (path && /^lumio-music\/[a-z0-9-]+\.(mp3|m4a|aac|wav|ogg)$/i.test(path)) await this.uploads!.deletePaths([path]);
     } catch (e) { this.log.warn(`music file ${t.id}: ${e instanceof Error ? e.message : e}`); }
     await this.audit.log({ tenantId: null, userId: user.userId, action: 'music.track_removed', resourceType: 'music_track', resourceId: t.id, metadata: { name: t.name } }).catch(() => undefined);

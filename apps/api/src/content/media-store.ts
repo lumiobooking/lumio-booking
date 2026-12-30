@@ -18,8 +18,15 @@
 export interface MediaStore {
   /** The public URL prefix of our own bucket, or null when storage is off. */
   publicBase(): Promise<string | null>;
+  /** rt744: every address our files have had, the one in use first. */
+  publicBases?(): Promise<string[]>;
   /** Delete files by their path inside our bucket ("<tenant>/<uuid>.jpg"). */
   deletePaths(paths: string[]): Promise<{ deleted: number; failed: number }>;
+}
+
+/** Every address of ours, for telling OUR files from a salon's own links; a store that knows only one gives that one. */
+export async function basesOf(s: Pick<MediaStore, 'publicBase' | 'publicBases'> | null | undefined): Promise<string[]> {
+  if (!s) return []; if (s.publicBases) return s.publicBases(); const one = await s.publicBase(); return one ? [one] : [];
 }
 
 /** DI token. A TypeScript interface has no runtime identity to inject by. */

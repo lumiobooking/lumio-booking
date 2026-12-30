@@ -9,7 +9,14 @@ import { EXT_BY_MIME, resolveMime } from './media-mime';
 import { driveFileIdFrom, drivePublicDownloadUrl, importCheck, jobView, type ImportJob } from './drive-import';
 import { PROBE_PNG, probeName } from './storage-probe';
 import { Transform } from 'stream';
-import { StoreError, onStore } from './store-link';
+import { StoreError, onStore, storeReport } from './store-link';
+import { accountOf, bucketOk, domainOf, r2Delete, r2List, r2Put, typeOf, type R2Config } from './r2';
+import { createReadStream, createWriteStream } from 'fs';
+import { stat, unlink } from 'fs/promises';
+import { tmpdir } from 'os';
+import { join } from 'path';
+import { pipeline } from 'stream/promises';
+import { hostDate, isLumioName, type HostFile } from './store-sweep';
 import { createHash } from 'crypto';
 import { MediaGuardService, type GuardCtx } from './media-guard.service';
 import type { MediaGuard } from './media-guard';
@@ -88,6 +95,61 @@ export class UploadsService {
     }
   }
 
+  // ------------------------------------------------------------------ rt744: Cloudflare R2
+
+  /** R2 as set up in Super Admin (on or not yet), and where its files are read. The folder path is the old host's, so a file has one path in both. */
+  async r2Setup(): Promise<{ r2: R2Config; prefix: string; publicBase: string } | null> {
+    const [acc, accessKey, secret, bucket, dom, old] = await Promise.all(['storage_r2_account', 'storage_r2_key', 'storage_r2_secret', 'storage_r2_bucket', 'storage_r2_domain', 'storage_public_base'].map((k) => this.platform.get(k)));
+    const account = accountOf(acc ?? ''); const domain = domainOf(dom ?? ''); if (!account || !accessKey || !secret || !bucketOk(bucket ?? '') || !domain) return null;
+    let prefix = ''; try { prefix = old ? new URL(old).pathname.replace(/^\/+|\/+$/g, '') : ''; } catch { prefix = ''; }
+    prefix = prefix ? `${prefix}/` : ''; return { r2: { account, accessKey, secret, bucket: bucket! }, prefix, publicBase: `https://${domain}${prefix ? `/${prefix.slice(0, -1)}` : ''}` };
+  }
+  /** The setup, once a Super Admin has switched to it. */
+  private async r2(): Promise<{ r2: R2Config; prefix: string; publicBase: string } | null> { return (await this.platform.get('storage_r2_on')) === 'on' ? this.r2Setup() : null; }
+
+  /**
+   * One file into the store in use, and its public address. `src` is asked for afresh on every try, so a dropped
+   * connection costs a second and not the salon's file.
+   */
+  private async save(tenantId: string, name: string, src: { buf: Buffer } | { stream: () => Readable }, idleMs: number, again?: () => boolean): Promise<string> {
+    const safe = tenantId.replace(/[^a-zA-Z0-9_-]/g, ''); const r = await this.r2();
+    if (!r) {
+      const c = await this.config(); if (!c) throw new BadRequestException('STORAGE_NOT_CONFIGURED');
+      await this.put(c, idleMs, `${c.basePath}/${safe}`, () => ('buf' in src ? Readable.from(src.buf) : src.stream()), name, again); return `${c.publicBase}/${safe}/${name}`;
+    }
+    const type = typeOf(name) ?? 'application/octet-stream'; const key = `${r.prefix}${safe}/${name}`; let spool: string | null = null;
+    try {
+      // R2 wants the length before the first byte: a stream is set down on this machine's disk first, never held in memory
+      if (!('buf' in src)) { spool = join(tmpdir(), `lumio-${randomUUID()}`); await pipeline(src.stream(), createWriteStream(spool)); }
+      const size = spool ? (await stat(spool)).size : 0;
+      await onStore(() => ({ close() { /* each request is its own */ } }) as never, async () => undefined, async () => r2Put(r.r2, key, 'buf' in src ? src.buf : { stream: createReadStream(spool!), size }, type, idleMs), { log: (m) => this.log.warn(m) });
+    } catch (e) {
+      if (!(e instanceof StoreError)) throw e;
+      this.log.error(`R2 upload failed after ${e.tries}: ${e.raw}`); throw new BadRequestException(e.message);
+    } finally { if (spool) await unlink(spool).catch(() => undefined); }
+    return `${r.publicBase}/${safe}/${name}`;
+  }
+
+  /** The whole way round on R2: write, read back at the public address, delete. `cors`: may a page of ours draw with these files (video editor)? */
+  async r2Test(): Promise<{ ok: boolean; cors: boolean; message: string }> {
+    const s = await this.r2Setup(); if (!s) return { ok: false, cors: false, message: 'Còn thiếu ô chưa điền. Cần đủ Account ID, hai khoá, tên kho và tên miền.' };
+    const name = `lumio-probe-${randomUUID()}.png`; const url = `${s.publicBase}/${name}`;
+    try { await onStore(() => ({ close() { /* none */ } }) as never, async () => undefined, () => r2Put(s.r2, `${s.prefix}${name}`, PROBE_PNG, 'image/png', 20_000)); }
+    catch (e) {
+      const f = e instanceof StoreError ? e.fault : 'OTHER'; this.log.warn(`R2 test: ${e instanceof StoreError ? e.raw : e}`);
+      return { ok: false, cors: false, message: f === 'LOGIN' ? 'Cloudflare từ chối khoá. Kiểm tra hai khoá, và quyền của khoá phải là Object Read & Write cho đúng kho này.' : f === 'DENIED' ? 'Không tìm thấy kho có tên này. Kiểm tra tên kho và Account ID.' : 'Chưa kết nối được Cloudflare R2. Thử lại sau vài phút.' };
+    }
+    let problem: string | null = null; let cors = false;
+    try { const res = await fetch(url, { signal: AbortSignal.timeout(12_000), headers: { origin: 'https://lumiobooking.com' } }); void res.body?.cancel().catch(() => undefined); cors = ['*', 'https://lumiobooking.com'].includes(res.headers.get('access-control-allow-origin') ?? ''); if (!res.ok || !/^image\/png/i.test(res.headers.get('content-type') ?? '')) problem = `HTTP ${res.status}`; }
+    catch { problem = 'không mở được'; }
+    await r2Delete(s.r2, `${s.prefix}${name}`).catch(() => undefined);
+    if (problem) return { ok: false, cors, message: `Ghi file vào kho được, nhưng tên miền ${new URL(url).host} chưa đọc được file (${problem}). Gắn tên miền cho kho ở mục Custom Domains, đợi trạng thái Active rồi thử lại.` };
+    return { ok: true, cors, message: cors ? 'Kho mới chạy tốt.' : 'Kho mới chạy tốt. Còn thiếu quy tắc cho phép trang dựng video đọc file (bước 5).' };
+  }
+
+  /** The old host's settings, for the move (store-move.service). */
+  async oldHost(): Promise<{ publicBase: string } | null> { const c = await this.config(); return c ? { publicBase: c.publicBase } : null; }
+
   private async config(): Promise<FtpConfig | null> {
     const [host, port, user, password, secure, basePath, publicBase] = await Promise.all([
       this.platform.get('storage_ftp_host'),
@@ -117,6 +179,7 @@ export class UploadsService {
 
   /** Is FTP storage set up? Used by the UI so it knows whether to upload or inline. */
   async status(): Promise<{ configured: boolean; publicBase: string; host: string; secure: boolean; basePath: string }> {
+    const r = await this.r2(); if (r) return { configured: true, publicBase: r.publicBase, host: 'Cloudflare R2', secure: true, basePath: r.prefix };
     const c = await this.config();
     return c
       ? { configured: true, publicBase: c.publicBase, host: c.host, secure: c.secure, basePath: c.basePath }
@@ -147,8 +210,7 @@ export class UploadsService {
     file: { buffer: Buffer; mimetype?: string; originalname?: string },
     ctx?: GuardCtx,
   ): Promise<{ url: string; kind: 'image' | 'video'; guard?: MediaGuard }> {
-    const c = await this.config();
-    if (!c) throw new BadRequestException('STORAGE_NOT_CONFIGURED');
+    if (!(await this.ready())) throw new BadRequestException('STORAGE_NOT_CONFIGURED');
 
     const buf = file?.buffer;
     if (!buf?.length) throw new BadRequestException('Chưa chọn được file.');
@@ -172,13 +234,7 @@ export class UploadsService {
     // The extension comes from the MIME type, never from the uploaded name: a
     // filename is attacker-controlled and ends up inside a public URL.
     const ext = EXT_BY_MIME[mime] ?? (isVideo ? 'mp4' : 'jpg');
-    const safeTenant = tenantId.replace(/[^a-zA-Z0-9_-]/g, '');
-    const name = `${randomUUID()}.${ext}`;
-    const remoteDir = `${c.basePath}/${safeTenant}`;
-
-    await this.put(c, 60_000, remoteDir, () => Readable.from(buf), name);
-
-    const url = `${c.publicBase}/${safeTenant}/${name}`;
+    const url = await this.save(tenantId, `${randomUUID()}.${ext}`, { buf }, 60_000);
     // A shared host can take a breath between the FTP write landing and the
     // web server serving it — a cache, a sync between two disks. Asking once,
     // the instant after the write, called a working upload broken and made
@@ -204,8 +260,7 @@ export class UploadsService {
    * or a clip); the player loads it, and says so if it cannot.
    */
   async uploadAudio(tenantId: string, file: { buffer: Buffer; mimetype?: string; originalname?: string }): Promise<{ url: string }> {
-    const c = await this.config();
-    if (!c) throw new BadRequestException('STORAGE_NOT_CONFIGURED');
+    if (!(await this.ready())) throw new BadRequestException('STORAGE_NOT_CONFIGURED');
     const buf = file?.buffer;
     if (!buf?.length) throw new BadRequestException('Chưa chọn được file.');
     if (buf.length > 25_000_000) throw new BadRequestException('File nhạc nặng quá (tối đa 25 MB).');
@@ -214,10 +269,7 @@ export class UploadsService {
     const byName = String(file.originalname ?? '').toLowerCase().match(/\.(mp3|m4a|aac|wav|ogg)$/)?.[1];
     const ext = (byType && AUDIO[byType]) || (byName && AUDIO[byName]);
     if (!ext) throw new BadRequestException('Chỉ nhận nhạc MP3, M4A, AAC, WAV hoặc OGG.');
-    const safeTenant = tenantId.replace(/[^a-zA-Z0-9_-]/g, '');
-    const name = `${randomUUID()}.${ext}`;
-    await this.put(c, 60_000, `${c.basePath}/${safeTenant}`, () => Readable.from(buf), name);
-    return { url: `${c.publicBase}/${safeTenant}/${name}` };
+    return { url: await this.save(tenantId, `${randomUUID()}.${ext}`, { buf }, 60_000) };
   }
 
   /**
@@ -229,16 +281,11 @@ export class UploadsService {
     tenantId: string,
     src: { stream: NodeJS.ReadableStream; mime: string; onProgress?: (loaded: number) => void },
   ): Promise<{ url: string; kind: 'image' | 'video'; sha256: string }> {
-    const c = await this.config();
-    if (!c) throw new BadRequestException('STORAGE_NOT_CONFIGURED');
+    if (!(await this.ready())) throw new BadRequestException('STORAGE_NOT_CONFIGURED');
     const mime = resolveMime({ declared: src.mime });
     const isVideo = mime.startsWith('video/');
     if (!isVideo && !mime.startsWith('image/')) throw new BadRequestException('Chỉ nhận ảnh hoặc video.');
     const ext = EXT_BY_MIME[mime] ?? (isVideo ? 'mp4' : 'jpg');
-    const safeTenant = tenantId.replace(/[^a-zA-Z0-9_-]/g, '');
-    const name = `${randomUUID()}.${ext}`;
-    const remoteDir = `${c.basePath}/${safeTenant}`;
-
     let loaded = 0;
     const hash = createHash('sha256');
     const counter = new Transform({
@@ -246,8 +293,9 @@ export class UploadsService {
     });
     // a stream can be read once: a refused login is tried again, a file that has begun to go is not
     let begun = false;
-    await this.put(c, 10 * 60_000, remoteDir, () => { begun = true; return src.stream.pipe(counter); }, name, () => !begun);
-    const url = `${c.publicBase}/${safeTenant}/${name}`;
+    // (pipe does not hand on a failure of its source: a Drive download that breaks must end the write, not hang it)
+    src.stream.on('error', (e: Error) => counter.destroy(e));
+    const url = await this.save(tenantId, `${randomUUID()}.${ext}`, { stream: () => { begun = true; return src.stream.pipe(counter); } }, 10 * 60_000, () => !begun);
     let reachable: string | null = null;
     for (let attempt = 0; attempt < 3; attempt += 1) {
       if (attempt) await new Promise((r) => setTimeout(r, 2500 * attempt));
@@ -278,7 +326,7 @@ export class UploadsService {
   async importFromDrive(tenantId: string, url: string, ctx?: GuardCtx): Promise<{ jobId: string }> {
     const id = driveFileIdFrom(url);
     if (!id) throw new BadRequestException('Không nhận ra link Google Drive. Dùng link dạng drive.google.com/file/d/…/view.');
-    if (!(await this.config())) throw new BadRequestException('STORAGE_NOT_CONFIGURED');
+    if (!(await this.ready())) throw new BadRequestException('STORAGE_NOT_CONFIGURED');
     // Sweep old jobs so the map stays small.
     for (const [k, j] of this.imports) if (j.state !== 'running' && Date.now() - j.startedAt > 60 * 60 * 1000) this.imports.delete(k);
 
@@ -479,8 +527,7 @@ export class UploadsService {
 
   /** Decode a small data: image URL and push it to FTP, return its public https URL. */
   async uploadDataUrl(tenantId: string, dataUrl: string): Promise<string> {
-    const c = await this.config();
-    if (!c) throw new BadRequestException('STORAGE_NOT_CONFIGURED');
+    if (!(await this.ready())) throw new BadRequestException('STORAGE_NOT_CONFIGURED');
 
     const m = /^data:image\/(png|jpe?g|webp|gif);base64,([A-Za-z0-9+/=]+)$/.exec((dataUrl || '').trim());
     if (!m) throw new BadRequestException('Not a valid inline image.');
@@ -489,13 +536,7 @@ export class UploadsService {
     if (buf.length > 3_000_000) throw new BadRequestException('Image is too large (max 3MB).');
 
     // Group by tenant so one salon's uploads never collide with another's.
-    const safeTenant = tenantId.replace(/[^a-zA-Z0-9_-]/g, '');
-    const name = `${randomUUID()}.${ext}`;
-    const remoteDir = `${c.basePath}/${safeTenant}`;
-    const remotePath = `${remoteDir}/${name}`;
-
-    await this.put(c, 20_000, remoteDir, () => Readable.from(buf), name);
-    const url = `${c.publicBase}/${safeTenant}/${name}`;
+    const url = await this.save(tenantId, `${randomUUID()}.${ext}`, { buf }, 20_000);
 
     // ---- prove the file is actually readable from the internet ----
     //
@@ -594,8 +635,11 @@ export class UploadsService {
 
   /** The public base, so callers can tell OUR files from a salon's own links. */
   async publicBase(): Promise<string | null> {
-    return (await this.config())?.publicBase ?? null;
+    return (await this.r2())?.publicBase ?? (await this.config())?.publicBase ?? null;
   }
+  /** rt744: every address our files have — the store in use first, then the old host's, which posts made before still carry. */
+  async publicBases(): Promise<string[]> { return [...new Set([(await this.r2())?.publicBase, (await this.config())?.publicBase].filter((x): x is string => !!x))]; }
+  private async ready(): Promise<boolean> { return !!(await this.r2()) || !!(await this.config()); }
 
   /**
    * Delete files we uploaded, by their path inside our own bucket.
@@ -609,9 +653,12 @@ export class UploadsService {
    * most of the cost of a sweep.
    */
   async deletePaths(paths: string[]): Promise<{ deleted: number; failed: number }> {
-    const c = await this.config();
-    if (!c || !paths.length) return { deleted: 0, failed: 0 };
-    const safe = paths.filter((p) => /^[A-Za-z0-9_-]+\/[A-Za-z0-9_-]+\.[A-Za-z0-9]{2,5}$/.test(p));
+    const safe = paths.filter((p) => /^[A-Za-z0-9_-]+\/[A-Za-z0-9_-]+\.[A-Za-z0-9]{2,5}$/.test(p)); if (!safe.length) return { deleted: 0, failed: 0 };
+    // rt744: a file may stand in the new store, on the old host, or (once copied) in both: it goes from wherever it is
+    const r = await this.r2(); const here = new Set<string>();
+    if (r) { for (const rel of safe) { try { await r2Delete(r.r2, `${r.prefix}${rel}`); here.add(rel); } catch (e) { this.log.warn(`R2 delete: ${e instanceof Error ? e.message : e}`); } } }
+    const c = r && (await this.platform.get('storage_old_moved')) === 'on' ? null : await this.config();
+    if (!c) return { deleted: here.size, failed: safe.length - here.size };
 
     const client = new FtpClient(20_000);
     let deleted = 0; let failed = 0;
@@ -622,6 +669,7 @@ export class UploadsService {
           await client.remove(`${c.basePath}/${rel}`);
           deleted += 1;
         } catch {
+          if (here.has(rel)) { deleted += 1; continue; } // it stood only in the new store
           // A file already gone is a success as far as the caller is concerned;
           // anything else is counted and moved past, because one bad path must
           // not strand the rest of the batch.
@@ -635,6 +683,36 @@ export class UploadsService {
       client.close();
     }
     return { deleted, failed };
+  }
+
+  /** rt744: is the host refusing everything for want of room? Work that only adds files then waits. */
+  isFull(): boolean { const r = storeReport(); return !r.ok && r.fault === 'FULL' && (r.lastFailAgoSec ?? 0) < 30 * 60; }
+
+  /** rt744: every file of every business folder under our own base path — one level deep, as the uploader writes them. */
+  async listStore(now: Date, tell?: (n: number, of: number) => void): Promise<HostFile[]> {
+    const r = await this.r2();
+    if (r) return (await r2List(r.r2, (n) => tell?.(n, n))).flatMap((o) => { const [folder, name, more] = o.key.startsWith(r.prefix) ? o.key.slice(r.prefix.length).split('/') : []; return folder && name && !more ? [{ folder, name, size: o.size, at: o.at }] : []; });
+    return this.listOld(now, tell);
+  }
+  /** The old host's files, whichever store is in use. */
+  async listOld(now: Date, tell?: (n: number, of: number) => void): Promise<HostFile[]> {
+    const c = await this.config(); if (!c) throw new Error('storage not configured');
+    return onStore(() => new FtpClient(60_000), (client) => client.access(accessOpts(c)), async (client) => {
+      const out: HostFile[] = []; const dirs = (await client.list(c.basePath || '/')).filter((d) => d.isDirectory && /^[A-Za-z0-9_-]+$/.test(d.name));
+      for (const [i, d] of dirs.entries()) { tell?.(i + 1, dirs.length); for (const f of await client.list(`${c.basePath}/${d.name}`)) if (f.isFile) out.push({ folder: d.name, name: f.name, size: Number(f.size) || 0, at: hostDate(f, now) }); }
+      return out;
+    }, { log: (m) => this.log.warn(m) });
+  }
+  /** rt744: delete listed files; says which ones really went. Only names Lumio gives, one folder deep. */
+  async deleteListed(paths: string[]): Promise<string[]> {
+    const c = await this.config(); const safe = paths.filter((p) => { const [dir, name, more] = p.split('/'); return !more && /^[A-Za-z0-9_-]+$/.test(dir ?? '') && isLumioName(name ?? ''); }); if (!safe.length) return [];
+    const gone: string[] = []; const r = await this.r2();
+    if (r) { for (let i = 0; i < safe.length; i += 8) await Promise.all(safe.slice(i, i + 8).map((rel) => r2Delete(r.r2, `${r.prefix}${rel}`).then(() => { gone.push(rel); }, () => undefined))); return gone; }
+    if (!c) return [];
+    await onStore(() => new FtpClient(30_000), (client) => client.access(accessOpts(c)), async (client) => {
+      for (const rel of safe.filter((p) => !gone.includes(p))) { try { await client.remove(`${c.basePath}/${rel}`); gone.push(rel); } catch (e) { if (client.closed) throw e; } }
+    }, { log: (m) => this.log.warn(m) }).catch(() => undefined);
+    return gone;
   }
 
   /**

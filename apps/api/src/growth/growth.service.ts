@@ -1016,6 +1016,16 @@ export class GrowthService {
     return { t, today, plan, region, lang, gate, input, trade };
   }
 
+  /** rt746: what the "Bắt đầu vận hành" card asks of the plan — may it be written, for which trade, and has a package been chosen. */
+  async startFacts(tenantId: string): Promise<{ gate: PlanGate; trade: string; packageSet: boolean; week: { photos: number; videos: number } | null }> {
+    const t = await this.tenant(tenantId);
+    const [r, row] = await Promise.all([
+      this.routePlan(tenantId, dayKeyTz(new Date(), t.tz).slice(0, 7)),
+      this.db.setting.findUnique({ where: { tenantId_key: { tenantId, key: POSTS_PER_MONTH_KEY } }, select: { value: true } }) as Promise<Row>,
+    ]);
+    return { gate: r.gate, trade: String(r.trade), packageSet: !!row, week: row ? cleanPackage(row.value).week : null };
+  }
+
   /** rt547 — how many posts a month this salon's package gets (default 15). */
   async postPackage(tenantId: string): Promise<PostPackage> {
     const row = await this.db.setting.findUnique({ where: { tenantId_key: { tenantId, key: POSTS_PER_MONTH_KEY } } }).catch(() => null as Row | null);
@@ -1153,6 +1163,9 @@ export class GrowthService {
           this.db.scheduledPost.findFirst({ where: { tenantId: t.id, createdAt: { gte: new Date(Date.now() - 60 * 86_400_000) } }, select: { id: true } }).catch(() => null),
           this.db.setting.findUnique({ where: { tenantId_key: { tenantId: t.id, key: AUTOPILOT_KEY } } }).catch(() => null),
         ]);
+        // rt746: a shop the team marked "không làm content" is never started by the machine
+        const mine = await this.db.setting.findUnique({ where: { tenantId_key: { tenantId: t.id, key: 'content_shop_start' } }, select: { value: true } }).catch(() => null);
+        if ((mine as Row | null)?.value?.state === 'off') continue;
         const hasPlan = post || ap ? null : await this.db.setting.findFirst({ where: { tenantId: t.id, key: { startsWith: `${PLAN_SHEET_KEY}:` } }, select: { id: true } }).catch(() => null);
         if (!post && !hasPlan && cleanSettings((ap as Row | null)?.value ?? null).mode === 'off') continue;
         const today = dayKeyTz(new Date(), t.timezone || 'UTC');

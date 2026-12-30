@@ -705,6 +705,12 @@ export class SocialPublishService {
     return this.google.postingLocation(tenantId).catch(() => null);
   }
 
+  /** rt746: which channels this shop has connected, yes or no. No token, id or name leaves here. */
+  async connectedNow(tenantId: string): Promise<{ facebook: boolean; instagram: boolean; google: boolean; tiktok: boolean }> {
+    const [pg, igd, google, tiktok] = await Promise.all([this.pageFor(tenantId), this.igdFor(tenantId), this.googleFor(tenantId), this.tiktokFor(tenantId)]);
+    return { facebook: !!pg, instagram: !!pg?.page.igId || !!igd, google: !!google, tiktok: !!tiktok };
+  }
+
   /** The TikTok connection this tenant holds — from the tenant, never the row. */
   /** rt500: the Instagram Login target, only when the salon's Page carries no Instagram. */
   private async igdFor(tenantId: string) {

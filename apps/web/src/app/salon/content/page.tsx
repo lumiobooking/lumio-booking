@@ -71,6 +71,7 @@ import { guardLines, mergeGuards, type MediaGuardView } from '../../../lib/media
 import { PromoStrategyCard, type StrategyView } from '../../../components/PromoStrategyCard';
 import { ind } from '../../../lib/ui-industry';
 import { DesignTemplates } from '../../../components/DesignTemplates';
+import { ShopStart } from '../../../components/ShopStart';
 import { AutoCommentsSettings, CommentOutcome, PostCommentsPicker, type AutoCommentsView, type CommentJob, type PostCommentOverride } from '../../../components/AutoCommentsBox';
 
 interface Idea {
@@ -3255,6 +3256,7 @@ function Inner() {
               <button type="button" onClick={() => newPost()} style={{ marginLeft: 'auto', minHeight: 34, padding: '0 14px', borderRadius: 8, border: '1px solid var(--c334155)', background: 'transparent', color: 'var(--cf1f5f9)', fontSize: 13, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' }}>＋ {T('Bài mới', 'New post')}</button>
             </div>
           )}
+          {tab === 'queue' && canEditPlan && <ShopStart token={token} vi={vi} onStarted={() => { void loadQueue(); void loadSheet(); }} onOpenPlan={() => setPlanView('cal')} />}
           {tab === 'queue' && <div style={{ marginBottom: 12 }}><PromoStrip state={promo} onOpen={() => { void loadPromo(); setPromoOpen(true); }} />{approvalStrip}{workStrip}</div>}
           {tab === 'queue' && planView === 'cal' && (
             <>

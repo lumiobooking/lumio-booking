@@ -1373,19 +1373,35 @@ export class PlanDraftService {
     const rows: Row[] = await this.db.setting.findMany({ where: { key: { startsWith: `${PLAN_SHEET_KEY}:` } }, select: { tenantId: true }, distinct: ['tenantId'], take: 2000 }).catch(() => []);
     let made = 0;
     for (const { tenantId } of rows) {
+      made += await this.startShop(tenantId);
+    }
+    return made;
+  }
+
+  /** One shop's next posts, as many as a run makes. rt746: also what "Bắt đầu vận hành" sets off, without waiting for the morning. */
+  startShop(tenantId: string): Promise<number> {
+    return this.alone(tenantId, async () => {
       const t: Row = await this.db.tenant.findUnique({ where: { id: tenantId }, select: { status: true, timezone: true } }).catch(() => null);
-      if (!t || t.status !== 'ACTIVE') continue;
+      if (!t || t.status !== 'ACTIVE') return 0;
       const today = dayKeyTz(new Date(), String(t.timezone || 'UTC'));
       const months = [...new Set([today.slice(0, 7), addMonthOf(today, DRAFT_AHEAD_DAYS)])];
-      const due: string[] = [];
+      const due: string[] = []; let made = 0;
       for (const m of months) due.push(...draftDays(await this.sheetOf(tenantId, m), today));
       const who = { tenantId, userId: null, email: 'Lumio (plan tự động)', role: UserRole.SUPER_ADMIN } as unknown as AuthenticatedUser;
       for (const day of due.slice(0, DRAFT_PER_RUN)) {
         try { if ((await this.draftFor(tenantId, day, who)).created) made += 1; }
         catch (err) { this.log.warn(`plan draft ${tenantId} ${day}: ${(err as Error).message}`); }
       }
-    }
-    return made;
+      return made;
+    });
+  }
+
+  /** rt746: a shop's days are made by one hand at a time — a start, the morning run and files arriving can fall together. */
+  private readonly hands = new Map<string, Promise<unknown>>();
+  private alone<T>(tenantId: string, work: () => Promise<T>): Promise<T> {
+    const run = (this.hands.get(tenantId) ?? Promise.resolve()).then(work, work); const done = run.catch(() => undefined);
+    this.hands.set(tenantId, done); void done.then(() => { if (this.hands.get(tenantId) === done) this.hands.delete(tenantId); });
+    return run;
   }
 
   /**
@@ -1399,7 +1415,7 @@ export class PlanDraftService {
     });
     let made = 0; const later: string[] = [];
     for (const tenantId of new Set([...rows.map((r) => String(r.tenantId)), ...again])) {
-      try { const r = await this.fillTenant(tenantId, now); made += r.made; if (r.more) later.push(tenantId); }
+      try { const r = await this.alone(tenantId, () => this.fillTenant(tenantId, now)); made += r.made; if (r.more) later.push(tenantId); }
       catch (err) { this.log.warn(`library fill ${tenantId}: ${(err as Error).message}`); }
     }
     return { made, later };

@@ -5,7 +5,8 @@ The faces the post designs are drawn in when the API draws them itself
 next/font; these files are the same Google Fonts, as static WOFF2 subsets
 (latin + vietnamese):
 
-Anton · Fraunces · Cormorant Garamond · Space Mono · Patrick Hand · Be Vietnam Pro
+Anton · Fraunces · Cormorant Garamond · Space Mono · Patrick Hand · Be Vietnam Pro ·
+Phudu · Water Brush · Sansita Swashed · Sedgwick Ave Display · Yeseva One (rt741)
 
 All are licensed under the SIL Open Font License 1.1, which allows bundling
 and redistribution with software. https://openfontlicense.org

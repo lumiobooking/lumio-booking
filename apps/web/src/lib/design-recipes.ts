@@ -4,10 +4,12 @@ import { NAIL_RECIPES } from './design-recipes-nail';
 import { MORE_RECIPES } from './design-recipes-more';
 import { CRAFT_RECIPES } from './design-recipes-craft';
 import { PRO_RECIPES } from './design-recipes-pro';
+import { TOPIC_RECIPES } from './design-recipes-topic';
 
-export const ALL_RECIPES: readonly Recipe[] = [...NAIL_RECIPES, ...MORE_RECIPES, ...CRAFT_RECIPES, ...PRO_RECIPES];
+export const ALL_RECIPES: readonly Recipe[] = [...NAIL_RECIPES, ...MORE_RECIPES, ...CRAFT_RECIPES, ...PRO_RECIPES, ...TOPIC_RECIPES];
+const BY_KEY = new Map(ALL_RECIPES.map((r) => [r.key, r]));
 /** The recipe with this key, or null — an unknown key falls back to the post's composition. Pure. */
-export function recipeOf(key: unknown): Recipe | null { return ALL_RECIPES.find((r) => r.key === String(key ?? '')) ?? null; }
+export function recipeOf(key: unknown): Recipe | null { return BY_KEY.get(String(key ?? '')) ?? null; }
 
 /**
  * rt613: the recipe of one design option. A built-in look is named by its key;

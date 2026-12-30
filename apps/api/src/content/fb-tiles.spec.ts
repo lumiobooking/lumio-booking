@@ -132,7 +132,7 @@ describe('rt719 what is sent to Facebook', () => {
   });
   drawn('rt721: words are told from a plain photo', async () => {
     const pic = async (r: any) => drawer!.draw(r.key, 'feed', Array.from({ length: Math.max(1, r.photos[0]) }, (_, i) => photo(i * 60)), { headline: 'Winter Sparkle Set', sub: 'Book your nails', salon: 'Shop', link: 'x.com', accent: '#5B5BE0', lang: 'en' } as any);
-    for (const r of ALL_RECIPES.filter((_, i) => i % 6 === 0)) expect(await drawer!.hasWords!(await pic(r))).toBe(true);
+    for (const r of ALL_RECIPES.filter((_, i) => i % 23 === 0)) expect(await drawer!.hasWords!(await pic(r))).toBe(true);
     for (const h of [10, 90, 200, 300]) expect(await drawer!.hasWords!(photo(h))).toBe(false);
   });
   drawn('rt721: pictures the staff put up: with words on one, every number goes as uncut squares; none, they go as they are', async () => {

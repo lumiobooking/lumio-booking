@@ -1,5 +1,6 @@
 import { SHEET, colourOf, inkOn, paletteOf, photoIndex, photoTones, recipeFits, wordsFor } from './design-recipe';
 import { RECIPES_BY_TRADE } from '../../../api/src/content/design-recipes';
+import { TOPIC_TRADES, topicRefs } from '../../../api/src/content/design-topics';
 import { ALL_RECIPES, recipeOf } from './design-recipes';
 import { WIDE_SHEET } from './design-recipe';
 import { widePlan } from './design-parts';
@@ -98,7 +99,7 @@ describe('rt607 the nail library', () => {
 
 describe('rt607 the API and the browser agree on the library', () => {
   it('every look the API offers can be drawn, under the same name and photo count', () => {
-    for (const r of Object.values(RECIPES_BY_TRADE).flat()) {
+    for (const r of [...Object.values(RECIPES_BY_TRADE).flat(), ...TOPIC_TRADES.flatMap(topicRefs)]) {
       const d = recipeOf(r.key);
       expect(d).not.toBeNull();
       expect(d!.name.vi).toBe(r.name);
@@ -109,7 +110,7 @@ describe('rt607 the API and the browser agree on the library', () => {
     // rt691: a nail salon wears its own twenty and the twenty made by hand
     expect(RECIPES_BY_TRADE.NAIL.map((r) => r.key).filter((k) => !k.startsWith('craft-') && !k.startsWith('pro-')).sort()).toEqual(NAIL_RECIPES.map((r) => r.key).sort());
     expect(RECIPES_BY_TRADE.NAIL.filter((r) => r.key.startsWith('craft-'))).toHaveLength(20);
-    const offered = new Set(Object.values(RECIPES_BY_TRADE).flat().map((r) => r.key));
+    const offered = new Set([...Object.values(RECIPES_BY_TRADE).flat(), ...TOPIC_TRADES.flatMap(topicRefs)].map((r) => r.key)); // rt740: the topic sheets are offered by a post's day or subject
     for (const r of ALL_RECIPES) expect(offered.has(r.key)).toBe(true);
     expect(new Set(ALL_RECIPES.map((r) => r.key)).size).toBe(ALL_RECIPES.length);
   });

@@ -15,10 +15,12 @@ export const SHEET = { w: 1080, h: 1350 } as const;
 export const WIDE_SHEET = { w: 1200, h: 900 } as const;
 
 const TONES = new Set(['accent', 'accentDeep', 'accentSoft', 'onAccent', 'tone', 'toneDeep', 'paper', 'ink', 'cream', 'white', 'black']);
-const FACES = new Set(['display', 'soft', 'softItalic', 'fine', 'fineItalic', 'body', 'bodyBold', 'mono', 'hand']);
-const ROLES = new Set(['headline', 'cta', 'salon', 'link']);
+const FACES = new Set(['display', 'soft', 'softItalic', 'fine', 'fineItalic', 'body', 'bodyBold', 'mono', 'hand', 'sign', 'brush', 'swash', 'marker', 'grand']);
+const ROLES = new Set(['headline', 'cta', 'salon', 'link', 'greet', 'event', 'greeting']); // rt740: the last three print the day's fixed greeting, never free text
 const SHAPES = new Set(['rect', 'round', 'arch', 'circle', 'pill']);
 const MAX_LAYERS = 24;
+// rt741: what the hand-made layers may be (web lib/design-hand)
+const PENS = new Set(['loop', 'burst', 'squiggle', 'arrow', 'curl', 'under', 'ring', 'spark', 'cross', 'tick', 'dash', 'scratch', 'heart', 'crown', 'grid', 'string']);
 
 type Obj = Record<string, unknown>;
 const num = (v: unknown, lo: number, hi: number): number | null => (typeof v === 'number' && Number.isFinite(v) && v >= lo && v <= hi ? v : null);
@@ -43,6 +45,8 @@ function layerOf(raw: unknown, sheet: { w: number; h: number }, photosMax: numbe
     if (l.shape !== undefined) { const s = pick(l.shape, SHAPES); if (!s) return bad('shape'); o.shape = s; }
     if (l.borderC !== undefined) { const c = tone(l.borderC); if (!c) return bad('border colour'); o.borderC = c; }
     for (const [name, lo, hi] of [['r', 0, 400], ['rot', -12, 12], ['border', 0, 30], ['blur', 0, 40], ['dim', 0, 0.6], ['zoom', 1, 2.5]] as const) if (!opt(o, name, l[name], lo, hi)) return bad(name);
+    for (const n of ['cut', 'torn'] as const) if (!opt(o, n, l[n], 0, 999)) return bad(n);
+    if (!opt(o, 'edge', l.edge, 0, 40)) return bad('paper edge');
     if (l.shadow === true) o.shadow = true; if (l.polaroid === true) o.polaroid = true;
     if (l.duo !== undefined) { const d = Array.isArray(l.duo) ? l.duo : []; const a = tone(d[0]); const b2 = tone(d[1]); if (d.length !== 2 || !a || !b2) return bad('two inks'); o.duo = [a, b2]; }
     return o;
@@ -50,7 +54,7 @@ function layerOf(raw: unknown, sheet: { w: number; h: number }, photosMax: numbe
   if (k === 'rect') {
     const b = box(); const c = tone(l.c); if (!b || !c) return bad('box or colour');
     const o: Obj = { k, c, ...b };
-    for (const [name, lo, hi] of [['r', 0, 400], ['rot', -12, 12], ['a', 0.05, 1], ['stroke', 1, 12]] as const) if (!opt(o, name, l[name], lo, hi)) return bad(name);
+    for (const [name, lo, hi] of [['r', 0, 400], ['rot', -12, 12], ['a', 0.05, 1], ['stroke', 1, 12], ['cut', 0, 999], ['torn', 0, 999]] as const) if (!opt(o, name, l[name], lo, hi)) return bad(name);
     if (l.shadow === true) o.shadow = true;
     return o;
   }
@@ -70,7 +74,8 @@ function layerOf(raw: unknown, sheet: { w: number; h: number }, photosMax: numbe
     if (x === null || y === null || w === null) return bad('place');
     const o: Obj = { k, x, y, w };
     if (l.c !== undefined || k !== 'tape') { const c = tone(l.c); if (!c) return bad('colour'); o.c = c; }
-    if (k === 'tape' && !opt(o, 'rot', l.rot, -12, 12)) return bad('turn');
+    if (k === 'tape' && !opt(o, 'rot', l.rot, -20, 20)) return bad('turn');
+    if (k === 'tape' && l.hand === true) o.hand = true;
     if (k === 'wave' && !opt(o, 't', l.t, 2, 12)) return bad('line');
     return o;
   }
@@ -97,6 +102,14 @@ function layerOf(raw: unknown, sheet: { w: number; h: number }, photosMax: numbe
     if (l.tiles === true) o.tiles = true;
     for (const name of ['mark', 'echo'] as const) if (l[name] !== undefined) { const a = tone(l[name]); if (!a) return bad(name); o[name] = a; }
     if (!opt(o, 'pad', l.pad, 0, 200)) return bad('pad');
+    if (l.lock !== undefined) { // rt741: how the headline is set — a second face, its colours and a mark; never words
+      const q = (l.lock && typeof l.lock === 'object' ? l.lock : {}) as Obj; const f2 = pick(q.face2, FACES); const c2 = tone(q.c2); if (!f2 || !c2 || role !== 'headline') return bad('lock-up');
+      const m: Obj = { face2: f2, c2 };
+      for (const n of ['off', 'markC'] as const) if (q[n] !== undefined) { const a = tone(q[n]); if (!a) return bad('lock-up colour'); m[n] = a; }
+      if (q.mark !== undefined) { const a = pick(q.mark, new Set(['under', 'ring', 'swipe'])); if (!a) return bad('lock-up mark'); m.mark = a; }
+      for (const n of ['worn', 'caps', 'caps2'] as const) if (typeof q[n] === 'boolean') m[n] = q[n];
+      if (!opt(m, 'small', q.small, 0.2, 1)) return bad('lock-up size'); o.lock = m;
+    }
     return o;
   }
   // rt691 — the hand-made layers (web lib/design-recipe `drawCraft`): shapes and colours only, never words
@@ -120,6 +133,35 @@ function layerOf(raw: unknown, sheet: { w: number; h: number }, photosMax: numbe
     if (k === 'blob') { if (l.shadow === true) o.shadow = true; return opt(o, 'seed', l.seed, 0, 999) ? o : bad('seed'); }
     return o;
   }
+  if (k === 'art') { // rt740: a piece of our own cut-paper art, by name
+    const b = box(); const c = tone(l.c); if (!b || !c || typeof l.s !== 'string' || !/^[a-z]{2,16}$/.test(l.s)) return bad('piece, box or colour');
+    const o: Obj = { k, s: l.s, ...b, c };
+    for (const n of ['c2', 'c3']) if (l[n] !== undefined) { const t = tone(l[n]); if (!t) return bad('colour'); o[n] = t; }
+    if (!opt(o, 'rot', l.rot, -180, 180)) return bad('turn');
+    if (l.flip === true) o.flip = true; if (l.shadow === true) o.shadow = true; if (l.ink === true) o.ink = true;
+    return o;
+  }
+  // rt741 — paper, scissors, pen and stamp: shapes, colours and numbers only
+  if (k === 'scan') return { k };
+  if (k === 'paper') {
+    const kind = pick(l.kind, new Set(['fibre', 'fold', 'crumple', 'halftone'])); if (!kind) return bad('kind'); const o: Obj = { k, kind };
+    if (l.c !== undefined) { const c = tone(l.c); if (!c) return bad('colour'); o.c = c; }
+    return opt(o, 'a', l.a, 0, 1) ? o : bad('strength');
+  }
+  if (k === 'window') {
+    const b = box(); const c = tone(l.c); if (!b || !c || typeof l.shape !== 'string' || !/^[a-z]{2,16}$/.test(l.shape)) return bad('shape, box or colour'); const o: Obj = { k, shape: l.shape, ...b, c };
+    if (l.kind !== undefined) { const kind = pick(l.kind, new Set(['fibre', 'crumple'])); if (!kind) return bad('kind'); o.kind = kind; }
+    return o;
+  }
+  if (k === 'pen') {
+    const b = box(); const c = tone(l.c); const shape = pick(l.shape, PENS); if (!b || !c || !shape) return bad('shape, box or colour'); const o: Obj = { k, shape, ...b, c };
+    if (l.flip === true) o.flip = true; return opt(o, 't', l.t, 2, 24) && opt(o, 'rot', l.rot, -180, 180) ? o : bad('line or turn');
+  }
+  if (k === 'burst' || k === 'rays' || k === 'stamp') {
+    const x = num(l.x, 0, sheet.w); const y = num(l.y, 0, sheet.h); const r = num(l.r, 30, 1400); const c = tone(l.c); if (x === null || y === null || r === null || !c) return bad('place or colour'); const o: Obj = { k, x, y, r, c };
+    if (k === 'stamp') { if (typeof l.s !== 'string' || !/^[a-z]{2,16}$/.test(l.s)) return bad('piece'); o.s = l.s; if (l.ground !== undefined) { const g = tone(l.ground); if (!g) return bad('colour'); o.ground = g; } return opt(o, 'rot', l.rot, -45, 45) ? o : bad('turn'); }
+    if (!opt(o, 'n', l.n, 6, 60) || !opt(o, k === 'burst' ? 'deep' : 'a', l[k === 'burst' ? 'deep' : 'a'], 0, 1)) return bad('points'); return o;
+  }
   return bad('not a layer this renderer draws');
 }
 
@@ -140,7 +182,7 @@ function sheetRules(layers: Obj[], sheet: { w: number; h: number }, wide: boolea
   }
 }
 
-export interface CheckedRecipe { key: string; name: { vi: string; en: string }; photos: [number, number]; layers: Obj[]; seal: [number, number]; wide: Obj[]; sealWide: [number, number] }
+export interface CheckedRecipe { key: string; name: { vi: string; en: string }; photos: [number, number]; layers: Obj[]; seal: [number, number]; wide: Obj[]; sealWide: [number, number]; event?: boolean }
 
 /**
  * A recipe that came as data: the cleaned recipe when it may be drawn, or why
@@ -173,5 +215,5 @@ export function checkRecipe(raw: unknown, taken: ReadonlySet<string> = new Set()
   const seal = spot(r.seal, false); const sealWide = spot(r.sealWide, true);
   if (!seal || !sealWide) why.push('a place for the occasion seal on both sheets');
   if (why.length || !seal || !sealWide) return { ok: false, why };
-  return { ok: true, recipe: { key, name, photos: [lo, hi], layers, seal, wide, sealWide } };
+  return { ok: true, recipe: { key, name, photos: [lo, hi], layers, seal, wide, sealWide, ...(r.event === true ? { event: true } : {}) } };
 }

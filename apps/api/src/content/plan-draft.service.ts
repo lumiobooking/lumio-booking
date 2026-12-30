@@ -39,6 +39,7 @@ import { countFor, countOf, photosFor, pickCount } from './picture-count';
 import { fullEnough, HIDDEN_MOST, lookFill, subjectHidden } from './look-fill';
 import { cleanTune } from './music-library';
 import { occasionOf, occasionText } from './design-occasion';
+import { purposeOf } from './design-topics';
 import { isWashHouse, WASH_BRIEF } from '../common/wash-house';
 import { FILL_A_DAY, FILL_A_PASS, hourIn, mayFill, stillArriving, wordsTouched } from './library-fill';
 import { albumAsk, baAsk, cleanAlbum, cleanBeforeAfter, isAlbumSlot, splitAlbum, splitBeforeAfter, type BeforeAfterAlbum, type TextAlbum } from './text-album';
@@ -855,7 +856,7 @@ export class PlanDraftService {
     // drawn in when a recipe cannot be, and what an older open page draws. rt608: an occasion post wears them too.
     // rt721: only looks that hold up in a post of this many pictures: none that would stand small in a tile, for three only those that fill a tall cover
     const pictures = design.pictures ?? (photoCount === 3 ? 4 : photoCount);
-    const recs = spec.kind === 'photo' && !tpls.length ? recipesFor(style.key, photoCount, turn, shop, pictures) : [];
+    const recs = spec.kind === 'photo' && !tpls.length ? recipesFor(style.key, photoCount, turn, shop, pictures, purposeOf(occasion, slotOfEntry(e))) : [];
     if (recs.length) {
       const fall = comps[0] ?? 'poster';
       // rt613: on one day in three the last of the three is a look the monthly refresh added (when this trade has any)

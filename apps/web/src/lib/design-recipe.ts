@@ -19,9 +19,11 @@
  * A recipe may not invent copy: there is no layer for free text.
  */
 import { coverRect } from './design-layout';
-import { bodyFont, displayFont, fineFont, handFont, monoFont, softFont } from './design-draw';
+import { bodyFont, brushFont, displayFont, fineFont, grandFont, handFont, markerFont, monoFont, signFont, softFont, swashFont } from './design-draw';
 import { fitBlock, shade, tint, type ComposeWords, type Pic } from './design-compose';
-import { drawOccasion, occasionAccent, stream } from './design-occasion';
+import { drawOccasion, isOccasion, OCCASION_LOOK, occasionAccent, sealWords, stream, type Occasion } from './design-occasion';
+import { drawArt } from './design-art';
+import { cutEdge, drawBurst, drawPaper, drawPen, drawRays, drawScan, drawStamp, drawTape, drawWindow, lay, poly, printArt, seedOf, setLock, tornEdge, type PenShape } from './design-hand';
 import { fontsReady } from './design-draw';
 
 type Ctx = CanvasRenderingContext2D;
@@ -44,20 +46,21 @@ export const LEAD_SHEET = { w: 1080, h: 2160, inner: 1620 } as const;
 
 /** A colour: a hex, or a name the renderer fills in from the post (`accent`) or its photo (`tone`). */
 export type Tone = 'accent' | 'accentDeep' | 'accentSoft' | 'onAccent' | 'tone' | 'toneDeep' | 'paper' | 'ink' | 'cream' | 'white' | 'black' | `#${string}`;
-export type Face = 'display' | 'soft' | 'softItalic' | 'fine' | 'fineItalic' | 'body' | 'bodyBold' | 'mono' | 'hand';
-export type Role = 'headline' | 'cta' | 'salon' | 'link';
+export type Face = 'display' | 'soft' | 'softItalic' | 'fine' | 'fineItalic' | 'body' | 'bodyBold' | 'mono' | 'hand' | 'sign' | 'brush' | 'swash' | 'marker' | 'grand';
+/** greet / event / greeting: the day's fixed greeting ("Merry", "CHRISTMAS", both) — nothing when the post is for no day */
+export type Role = 'headline' | 'cta' | 'salon' | 'link' | 'greet' | 'event' | 'greeting';
 interface Box { x: number; y: number; w: number; h: number }
 
 export type Layer =
   | { k: 'fill'; c: Tone }
   | { k: 'grain'; a?: number }
-  | ({ k: 'photo'; i?: number; shape?: 'rect' | 'round' | 'arch' | 'circle' | 'pill'; r?: number; rot?: number; shadow?: boolean; border?: number; borderC?: Tone; blur?: number; dim?: number; zoom?: number; polaroid?: boolean; /** rt691: printed in two inks (shadows, lights), like a risograph */ duo?: [Tone, Tone] } & Box)
-  | ({ k: 'rect'; c: Tone; r?: number; rot?: number; a?: number; stroke?: number; shadow?: boolean } & Box)
+  | ({ k: 'photo'; i?: number; shape?: 'rect' | 'round' | 'arch' | 'circle' | 'pill'; r?: number; rot?: number; shadow?: boolean; border?: number; borderC?: Tone; blur?: number; dim?: number; zoom?: number; polaroid?: boolean; /** rt741: the edge cut with scissors, or torn; `edge` = the white paper left around the picture */ cut?: number; torn?: number; edge?: number; /** rt691: printed in two inks (shadows, lights), like a risograph */ duo?: [Tone, Tone] } & Box)
+  | ({ k: 'rect'; c: Tone; r?: number; rot?: number; a?: number; stroke?: number; shadow?: boolean; cut?: number; torn?: number } & Box)
   | { k: 'ring'; x: number; y: number; r: number; c: Tone; w?: number }
   | { k: 'dot'; x: number; y: number; r: number; c: Tone }
   | { k: 'scrim'; side: 'bottom' | 'top' | 'left'; size: number; a?: number }
-  | ({ k: 'text'; role: Role; face: Face; c: Tone; max: number; min?: number; lines?: number; lh?: number; align?: 'left' | 'center' | 'right'; valign?: 'top' | 'middle' | 'bottom'; cas?: 'upper' | 'lower'; track?: number; rot?: number; shadow?: boolean; outline?: number; chip?: Tone; arrow?: boolean; /** rt691: each letter on its own scrap of paper */ tiles?: boolean; /** a highlighter stroke behind each line */ mark?: Tone; /** a second, shifted print of the line in this ink */ echo?: Tone; /** room kept clear inside the box, each side */ pad?: number } & Box)
-  | { k: 'tape'; x: number; y: number; w: number; rot?: number; c?: Tone }
+  | ({ k: 'text'; role: Role; face: Face; c: Tone; max: number; min?: number; lines?: number; lh?: number; align?: 'left' | 'center' | 'right'; valign?: 'top' | 'middle' | 'bottom'; cas?: 'upper' | 'lower'; track?: number; rot?: number; shadow?: boolean; outline?: number; chip?: Tone; arrow?: boolean; /** rt691: each letter on its own scrap of paper */ tiles?: boolean; /** a highlighter stroke behind each line */ mark?: Tone; /** a second, shifted print of the line in this ink */ echo?: Tone; /** room kept clear inside the box, each side */ pad?: number; /** rt741: set as a lock-up (one word large, the others around it) */ lock?: { face2: Face; c2: Tone; off?: Tone; mark?: 'under' | 'ring' | 'swipe'; markC?: Tone; worn?: boolean; small?: number; caps?: boolean; caps2?: boolean } } & Box)
+  | { k: 'tape'; x: number; y: number; w: number; rot?: number; c?: Tone; hand?: boolean }
   | { k: 'star'; x: number; y: number; r: number; c: Tone }
   | { k: 'wave'; x: number; y: number; w: number; c: Tone; t?: number }
   | ({ k: 'checker'; n: number; c1: Tone; c2: Tone } & Box)
@@ -71,7 +74,17 @@ export type Layer =
   | ({ k: 'tag'; c: Tone; rot?: number } & Box)
   | ({ k: 'stub'; c: Tone; rot?: number; cut?: number } & Box)
   | ({ k: 'blob'; c: Tone; rot?: number; seed?: number; shadow?: boolean } & Box)
-  | ({ k: 'corners'; c: Tone; size?: number } & Box);
+  | ({ k: 'corners'; c: Tone; size?: number } & Box)
+  // rt740 — a piece of our own cut-paper art (design-art), in up to three tones
+  | ({ k: 'art'; s: string; c: Tone; c2?: Tone; c3?: Tone; rot?: number; flip?: boolean; shadow?: boolean; /** rt741: printed like a linocut */ ink?: boolean } & Box)
+  // rt741 — the workbench (design-hand)
+  | { k: 'paper'; kind: 'fibre' | 'fold' | 'crumple' | 'halftone'; c?: Tone; a?: number }
+  | { k: 'scan' }
+  | ({ k: 'window'; shape: string; c: Tone; kind?: 'fibre' | 'crumple' } & Box)
+  | { k: 'burst'; x: number; y: number; r: number; n?: number; c: Tone; deep?: number }
+  | { k: 'rays'; x: number; y: number; r: number; n?: number; c: Tone; a?: number }
+  | ({ k: 'pen'; shape: PenShape; c: Tone; t?: number; rot?: number; flip?: boolean } & Box)
+  | { k: 'stamp'; x: number; y: number; r: number; c: Tone; s: string; rot?: number; ground?: Tone };
 
 export interface Recipe {
   key: string;
@@ -84,6 +97,8 @@ export interface Recipe {
   /** rt608: the same look on the wide sheet (1200×900), and its seal */
   wide: Layer[];
   sealWide: [number, number];
+  /** rt740: made for one day of the year — it says the day itself, so no seal or ornament is laid over it */
+  event?: boolean;
 }
 
 // ------------------------------------------------------------------ colour (pure)
@@ -139,11 +154,23 @@ export function inkOn(fill: string): string { return lumOf(fill) > 0.58 ? '#1B19
 const TILE_FACES: Face[] = ['display', 'soft', 'mono', 'display', 'softItalic'];
 const FACE: Record<Face, (px: number) => string> = {
   display: displayFont, soft: (px) => softFont(px), softItalic: (px) => softFont(px, true), fine: (px) => fineFont(px), fineItalic: (px) => fineFont(px, true),
-  body: (px) => bodyFont(px, 500), bodyBold: (px) => bodyFont(px, 700), mono: (px) => monoFont(px, true), hand: handFont,
+  body: (px) => bodyFont(px, 500), bodyBold: (px) => bodyFont(px, 700), mono: (px) => monoFont(px, true), hand: handFont, sign: signFont, brush: brushFont, swash: swashFont, marker: markerFont, grand: grandFont,
 };
+
+/** "Merry Christmas" in English; Vietnamese and French keep small letters but for the names. Pure. */
+export function greetingLine(occasion: Occasion, a: string, b: string): string {
+  const low = b.toLocaleLowerCase('vi'); const up = (x: string) => x.charAt(0).toLocaleUpperCase('vi') + x.slice(1);
+  if (b === OCCASION_LOOK[occasion].en[1]) return `${a} ${low.replace(/(^|[\s-])(\p{L})/gu, (_, sp: string, ch: string) => sp + ch.toLocaleUpperCase('vi'))}`;
+  return `${a} ${low.split(' ').map((x) => (/^(valentine|halloween|friday|noël|pâques|st-valentin)$/.test(x) ? up(x) : x)).join(' ')}`;
+}
 
 /** The words for a role. The booking line gets its arrow only where the recipe asks. Pure. */
 export function wordsFor(role: Role, w: ComposeWords): string {
+  if (role === 'greet' || role === 'event' || role === 'greeting') {
+    if (!isOccasion(w.occasion)) return '';
+    const [a, b] = sealWords(w.occasion, w.headline, w.lang);
+    return role === 'greet' ? a : role === 'event' ? b : greetingLine(w.occasion, a, b);
+  }
   return String((role === 'headline' ? w.headline : role === 'cta' ? w.sub : role === 'salon' ? w.salon : w.link) ?? '').trim();
 }
 
@@ -182,7 +209,7 @@ function turned(ctx: Ctx, cx: number, cy: number, deg: number | undefined, draw:
   ctx.save(); if (deg) { ctx.translate(cx, cy); ctx.rotate((deg * Math.PI) / 180); ctx.translate(-cx, -cy); } draw(); ctx.restore();
 }
 
-function drawPhoto(ctx: Ctx, l: Extract<Layer, { k: 'photo' }>, s: number, pics: Pic[], pal: Record<string, string>, focus?: [number, number]) {
+function drawPhoto(ctx: Ctx, l: Extract<Layer, { k: 'photo' }>, s: number, pics: Pic[], pal: Record<string, string>, focus?: [number, number], seed = 1) {
   const p = pics[photoIndex(l.i, pics.length)]; if (!p) return;
   const x = l.x * s; const y = l.y * s; const w = l.w * s; const h = l.h * s;
   turned(ctx, x + w / 2, y + h / 2, l.rot, () => {
@@ -200,9 +227,14 @@ function drawPhoto(ctx: Ctx, l: Extract<Layer, { k: 'photo' }>, s: number, pics:
       const b = l.border * s; ctx.fillStyle = colourOf(l.borderC ?? 'white', pal);
       shapePath(ctx, l.shape ?? 'rect', px - b, py - b, pw + b * 2, ph + b * 2, ((l.r ?? 0) + l.border) * s); ctx.fill();
     }
-    ctx.save(); shapePath(ctx, l.polaroid ? 'rect' : l.shape ?? 'rect', px, py, pw, ph, (l.r ?? 0) * s); ctx.clip();
+    const hand = l.cut || l.torn;
+    if (hand) { // rt741: a print cut out with scissors, or torn off — the white paper shows around it
+      const b = (l.edge ?? 0) * s; const edge = l.torn ? tornEdge(px - b, py - b, pw + b * 2, ph + b * 2, seed + l.torn, 11 * s) : cutEdge(px - b, py - b, pw + b * 2, ph + b * 2, seed + (l.cut ?? 0));
+      lay(ctx, s, () => poly(ctx, edge), '#FBF8F1');
+      ctx.save(); poly(ctx, l.torn ? tornEdge(px, py, pw, ph, seed + l.torn + 5, 7 * s) : b ? cutEdge(px, py, pw, ph, seed + 9, 0.004) : edge); ctx.clip();
+    } else { ctx.save(); shapePath(ctx, l.polaroid ? 'rect' : l.shape ?? 'rect', px, py, pw, ph, (l.r ?? 0) * s); ctx.clip(); }
     const lead = photoIndex(l.i, pics.length) === 0;
-    const r = coverRect(p.w, p.h, pw, ph, l.zoom ?? 1, lead ? focus?.[0] ?? 0.5 : 0.5, lead ? focus?.[1] ?? 0.5 : 0.5);
+    const r = coverRect(p.w, p.h, pw, ph, l.zoom ?? 1, lead ? focus?.[0] ?? 0.5 : 0.5, (lead ? focus?.[1] : undefined) ?? ((l.zoom ?? 1) > 1.25 ? 0.34 : 0.5)); // rt741: a close-up with no marked subject looks a little above the middle, where a face or the work is
     ctx.filter = `${l.blur ? `blur(${l.blur * s}px) ` : ''}contrast(1.05) saturate(1.07)${l.dim ? ` brightness(${1 - l.dim})` : ''}`;
     if (l.duo) ctx.filter = 'grayscale(1) contrast(1.25)';
     ctx.drawImage(p.el, px + r.x, py + r.y, r.dw, r.dh);
@@ -243,8 +275,53 @@ export function gridSafe<T extends Extract<Layer, { k: 'text' }>>(l: T): T {
   return { ...l, x: x0, w: x1 - x0 };
 }
 
-function drawText(ctx: Ctx, l: Extract<Layer, { k: 'text' }>, s: number, w: ComposeWords, pal: Record<string, string>) {
+/** rt741: capitals suit the faces drawn as capitals; the scripts and the serifs keep small letters. */
+/** a thin script gets a little more ink, so it still reads on a phone */
+const FAT: Partial<Record<Face, number>> = { brush: 0.02, fineItalic: 0.012, fine: 0.012 };
+const CAPS: ReadonlySet<Face> = new Set<Face>(['display', 'sign']);
+/** The shop's voice turns a lock-up's large word between faces that can all carry it (the everyday soft and fine ones are too light at that size). Pure. */
+export function lockFace(face: Face, voice?: string): Face { return voice === 'soft' ? 'swash' : voice === 'fine' ? 'grand' : voice === 'bold' ? 'sign' : face; }
+const lin = (v: number) => { const x = v / 255; return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; };
+const lumRgb = (c: readonly number[]) => 0.2126 * lin(c[0]) + 0.7152 * lin(c[1]) + 0.0722 * lin(c[2]);
+const ratio = (a: readonly number[], b: readonly number[]) => { const x = lumRgb(a); const y = lumRgb(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+/** rt741: an ink that still reads on this ground — itself when it does, else brought towards cream or near-black until it does. Pure. */
+export function legible(ink: string, ground: readonly number[], want: number): string {
+  if (!/^#[0-9a-f]{6}$/i.test(ink)) return ink;
+  const c = [1, 3, 5].map((i) => parseInt(ink.slice(i, i + 2), 16)); if (ratio(c, ground) >= want) return ink;
+  const light = [255, 248, 236]; const dark = [27, 20, 16]; const own = lumRgb(c) >= lumRgb(ground) ? light : dark; const to = ratio(own, ground) >= 2.3 ? own : own === light ? dark : light; let out = to; // cream stays cream on a strong colour
+  for (let t = 0.15; t < 1; t += 0.15) { const m = c.map((v, i) => Math.round(v + (to[i] - v) * t)); if (ratio(m, ground) >= want) { out = m; break; } }
+  return `#${out.map((v) => v.toString(16).padStart(2, '0')).join('')}`;
+}
+/** What lies on the page where type is about to be set, averaged; null when it cannot be read. */
+function groundUnder(ctx: Ctx, l: Box, s: number): number[] | null {
+  try {
+    const cv = (ctx as { canvas?: { width: number; height: number } }).canvas; if (!cv) return null;
+    const x = Math.max(0, Math.floor(l.x * s)); const y = Math.max(0, Math.floor(l.y * s)); const w = Math.min(cv.width - x, Math.ceil(l.w * s)); const h = Math.min(cv.height - y, Math.ceil(l.h * s)); if (w < 2 || h < 2) return null;
+    const d = ctx.getImageData(x, y, w, h).data; const sum = [0, 0, 0]; let n = 0;
+    for (let i = 0; i < d.length; i += 4 * 37) { sum[0] += d[i]; sum[1] += d[i + 1]; sum[2] += d[i + 2]; n += 1; }
+    return n ? sum.map((v) => v / n) : null;
+  } catch { return null; }
+}
+/** On a hand-made sheet every line of type is checked against what it really lies on, once the photos are down. */
+function onGround(ctx: Ctx, l: Extract<Layer, { k: 'text' }>, s: number, pal: Record<string, string>): Extract<Layer, { k: 'text' }> {
+  const g = groundUnder(ctx, l, s); if (!g) return l;
+  const fix = (c: Tone, want: number): Tone => { const hex = colourOf(c, pal); const out = legible(hex, g, want); return out === hex ? c : (out as Tone); };
+  return { ...l, c: fix(l.c, l.role === 'headline' ? 2.4 : 2.9), ...(l.lock ? { lock: { ...l.lock, c2: fix(l.lock.c2, 2.8) } } : {}) };
+}
+/** Vietnamese stacks two marks on a vowel: a brush or a marker holds that for a few words, not for a sentence. Pure. */
+export function viFace(face: Face, text: string, role: Role): Face {
+  if (!/[\u1EA0-\u1EF9ăâđêôơư]/i.test(text.normalize('NFC'))) return face;
+  return face === 'marker' ? 'hand' : face === 'brush' && role === 'headline' && text.length > 26 ? 'softItalic' : face;
+}
+function drawLock(ctx: Ctx, l: Extract<Layer, { k: 'text' }>, s: number, text: string, w: ComposeWords, pal: Record<string, string>, seed: number) {
+  const f2 = viFace(l.lock!.face2, text, l.role); const k = { ...l.lock!, face2: f2, small: f2 === l.lock!.face2 ? l.lock!.small : 0.44 }; const big = l.role === 'headline' ? lockFace(l.face, w.sig?.voice) : l.face; const make = scratch ?? ((a: number, b: number) => { const c = document.createElement('canvas'); c.width = a; c.height = b; return c; });
+  const x = l.x * s; const y = l.y * s; const bw = l.w * s; const bh = l.h * s;
+  turned(ctx, x + bw / 2, y + bh / 2, l.rot, () => setLock(ctx, make, text, x, y, bw, bh, l.max * s, { big: FACE[big], small: FACE[k.face2], bigCaps: k.caps ?? CAPS.has(big), smallCaps: k.caps2 ?? CAPS.has(k.face2), c: colourOf(l.c, pal), c2: colourOf(k.c2, pal), off: k.off ? colourOf(k.off, pal) : undefined, align: l.align ?? 'left', mark: k.mark, markC: k.markC ? colourOf(k.markC, pal) : undefined, worn: k.worn, smallScale: k.small, fatBig: FAT[big], fatSmall: FAT[k.face2] }, s, seed, l.valign ?? 'top'));
+}
+function drawText(ctx: Ctx, l: Extract<Layer, { k: 'text' }>, s: number, w: ComposeWords, pal: Record<string, string>, seed = 1) {
   let text = wordsFor(l.role, w); if (!text) return;
+  if (l.lock) return drawLock(ctx, l, s, text, w, pal, seed);
+  const vf = viFace(l.face, text, l.role); if (vf !== l.face) return drawText(ctx, { ...l, face: vf }, s, w, pal, seed);
   if (l.arrow) text = `${text} →`;
   if (l.cas === 'upper') text = text.toLocaleUpperCase('vi'); else if (l.cas === 'lower') text = text.toLocaleLowerCase('vi');
   const face = FACE[voicedFace(l.face, l.role, w.sig?.voice)]; const lh = l.lh ?? 1.08; const track = l.track ?? 0;
@@ -296,7 +373,7 @@ function drawText(ctx: Ctx, l: Extract<Layer, { k: 'text' }>, s: number, w: Comp
       }
       if (l.shadow) { ctx.shadowColor = 'rgba(0,0,0,.4)'; ctx.shadowBlur = f.px * 0.22; }
       if (l.outline) { ctx.lineWidth = l.outline * s; ctx.strokeStyle = ink; ctx.lineJoin = 'round'; ctx.strokeText(line, ax, base); }
-      else { ctx.fillStyle = ink; ctx.fillText(line, ax, base); }
+      else { ctx.fillStyle = ink; ctx.fillText(line, ax, base); if (l.face === 'brush') { ctx.lineWidth = f.px * 0.02; ctx.strokeStyle = ink; ctx.lineJoin = 'round'; ctx.strokeText(line, ax, base); } }
       ctx.shadowColor = 'transparent'; ctx.shadowBlur = 0;
     });
     setTrack(0);
@@ -418,6 +495,12 @@ export function sheetLayers(layers: readonly Layer[], h: number): Layer[] {
       case 'holes': return { ...l, y: r1(l.y * q), h: r1(l.h * q), n: Math.round(l.n * q) };
       case 'checker': case 'plaid': case 'sheet': case 'corners': return grow(l);
       case 'doodle': case 'tag': case 'stub': case 'blob': return keep(l);
+      // rt741: a large piece keeps its shape on a shorter page — smaller all round, not squashed
+      case 'art': case 'window': case 'pen':
+        if (l.k === 'art' && l.s === 'bubble') return grow(l); // it holds the headline, which keeps its width
+        return q < 1 && l.h > (l.k === 'window' ? 0 : 300) ? { ...l, x: r1(l.x + (l.w * (1 - q)) / 2), w: r1(l.w * q), y: r1(l.y * q), h: r1(l.h * q) } : keep(l);
+      case 'stamp': case 'burst': case 'rays': return { ...l, y: r1(l.y * q), r: q < 1 ? r1(l.r * (l.k === 'rays' ? 1 : 0.5 + q / 2)) : l.r };
+      case 'paper': case 'scan': return l;
       default: return { ...l, y: r1(l.y * q) };
     }
   });
@@ -425,6 +508,7 @@ export function sheetLayers(layers: readonly Layer[], h: number): Layer[] {
 
 /** rt720: does this look fill a tall page — a wide photo running off its top or foot? One set on plain ground would stand lost in it, and that post shows four squares instead. Pure. */
 export function fillsLead(r: Recipe): boolean {
+  if (r.layers.some((l) => l.k === 'window')) return false; // a hole in a card is a picture of its own size
   return r.layers.some((l) => l.k === 'photo' && !l.polaroid && !l.border && !l.rot && (!l.shape || l.shape === 'rect') && l.w >= SHEET.w * 0.5 && (l.y <= 1 || l.y + l.h >= SHEET.h - 1) && l.h >= SHEET.h * 0.5);
 }
 
@@ -432,7 +516,7 @@ export function fillsLead(r: Recipe): boolean {
 export function leadLayers(layers: readonly Layer[]): Layer[] {
   const off = (LEAD_SHEET.h - LEAD_SHEET.inner) / 2; const end = LEAD_SHEET.inner - 1;
   return sheetLayers(layers, LEAD_SHEET.inner).map((l): Layer => {
-    if (l.k === 'fill' || l.k === 'grain') return l;
+    if (l.k === 'fill' || l.k === 'grain' || l.k === 'paper' || l.k === 'scan') return l;
     if (l.k === 'scrim') return l.side === 'left' ? l : { ...l, size: l.size + off };
     if (l.k === 'holes') { const top = l.y <= 40; const bottom = l.y + l.h >= end - 40; const h = l.h + (top ? off : 0) + (bottom ? off : 0); return { ...l, y: top ? l.y : l.y + off, h, n: Math.round((l.n * h) / l.h) }; }
     if ((l.k === 'photo' && !l.polaroid && !l.border && (!l.shape || l.shape === 'rect') && !l.rot) || (l.k === 'rect' && !l.stroke && !l.rot && !l.r) || l.k === 'checker' || l.k === 'plaid' || l.k === 'sheet') {
@@ -452,12 +536,16 @@ export function drawRecipe(ctx: Ctx, W: number, H: number, recipe: Recipe, pics:
   const wide = shape === 'wide'; const layers = wide ? recipe.wide : shape === 'square' ? sheetLayers(recipe.layers, SQUARE_SHEET.h) : shape === 'lead' ? leadLayers(recipe.layers) : recipe.layers;
   const s = W / (wide ? WIDE_SHEET.w : SHEET.w); const pal = paletteOf(occasionAccent(words.occasion, words.accent), pics[0] ? averageOf(pics[0]) : null, words.sig?.paper);
   ctx.save(); ctx.textBaseline = 'alphabetic'; ctx.textAlign = 'left';
-  for (const l of layers) {
+  const post = seedOf(`${words.headline}|${words.salon}`) % 9973; const make = scratch ?? ((a: number, b: number) => { const c = document.createElement('canvas'); c.width = a; c.height = b; return c; });
+  const made = layers.some((l) => l.k === 'scan');
+  for (const [at, l] of layers.entries()) {
+    const seed = post + at * 31;
     if (l.k === 'fill') { ctx.fillStyle = colourOf(l.c, pal); ctx.fillRect(0, 0, W, H); }
     else if (l.k === 'grain') grain(ctx, W, H, l.a ?? 0.05);
-    else if (l.k === 'photo') drawPhoto(ctx, l, s, pics, pal, words.focus);
+    else if (l.k === 'photo') drawPhoto(ctx, l, s, pics, pal, words.focus, seed);
     else if (l.k === 'rect') {
       turned(ctx, (l.x + l.w / 2) * s, (l.y + l.h / 2) * s, l.rot, () => {
+        if (l.cut || l.torn) { const e = l.torn ? tornEdge(l.x * s, l.y * s, l.w * s, l.h * s, seed + l.torn, 11 * s) : cutEdge(l.x * s, l.y * s, l.w * s, l.h * s, seed + (l.cut ?? 0)); if (l.torn) lay(ctx, s, () => poly(ctx, tornEdge(l.x * s - 5 * s, l.y * s - 5 * s, l.w * s + 10 * s, l.h * s + 10 * s, seed + l.torn! + 3, 12 * s)), '#FFFDF6'); if (l.torn) { ctx.fillStyle = colourOf(l.c, pal); poly(ctx, e); ctx.fill(); } else lay(ctx, s, () => poly(ctx, e), colourOf(l.c, pal)); ctx.save(); poly(ctx, e); ctx.clip(); drawPaper(ctx, 'fibre', l.x * s, l.y * s, l.w * s, l.h * s, s, seed, '#000', 0.8); ctx.restore(); return; }
         ctx.globalAlpha = l.a ?? 1; shapePath(ctx, l.r ? 'round' : 'rect', l.x * s, l.y * s, l.w * s, l.h * s, (l.r ?? 0) * s);
         if (l.stroke) { ctx.lineWidth = l.stroke * s; ctx.strokeStyle = colourOf(l.c, pal); ctx.stroke(); }
         else { if (l.shadow) { ctx.shadowColor = 'rgba(0,0,0,.3)'; ctx.shadowBlur = 26 * s; ctx.shadowOffsetY = 10 * s; } ctx.fillStyle = colourOf(l.c, pal); ctx.fill(); ctx.shadowColor = 'transparent'; ctx.shadowBlur = 0; ctx.shadowOffsetY = 0; }
@@ -469,7 +557,15 @@ export function drawRecipe(ctx: Ctx, W: number, H: number, recipe: Recipe, pics:
       const g = l.side === 'bottom' ? ctx.createLinearGradient(0, H - z, 0, H) : l.side === 'top' ? ctx.createLinearGradient(0, z, 0, 0) : ctx.createLinearGradient(z, 0, 0, 0);
       g.addColorStop(0, 'rgba(14,10,8,0)'); g.addColorStop(1, `rgba(14,10,8,${a})`); ctx.fillStyle = g;
       if (l.side === 'bottom') ctx.fillRect(0, H - z, W, z); else if (l.side === 'top') ctx.fillRect(0, 0, W, z); else ctx.fillRect(0, 0, z, H);
-    } else if (l.k === 'text') drawText(ctx, wide ? l : gridSafe(l), s, words, pal);
+    } else if (l.k === 'text') { const t = wide ? l : gridSafe(l); drawText(ctx, made ? onGround(ctx, t, s, pal) : t, s, words, pal, seed); }
+    else if (l.k === 'tape' && l.hand) drawTape(ctx, l.x * s, l.y * s, l.w * s, colourOf(l.c ?? '#EBDCAF', pal), s, seed, (l.rot ?? 0) + ((seed % 7) - 3) * 0.6);
+    else if (l.k === 'paper') drawPaper(ctx, l.kind, 0, 0, W, H, s, seed, colourOf(l.c ?? 'ink', pal), l.a ?? 1);
+    else if (l.k === 'scan') drawScan(ctx, W, H, s, seed);
+    else if (l.k === 'window') drawWindow(ctx, make, W, H, { x: l.x * s, y: l.y * s, w: l.w * s, h: l.h * s }, l.shape, colourOf(l.c, pal), s, seed, l.kind);
+    else if (l.k === 'burst') drawBurst(ctx, l.x * s, l.y * s, l.r * s, l.n ?? 18, colourOf(l.c, pal), s, seed, l.deep);
+    else if (l.k === 'rays') drawRays(ctx, l.x * s, l.y * s, l.r * s, l.n ?? 16, colourOf(l.c, pal), seed, l.a);
+    else if (l.k === 'pen') drawPen(ctx, l.shape, l.x * s, l.y * s, l.w * s, l.h * s, colourOf(l.c, pal), (l.t ?? 8) * s, seed, { turn: (l.rot ?? 0) + ((seed % 5) - 2) * 0.5, flip: l.flip });
+    else if (l.k === 'stamp') drawStamp(ctx, make, words.salon, l.s, l.x * s, l.y * s, l.r * s, colourOf(l.c, pal), s, seed, FACE.bodyBold, l.rot ?? -10, l.ground ? colourOf(l.ground, pal) : undefined);
     else if (l.k === 'tape') {
       const w = l.w * s; const h = w * 0.3;
       turned(ctx, l.x * s, l.y * s, l.rot, () => { ctx.globalAlpha = 0.82; ctx.fillStyle = colourOf(l.c ?? '#F3E7C2', pal); ctx.fillRect(l.x * s - w / 2, l.y * s - h / 2, w, h); ctx.globalAlpha = 0.16; ctx.fillStyle = '#000'; ctx.fillRect(l.x * s - w / 2, l.y * s - h / 2, w * 0.04, h); ctx.fillRect(l.x * s + w * 0.46, l.y * s - h / 2, w * 0.04, h); });
@@ -500,11 +596,13 @@ export function drawRecipe(ctx: Ctx, W: number, H: number, recipe: Recipe, pics:
       const w = l.w * s; const n = 36; const q = w / n; ctx.fillStyle = colourOf(l.c, pal); ctx.beginPath(); ctx.moveTo(l.x * s, l.y * s);
       for (let i = 0; i < n; i += 1) { ctx.lineTo(l.x * s + q * (i + 0.5), l.y * s - q * 0.6); ctx.lineTo(l.x * s + q * (i + 1), l.y * s); }
       ctx.closePath(); ctx.fill();
-    } else drawCraft(ctx, l, s, W, H, pal);
+    } else if (l.k === 'art' && l.ink) printArt(ctx, make, l.s, l.x * s, l.y * s, l.w * s, l.h * s, [colourOf(l.c, pal), colourOf(l.c2 ?? l.c, pal), colourOf(l.c3 ?? 'cream', pal)], { turn: (l.rot ?? 0) + ((seed % 5) - 2) * 0.7, flip: l.flip, seed, s, lift: l.shadow });
+    else if (l.k === 'art') drawArt(ctx, l.s, l.x * s, l.y * s, l.w * s, l.h * s, [colourOf(l.c, pal), colourOf(l.c2 ?? l.c, pal), colourOf(l.c3 ?? 'cream', pal)], { turn: l.rot, flip: l.flip, shadow: l.shadow ? 16 * s : 0 });
+    else drawCraft(ctx, l, s, W, H, pal);
     ctx.globalAlpha = 1;
   }
   ctx.restore();
-  drawOccasion(ctx, W, H, words.occasion, { compose: 'recipe', shape: wide ? 'wide' : 'feed', headline: words.headline, lang: words.lang, spot: wide ? recipe.sealWide : shape === 'lead' ? [recipe.seal[0], 0.125 + recipe.seal[1] * 0.75] : recipe.seal });
+  if (!recipe.event) drawOccasion(ctx, W, H, words.occasion, { compose: 'recipe', shape: wide ? 'wide' : 'feed', headline: words.headline, lang: words.lang, spot: wide ? recipe.sealWide : shape === 'lead' ? [recipe.seal[0], 0.125 + recipe.seal[1] * 0.75] : recipe.seal });
 }
 
 /** The cover drawn from a recipe: 1080×1350 JPEG. */

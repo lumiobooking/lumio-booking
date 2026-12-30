@@ -112,7 +112,7 @@ const LIB = path.join(__dirname, '..', '..', 'dist', 'design-lib'); const FONTS 
 let canvasHere = false; try { require.resolve('@napi-rs/canvas'); canvasHere = fs.existsSync(path.join(LIB, 'design-recipe.js')); } catch { canvasHere = false; }
 (canvasHere ? describe : describe.skip)('rt612 a real drawing', () => {
   it('every font file the drawer registers is in the repo', () => {
-    expect(fs.readdirSync(FONTS).filter((f) => f.endsWith('.woff2'))).toHaveLength(20);
+    expect(fs.readdirSync(FONTS).filter((f) => f.endsWith('.woff2'))).toHaveLength(30);
   });
   it('draws a feed sheet and a wide sheet as JPEGs of the right size', async () => {
     const logs: string[] = [];

@@ -22,10 +22,10 @@ const FALLBACK_SERIF = "Georgia, 'Times New Roman', serif";
 const FALLBACK_DISPLAY = "Impact, 'Arial Narrow', 'Segoe UI', sans-serif";
 const FALLBACK_MONO = "'Courier New', ui-monospace, monospace";
 const FALLBACK_HAND = "'Segoe Print', 'Bradley Hand', cursive";
-let fonts = { sans: FALLBACK_SANS, serif: FALLBACK_SERIF, display: FALLBACK_DISPLAY, soft: FALLBACK_SERIF, fine: FALLBACK_SERIF, mono: FALLBACK_MONO, hand: FALLBACK_HAND };
+let fonts = { sans: FALLBACK_SANS, serif: FALLBACK_SERIF, display: FALLBACK_DISPLAY, soft: FALLBACK_SERIF, fine: FALLBACK_SERIF, mono: FALLBACK_MONO, hand: FALLBACK_HAND, sign: FALLBACK_DISPLAY, brush: FALLBACK_HAND, swash: FALLBACK_SERIF, marker: FALLBACK_HAND, grand: FALLBACK_SERIF };
 
 /** The page hands over the families next/font loaded (their real, hashed names). */
-export function setDesignFonts(f: { sans?: string; serif?: string; display?: string; soft?: string; fine?: string; mono?: string; hand?: string }) {
+export function setDesignFonts(f: { sans?: string; serif?: string; display?: string; soft?: string; fine?: string; mono?: string; hand?: string; sign?: string; brush?: string; swash?: string; marker?: string; grand?: string }) {
   fonts = {
     sans: f.sans ? `${f.sans}, ${FALLBACK_SANS}` : fonts.sans, serif: f.serif ? `${f.serif}, ${FALLBACK_SERIF}` : fonts.serif,
     // rt592: the faces of the composed designs — a condensed poster face, a soft serif, a fine serif, a typewriter
@@ -33,6 +33,9 @@ export function setDesignFonts(f: { sans?: string; serif?: string; display?: str
     fine: f.fine ? `${f.fine}, ${FALLBACK_SERIF}` : fonts.fine, mono: f.mono ? `${f.mono}, ${FALLBACK_MONO}` : fonts.mono,
     // rt607: a handwriting face, for the notes and captions of the recipe designs
     hand: f.hand ? `${f.hand}, ${FALLBACK_HAND}` : fonts.hand,
+    // rt741: the faces of the hand-made sheets — a sign painter's capitals, a brush script, a swashed italic, a marker, a tall display serif
+    sign: f.sign ? `${f.sign}, ${FALLBACK_DISPLAY}` : fonts.sign, brush: f.brush ? `${f.brush}, ${FALLBACK_HAND}` : fonts.brush, swash: f.swash ? `${f.swash}, ${FALLBACK_SERIF}` : fonts.swash,
+    marker: f.marker ? `${f.marker}, ${FALLBACK_HAND}` : fonts.marker, grand: f.grand ? `${f.grand}, ${FALLBACK_SERIF}` : fonts.grand,
   };
 }
 
@@ -47,6 +50,11 @@ export function softFont(px: number, italic = false): string { return italic && 
 export function fineFont(px: number, italic = false): string { return italic && faces.fineItalic ? `400 ${px}px ${faces.fineItalic}, ${FALLBACK_SERIF}` : `${italic ? 'italic ' : ''}400 ${px}px ${fonts.fine}`; }
 export function monoFont(px: number, bold = false): string { return bold && faces.monoBold ? `700 ${px}px ${faces.monoBold}, ${FALLBACK_MONO}` : `${bold ? 700 : 400} ${px}px ${fonts.mono}`; }
 export function handFont(px: number): string { return `400 ${px}px ${fonts.hand}`; }
+export function signFont(px: number): string { return `900 ${px}px ${fonts.sign}`; }
+export function brushFont(px: number): string { return `400 ${px}px ${fonts.brush}`; }
+export function swashFont(px: number): string { return `800 ${px}px ${fonts.swash}`; }
+export function markerFont(px: number): string { return `400 ${px}px ${fonts.marker}`; }
+export function grandFont(px: number): string { return `400 ${px}px ${fonts.grand}`; }
 
 /** Wait (briefly) for the faces a canvas needs; a canvas draws in a fallback face if they are not loaded yet. */
 export async function fontsReady(): Promise<void> {
@@ -56,6 +64,7 @@ export async function fontsReady(): Promise<void> {
     Promise.all([
       probe(fonts.hand, 400), probe(fonts.sans, 700), probe(fonts.sans, 500), probe(fonts.serif, 700),
       probe(fonts.display, 400), probe(fonts.soft, 400), probe(fonts.fine, 400), probe(fonts.mono, 400), probe(fonts.mono, 700),
+      probe(fonts.sign, 900), probe(fonts.brush, 400), probe(fonts.swash, 800), probe(fonts.marker, 400), probe(fonts.grand, 400),
       document.fonts.load(`italic 400 48px ${fonts.soft}`, 'ĐẶT ặ').catch(() => undefined),
       document.fonts.load(`italic 400 48px ${fonts.fine}`, 'ĐẶT ặ').catch(() => undefined),
     ]),

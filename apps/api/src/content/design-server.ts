@@ -70,6 +70,12 @@ const FACES: [string, string[]][] = [
   ['LumioHand', ['patrick-hand-latin-400-normal', 'patrick-hand-vietnamese-400-normal']],
   ['LumioSans', ['be-vietnam-pro-latin-500-normal', 'be-vietnam-pro-vietnamese-500-normal']],
   ['LumioSansBold', ['be-vietnam-pro-latin-700-normal', 'be-vietnam-pro-vietnamese-700-normal']],
+  // rt741: the hand-made sheets
+  ['LumioSign', ['phudu-latin-900-normal', 'phudu-vietnamese-900-normal']],
+  ['LumioBrush', ['water-brush-latin-400-normal', 'water-brush-vietnamese-400-normal']],
+  ['LumioSwash', ['sansita-swashed-latin-800-normal', 'sansita-swashed-vietnamese-800-normal']],
+  ['LumioMarker', ['sedgwick-ave-display-latin-400-normal', 'sedgwick-ave-display-vietnamese-400-normal']],
+  ['LumioGrand', ['yeseva-one-latin-400-normal', 'yeseva-one-vietnamese-400-normal']],
 ];
 
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-var-requires */
@@ -92,7 +98,7 @@ export function loadDrawer(log: (m: string) => void = () => undefined, dirs: { l
     const draw: any = require(path.join(lib, 'design-draw.js'));
     const recipe: any = require(path.join(lib, 'design-recipe.js'));
     const recipes: any = require(path.join(lib, 'design-recipes.js'));
-    draw.setDesignFonts({ sans: 'LumioSans', serif: 'LumioSoft', display: 'LumioDisplay', soft: 'LumioSoft', fine: 'LumioFine', mono: 'LumioMono', hand: 'LumioHand' });
+    draw.setDesignFonts({ sans: 'LumioSans', serif: 'LumioSoft', display: 'LumioDisplay', soft: 'LumioSoft', fine: 'LumioFine', mono: 'LumioMono', hand: 'LumioHand', sign: 'LumioSign', brush: 'LumioBrush', swash: 'LumioSwash', marker: 'LumioMarker', grand: 'LumioGrand' });
     draw.setDesignFaces({ softItalic: 'LumioSoftItalic', fineItalic: 'LumioFineItalic', sansBold: 'LumioSansBold', monoBold: 'LumioMonoBold' });
     recipe.setScratchCanvas((w: number, h: number) => canvas.createCanvas(w, h));
     const wide: any = fs.existsSync(path.join(lib, 'design-wide.js')) ? require(path.join(lib, 'design-wide.js')) : null;

@@ -8,6 +8,7 @@
  * if the two drift apart.
  */
 import { freshLooks, shopWardrobe } from './shop-signature';
+import { TOPIC_AIRY, TOPIC_TALL, topicLooks } from './design-topics';
 
 export interface RecipeRef { key: string; name: string; min: number }
 
@@ -110,9 +111,9 @@ export const RECIPES_BY_TRADE: Record<string, RecipeRef[]> = {
  * room to breathe; as one small tile among several the picture is lost in the middle. So they are offered only to a
  * post of ONE picture. The list is measured, not chosen: a test compares it with the drawings (look-fill.ts).
  */
-export const AIRY = new Set('arch-deep craft-shade-dabs craft-appointment craft-sticky-notes craft-film-ring craft-notebook craft-typed-letter craft-paper-cut craft-specimen craft-calendar pro-gallery-mat pro-poster-rule pro-pill-column pro-block-overlap pro-moon pro-triple-arch pro-quiet-column pro-pebbles pro-two-ink-arch pro-menu-card pro-postcard pro-shelf pro-morning-paper pro-cup-rings pro-top-bar pro-side-panel pro-two-circles pro-fine-grid pro-accent-frame'.split(' '));
+export const AIRY = new Set([...'arch-deep craft-shade-dabs craft-appointment craft-sticky-notes craft-film-ring craft-notebook craft-typed-letter craft-paper-cut craft-specimen craft-calendar pro-gallery-mat pro-poster-rule pro-pill-column pro-block-overlap pro-moon pro-triple-arch pro-quiet-column pro-pebbles pro-two-ink-arch pro-menu-card pro-postcard pro-shelf pro-morning-paper pro-cup-rings pro-top-bar pro-side-panel pro-two-circles pro-fine-grid pro-accent-frame'.split(' '), ...TOPIC_AIRY]);
 /** rt721: looks with a photo that fills the tall cover of a three-picture post (web lib `fillsLead`). */
-export const TALL = new Set('mag-cover zigzag-band side-rail note-card corner-block ticket outline-type thin-frame soft-split calm-band paper-slip sticker-type craft-torn-edge craft-brush-swipe craft-pinned-note craft-paper-ticket pro-caption-rail pro-horizon pro-inset-frame pro-heat-split pro-round-badge pro-bottom-card'.split(' '));
+export const TALL = new Set([...'mag-cover zigzag-band side-rail note-card corner-block ticket outline-type thin-frame soft-split calm-band paper-slip sticker-type craft-torn-edge craft-brush-swipe craft-pinned-note craft-paper-ticket pro-caption-rail pro-horizon pro-inset-frame pro-heat-split pro-round-badge pro-bottom-card'.split(' '), ...TOPIC_TALL]);
 /** rt721: looks whose card stands over the middle of the photo, so the nails or the dish cannot be seen: offered to no post (measured too: `subjectHidden`). */
 export const HIDES = new Set(['craft-pinned-note']);
 /** Does this look hold up in a post of this many pictures? Pure. */
@@ -125,7 +126,13 @@ export function suitsCount(key: string, pictures: number): boolean { return !HID
  * A look that needs more photos than the post has is left out, and so is one that would look small or be cut in a
  * post of this many `pictures` (rt721; when none is given, three photos go to Facebook as four squares). Pure.
  */
-export function recipesFor(tradeKey: string | null | undefined, photos: number, index = 0, shop?: { id: string; looks?: readonly string[] } | null, pictures: number = photos === 3 ? 4 : photos): RecipeRef[] {
+export function recipesFor(tradeKey: string | null | undefined, photos: number, index = 0, shop?: { id: string; looks?: readonly string[] } | null, pictures: number = photos === 3 ? 4 : photos, /** rt740: what the post is for (design-topics purposeOf) */ purpose: string | null = null): RecipeRef[] {
+  const general = generalLooks(tradeKey, photos, index, shop, pictures);
+  // the sheets made for this day or subject lead; one of the trade's own looks stays among the three, so there is always another manner to choose
+  const made = topicLooks(tradeKey, purpose, { suits: (k) => suitsCount(k, pictures), photos, turn: index, shop }).slice(0, 2);
+  return made.length ? [...made, ...general].slice(0, 3) : general;
+}
+function generalLooks(tradeKey: string | null | undefined, photos: number, index: number, shop: { id: string; looks?: readonly string[] } | null | undefined, pictures: number): RecipeRef[] {
   // rt610: a trade we have no wardrobe for wears the clean one, as it wears the service compositions
   const ok = (RECIPES_BY_TRADE[String(tradeKey ?? '').toUpperCase()] ?? CLEAN_ALL).filter((r) => photos >= r.min && suitsCount(r.key, pictures));
   if (ok.length < 3) return [];

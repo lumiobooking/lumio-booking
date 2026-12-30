@@ -108,20 +108,23 @@ export class ShopStartService {
     return { all: boss && !team, team, marketing: boss || capsFor(levelOf(me?.supportLevel ?? null), me?.supportCaps ?? null).includes('marketing' as never) };
   }
 
-  /** Working shops of my team nobody has started, newest first. Names only. */
-  async waiting(user: AuthenticatedUser): Promise<{ items: { id: string; name: string; since: string }[] }> {
+  /** rt747: my team's shops, and those no team has yet — a new shop is usually not given to a team when it has to be started. */
+  private seen(me: { all: boolean; team: string | null }): Row { return me.all ? {} : { OR: [...(me.team ? [{ supportTeam: me.team }] : []), { supportTeam: null }, { supportTeam: '' }] }; }
+
+  /** Working shops of my team (and of none) nobody has started, newest first. Names only. */
+  async waiting(user: AuthenticatedUser): Promise<{ items: { id: string; name: string; since: string; unassigned: boolean }[] }> {
     const me = await this.staff(user); if (!me.marketing) return { items: [] };
-    const shops: Row[] = await this.db.tenant.findMany({ where: { deletedAt: null, status: 'ACTIVE', ...(me.all ? {} : { supportTeam: me.team }) }, select: { id: true, name: true, createdAt: true }, orderBy: { createdAt: 'desc' }, take: 2000 });
+    const shops: Row[] = await this.db.tenant.findMany({ where: { deletedAt: null, status: 'ACTIVE', ...this.seen(me) }, select: { id: true, name: true, createdAt: true, supportTeam: true }, orderBy: { createdAt: 'desc' }, take: 2000 });
     if (!shops.length) return { items: [] };
     const rows: Row[] = await this.db.setting.findMany({ where: { tenantId: { in: shops.map((s) => s.id) }, OR: [{ key: { in: [START_KEY] } }, { key: { startsWith: `${PLAN_SHEET_KEY}:` } }] }, select: { tenantId: true }, distinct: ['tenantId'] });
     const autos: Row[] = await this.db.setting.findMany({ where: { tenantId: { in: shops.map((s) => s.id) }, key: AUTOPILOT_KEY }, select: { tenantId: true, value: true } });
     const known = new Set([...rows.map((r) => r.tenantId), ...autos.filter((a) => cleanSettings(a.value).mode !== 'off').map((a) => a.tenantId)]);
-    return { items: shops.filter((s) => !known.has(s.id)).map((s) => ({ id: s.id, name: s.name, since: new Date(s.createdAt).toISOString() })) };
+    return { items: shops.filter((s) => !known.has(s.id)).map((s) => ({ id: s.id, name: s.name, since: new Date(s.createdAt).toISOString(), unassigned: !cleanTeam(s.supportTeam) })) };
   }
 
   async setOffFor(user: AuthenticatedUser, tenantId: string): Promise<{ ok: true }> {
     const me = await this.staff(user); if (!me.marketing) throw new ForbiddenException('Tài khoản này không có quyền marketing.');
-    const t: Row = await this.db.tenant.findFirst({ where: { id: tenantId, deletedAt: null, ...(me.all ? {} : { supportTeam: me.team }) }, select: { id: true } });
+    const t: Row = await this.db.tenant.findFirst({ where: { id: tenantId, deletedAt: null, ...this.seen(me) }, select: { id: true } });
     if (!t) throw new NotFoundException('Không tìm thấy tiệm.');
     return this.mark(t.id, true, user);
   }

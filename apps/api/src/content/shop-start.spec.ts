@@ -24,9 +24,9 @@ describe('rt746 what a shop needs before it starts', () => {
 });
 
 describe('rt746 the button', () => {
-  const world = (o: { settings?: R[]; gate?: R; packageSet?: boolean; added?: number; fail?: boolean; team?: string | null; level?: string } = {}) => {
+  const world = (o: { settings?: R[]; gate?: R; packageSet?: boolean; added?: number; fail?: boolean; loose?: boolean; team?: string | null; level?: string } = {}) => {
     const settings: R[] = o.settings ?? []; const reads: R[] = [];
-    const shops: R[] = ['A', 'B', 'C'].map((id) => ({ id, name: `Shop ${id}`, status: id === 'C' ? 'PENDING' : 'ACTIVE', timezone: 'UTC', branding: {}, createdAt: new Date(), supportTeam: id === 'B' ? 'T2' : 'T1' }));
+    const shops: R[] = [...(o.loose ? ['A', 'B', 'C', 'D'] : ['A', 'B', 'C'])].map((id) => ({ id, name: `Shop ${id}`, status: id === 'C' ? 'PENDING' : 'ACTIVE', timezone: 'UTC', branding: {}, createdAt: new Date(), supportTeam: id === 'B' ? 'T2' : id === 'D' ? null : 'T1' }));
     const bykey = (w: R) => settings.find((s) => s.tenantId === w.tenantId_key.tenantId && s.key === w.tenantId_key.key) ?? null;
     const db = {
       setting: {
@@ -37,8 +37,8 @@ describe('rt746 the button', () => {
         upsert: async ({ create }: R) => { settings.push(create); return create; },
         deleteMany: async ({ where }: R) => { const i = settings.findIndex((s) => s.tenantId === where.tenantId && s.key === where.key); if (i >= 0) settings.splice(i, 1); return { count: 1 }; },
       },
-      tenant: { findUnique: async ({ where }: R) => shops.find((s) => s.id === where.id) ?? null, findFirst: async ({ where }: R) => shops.find((s) => s.id === where.id && (!('supportTeam' in where) || s.supportTeam === where.supportTeam)) ?? null,
-        findMany: async ({ where }: R) => shops.filter((s) => s.status === where.status && (!('supportTeam' in where) || s.supportTeam === where.supportTeam)) },
+      tenant: { findUnique: async ({ where }: R) => shops.find((s) => s.id === where.id) ?? null, findFirst: async ({ where }: R) => shops.find((s) => s.id === where.id && (!where.OR || where.OR.some((x: R) => x.supportTeam === s.supportTeam))) ?? null,
+        findMany: async ({ where }: R) => shops.filter((s) => s.status === where.status && (!where.OR || where.OR.some((x: R) => x.supportTeam === s.supportTeam))) },
       autopilotAsset: { count: async ({ where }: R) => { reads.push(where); return 0; } },
       user: { findUnique: async () => ({ supportTeam: o.team ?? null, supportLevel: o.level ?? 'full', supportCaps: null }) },
     };
@@ -77,5 +77,9 @@ describe('rt746 the button', () => {
     expect((await world().svc.waiting({ ...team('A'), tenantId: null } as never)).items.map((x) => x.id)).toEqual(['A', 'B']);
     const w = world({ team: 'T1' }); expect((await w.svc.waiting(support)).items.map((x) => x.id)).toEqual(['A']); await expect(w.svc.setOffFor(support, 'B')).rejects.toThrow(); await w.svc.setOffFor(support, 'A'); expect((await w.svc.waiting(support)).items).toEqual([]);
     await expect(w.svc.begin(team('A'), { week })).rejects.toThrow('không làm content'); await w.svc.setOff(team('A'), false); expect((await w.svc.view(team('A'))).state).toBe('new');
+  });
+  it('rt747 a shop no team has yet is seen by every team, another team\'s never', async () => {
+    const w = world({ team: 'T1', loose: true }); const support: any = { userId: 's', email: 's@lumio', role: 'SUPPORT' }; // eslint-disable-line @typescript-eslint/no-explicit-any
+    expect((await w.svc.waiting(support)).items.map((x) => [x.id, x.unassigned])).toEqual([['A', false], ['D', true]]); expect((await world({ team: null, loose: true }).svc.waiting(support)).items.map((x) => x.id)).toEqual(['D']);
   });
 });

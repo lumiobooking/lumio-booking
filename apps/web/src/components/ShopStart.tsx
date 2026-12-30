@@ -98,7 +98,7 @@ export function ShopStart({ token, vi, onStarted, onOpenPlan }: { token: string 
     })} />;
 }
 
-export interface WaitingShop { id: string; name: string; since: string }
+export interface WaitingShop { id: string; name: string; since: string; unassigned?: boolean }
 /** On the agency page: shops nobody has started. Nothing waiting → nothing drawn. */
 export function ShopsToStart({ token, onOpen }: { token: string | null; onOpen: (s: WaitingShop) => void }) {
   const [items, setItems] = useState<WaitingShop[]>([]); const [all, setAll] = useState(false); const [busy, setBusy] = useState<string | null>(null); const [error, setError] = useState<string | null>(null);
@@ -115,7 +115,7 @@ export function ShopsToStart({ token, onOpen }: { token: string | null; onOpen: 
       </div>
       {shown.map((s) => (
         <div key={s.id} style={{ display: 'flex', flexWrap: 'wrap', gap: '4px 12px', alignItems: 'center', paddingTop: 6, borderTop: '1px solid var(--line)' }}>
-          <span style={{ flex: '1 1 200px', minWidth: 0, fontSize: 14, color: 'var(--ce2e8f0)' }}><b style={{ fontWeight: 600 }}>{s.name}</b> <span style={{ fontSize: 13, color: 'var(--c94a3b8)' }}>tạo ngày {new Date(s.since).toLocaleDateString('vi-VN')}</span></span>
+          <span style={{ flex: '1 1 200px', minWidth: 0, fontSize: 14, color: 'var(--ce2e8f0)' }}><b style={{ fontWeight: 600 }}>{s.name}</b> <span style={{ fontSize: 13, color: 'var(--c94a3b8)' }}>tạo ngày {new Date(s.since).toLocaleDateString('vi-VN')}{s.unassigned ? ' · chưa giao nhóm' : ''}</span></span>
           <button type="button" disabled={busy === s.id} onClick={() => void off(s)} style={{ ...btn, padding: '0 6px', border: 'none', background: 'none', color: 'var(--c94a3b8)', fontSize: 13 }}>Không làm content</button>
           <button type="button" onClick={() => onOpen(s)} style={{ ...btn, border: '1px solid #4f46e5', background: '#4f46e5', color: '#fff', fontSize: 13 }}>Mở để bắt đầu</button>
         </div>

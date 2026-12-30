@@ -2,6 +2,7 @@ import { Controller, Get } from '@nestjs/common';
 import { timingReport } from './request-timing';
 import { PrismaService } from '../prisma/prisma.service';
 import { Public } from '../auth/decorators/public.decorator';
+import { storeReport } from '../uploads/store-link';
 import { aiHealthReport, sharedAiHealth } from '../messenger/ai-health';
 
 // Health check must be reachable WITHOUT authentication so platform probes
@@ -132,6 +133,8 @@ export class HealthController {
        * body (it can quote a customer's message). See messenger/ai-health.
        */
       ai: aiHealthReport(sharedAiHealth(), Boolean(process.env.ANTHROPIC_API_KEY)),
+      // rt742: is the media host taking files — the kind of failure, never its address
+      storage: storeReport(),
       startedAt: START_TIME,
       // rt222: which routes were slow in the last 10 minutes, and whether the process itself stalled.
       perf: timingReport(),

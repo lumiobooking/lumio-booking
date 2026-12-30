@@ -9,6 +9,7 @@ import { EXT_BY_MIME, resolveMime } from './media-mime';
 import { driveFileIdFrom, drivePublicDownloadUrl, importCheck, jobView, type ImportJob } from './drive-import';
 import { PROBE_PNG, probeName } from './storage-probe';
 import { Transform } from 'stream';
+import { StoreError, onStore } from './store-link';
 import { createHash } from 'crypto';
 import { MediaGuardService, type GuardCtx } from './media-guard.service';
 import type { MediaGuard } from './media-guard';
@@ -70,6 +71,20 @@ export class UploadsService {
     } catch (e) {
       this.log.warn(`media guard failed: ${e instanceof Error ? e.message : e}`);
       return undefined;
+    }
+  }
+
+  /** rt742: one file into one salon's folder — in turn with the others, tried again when the link drops, refused in plain words. */
+  private async put(c: FtpConfig, idleMs: number, dir: string, body: () => Readable, name: string, again?: () => boolean): Promise<void> {
+    try {
+      await onStore(() => new FtpClient(idleMs), (client) => client.access(accessOpts(c)), async (client) => {
+        await client.ensureDir(dir); // creates the folder if missing, and stands in it
+        await client.uploadFrom(body(), name);
+      }, { again, log: (m) => this.log.warn(m) });
+    } catch (e) {
+      if (!(e instanceof StoreError)) throw e;
+      this.log.error(`FTP upload failed after ${e.tries}: ${e.raw}`);
+      throw new BadRequestException(e.message);
     }
   }
 
@@ -161,17 +176,7 @@ export class UploadsService {
     const name = `${randomUUID()}.${ext}`;
     const remoteDir = `${c.basePath}/${safeTenant}`;
 
-    const client = new FtpClient(60_000);
-    try {
-      await client.access(accessOpts(c));
-      await client.ensureDir(remoteDir);
-      await client.uploadFrom(Readable.from(buf), name);
-    } catch (e) {
-      this.log.error(`FTP upload failed: ${e instanceof Error ? e.message : e}`);
-      throw new BadRequestException('Không tải lên được. Thử lại giúp em.');
-    } finally {
-      client.close();
-    }
+    await this.put(c, 60_000, remoteDir, () => Readable.from(buf), name);
 
     const url = `${c.publicBase}/${safeTenant}/${name}`;
     // A shared host can take a breath between the FTP write landing and the
@@ -211,17 +216,7 @@ export class UploadsService {
     if (!ext) throw new BadRequestException('Chỉ nhận nhạc MP3, M4A, AAC, WAV hoặc OGG.');
     const safeTenant = tenantId.replace(/[^a-zA-Z0-9_-]/g, '');
     const name = `${randomUUID()}.${ext}`;
-    const client = new FtpClient(60_000);
-    try {
-      await client.access(accessOpts(c));
-      await client.ensureDir(`${c.basePath}/${safeTenant}`);
-      await client.uploadFrom(Readable.from(buf), name);
-    } catch (e) {
-      this.log.error(`FTP audio upload failed: ${e instanceof Error ? e.message : e}`);
-      throw new BadRequestException('Không tải lên được. Thử lại sau ít phút.');
-    } finally {
-      client.close();
-    }
+    await this.put(c, 60_000, `${c.basePath}/${safeTenant}`, () => Readable.from(buf), name);
     return { url: `${c.publicBase}/${safeTenant}/${name}` };
   }
 
@@ -249,17 +244,9 @@ export class UploadsService {
     const counter = new Transform({
       transform(chunk, _enc, cb) { loaded += chunk.length; hash.update(chunk); src.onProgress?.(loaded); cb(null, chunk); },
     });
-    const client = new FtpClient(10 * 60_000);
-    try {
-      await client.access(accessOpts(c));
-      await client.ensureDir(remoteDir);
-      await client.uploadFrom(src.stream.pipe(counter), name);
-    } catch (e) {
-      this.log.error(`FTP stream upload failed: ${e instanceof Error ? e.message : e}`);
-      throw new BadRequestException('Không tải lên được máy chủ. Thử lại giúp em.');
-    } finally {
-      client.close();
-    }
+    // a stream can be read once: a refused login is tried again, a file that has begun to go is not
+    let begun = false;
+    await this.put(c, 10 * 60_000, remoteDir, () => { begun = true; return src.stream.pipe(counter); }, name, () => !begun);
     const url = `${c.publicBase}/${safeTenant}/${name}`;
     let reachable: string | null = null;
     for (let attempt = 0; attempt < 3; attempt += 1) {
@@ -507,17 +494,7 @@ export class UploadsService {
     const remoteDir = `${c.basePath}/${safeTenant}`;
     const remotePath = `${remoteDir}/${name}`;
 
-    const client = new FtpClient(20_000);
-    try {
-      await client.access(accessOpts(c));
-      await client.ensureDir(remoteDir);           // creates the folder if missing
-      await client.uploadFrom(Readable.from(buf), name); // cwd is remoteDir after ensureDir
-    } catch (e) {
-      this.log.error(`FTP upload failed: ${e instanceof Error ? e.message : e}`);
-      throw new BadRequestException('Could not upload to storage. Check the FTP settings.');
-    } finally {
-      client.close();
-    }
+    await this.put(c, 20_000, remoteDir, () => Readable.from(buf), name);
     const url = `${c.publicBase}/${safeTenant}/${name}`;
 
     // ---- prove the file is actually readable from the internet ----

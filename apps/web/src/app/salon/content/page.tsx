@@ -693,6 +693,8 @@ function BriefStepRow({ step: st, index: i, T }: {
 
 
 
+/** Which salon's which post a kept file belongs to: it is never offered on another's. */
+const draftKey = (tenantId: string | null | undefined, postId: string | null | undefined) => `${tenantId ?? ''}|${postId ?? 'new'}`;
 /** A clip over this goes through Google Drive instead of the direct upload (see bigVideo). */
 const DRIVE_FIRST_BYTES = 15 * 1024 * 1024;
 
@@ -969,6 +971,9 @@ function Inner() {
   const [month, setMonth] = useState(() => { const d = new Date(); return new Date(d.getFullYear(), d.getMonth(), 1); });
   const [showPosted, setShowPosted] = useState(true);
   const [postErr, setPostErr] = useState<string | null>(null);
+  /** rt742: the clip that did not go up, kept for one press of "send again" — for this salon's this post only. */
+  const [failedVideo, setFailedVideo] = useState<{ file: File; of: string } | null>(null);
+  useEffect(() => { if (!postErr) setFailedVideo(null); }, [postErr]);
   const [postNote, setPostNote] = useState<string | null>(null);
   // rt603: "Thiết kế lại" on the post being looked at
   const [redo, setRedo] = useState<{ busy: boolean; id?: string; ok?: boolean; text?: string }>({ busy: false });
@@ -1562,7 +1567,7 @@ function Inner() {
       setPostErr(T(`Video nặng ${(file.size / 1048576).toFixed(0)} MB — tối đa 120 MB. Xuất lại 1080p (H.264) hoặc cắt ngắn.`, `Video is ${(file.size / 1048576).toFixed(0)} MB — 120 MB max. Export at 1080p (H.264) or trim it.`));
       return;
     }
-    setVideoPct(0); setPostErr(null);
+    setVideoPct(0); setPostErr(null); setFailedVideo(null);
     const ctl = new AbortController();
     videoAbort.current = ctl;
     try {
@@ -1595,6 +1600,7 @@ function Inner() {
       setPostErr(/STORAGE_NOT_CONFIGURED/i.test(raw)
         ? T('Chưa bật kho lưu file trên hệ thống. Báo Lumio bật giúp.', 'File storage is not switched on yet. Ask Lumio to enable it.')
         : `${T('Tải video lên không được', 'Video upload failed')}${raw ? `: ${raw}` : ''}`);
+      setFailedVideo({ file, of: draftKey(user?.tenantId, postDraft.id) });
     } finally { if (videoAbort.current === ctl) { videoAbort.current = null; setVideoPct(null); } }
   }
 
@@ -4326,7 +4332,16 @@ function Inner() {
                     <div style={{
                       marginBottom: 12, padding: '10px 12px', borderRadius: 9, border: '1px solid #ef4444',
                       background: 'var(--c0f172a)', fontSize: 13, color: 'var(--cfca5a5)', lineHeight: 1.55,
-                    }}>{postErr}</div>
+                    }}>
+                      {postErr}
+                      {failedVideo && failedVideo.of === draftKey(user?.tenantId, postDraft.id) && (
+                        <div style={{ marginTop: 8 }}>
+                          <button type="button" disabled={videoPct !== null} onClick={() => void uploadVideo(failedVideo.file, true)} style={{
+                            fontFamily: 'inherit', minHeight: 44, padding: '0 14px', borderRadius: 10, border: '1px solid #6366f1', background: 'transparent', color: 'var(--ca5b4fc)', fontSize: 14, fontWeight: 600, cursor: 'pointer',
+                          }}>{T(`Gửi lại "${failedVideo.file.name}"`, `Send "${failedVideo.file.name}" again`)}</button>
+                        </div>
+                      )}
+                    </div>
                   )}
 
                   {!composerOpen && (

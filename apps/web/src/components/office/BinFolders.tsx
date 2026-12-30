@@ -37,6 +37,8 @@ interface View {
   unsorted?: { count: number; items: Item[] };
   /** rt648: drafts made without a picture from their own folder, for which a fitting file has since arrived */
   renew?: { day: string; topic: string; folderName: string }[];
+  /** rt739: days the machine made by itself after files arrived, last seven days */
+  autoFilled?: string[];
   rules?: { freshDays: number; reuseAfterDays: number; reuseGapDays: number };
 }
 
@@ -366,6 +368,9 @@ export function BinFolders({ token, L, onAdd, reloadKey, busy }: {
                 </div>
               ))}
               {renewNote && <span role="status" style={sub}>{renewNote}</span>}
+              {/* rt739: what happens by itself — so nobody goes post by post after a shop has sent its files */}
+              <span style={{ ...sub, paddingTop: 10, borderTop: '1px solid var(--c334155)' }}>{L('File vào kho là máy tự chọn và thiết kế cho các ngày còn trống trong 14 ngày tới, thường sau 20–40 phút. Nhân viên chỉ cần xem và duyệt.', 'When files arrive, the empty days of the next 14 are designed by themselves, usually within 20–40 minutes. You only check and approve.')}</span>
+              {!!view.autoFilled?.length && <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--ink-good)' }}>{L(`Máy vừa tự làm bài cho ngày ${view.autoFilled.map(dmy).join(', ')}`, `Just made by itself, posts for: ${view.autoFilled.map(dmy).join(', ')}`)}</span>}
             </div>
           </Card>
           <Card>

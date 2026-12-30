@@ -110,8 +110,8 @@ describe('rt597 — does the library cover the plan', () => {
 /** The folder view reads one salon only. A tiny table that honours `where` stands in for the database. */
 describe('rt597 — the folder view shows a salon its own library and plan only (tenant isolation)', () => {
   function make() {
-    const month = new Date().toISOString().slice(0, 7);
     const day = new Date(Date.now() + 2 * 86_400_000).toISOString().slice(0, 10);
+    const month = day.slice(0, 7); // the plan day's own month — on the 30th that is next month's sheet
     const sheet = (topic: string) => ({ [day]: { day, pillar: 'showcase', topic, detail: brief('Hình ảnh kết quả thực tế', 'Niềm tin'), mediaUrl: '', air: ['facebook'], format: 'photo', postId: null, updatedAt: null, updatedBy: null } });
     const settings = [
       { tenantId: 'tenant-a', key: `content_plan_sheet:${month}`, value: sheet('Bài của tiệm A') },

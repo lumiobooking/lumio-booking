@@ -85,7 +85,7 @@ function textOf(out: { ok: boolean; reply?: unknown }): string {
  * Tenant from the token only; every query is fenced by tenantId.
  */
 /** rt644: the bounds of feeding a route shop's library (see feedRouteShops). */
-const FEED_SHOPS_A_PASS = 10; const FEED_FILES_A_DAY = 12; const FEED_LIBRARY_ENOUGH = 24;
+const FEED_SHOPS_A_PASS = 10; const FEED_FILES_A_DAY = 12; const FEED_LIBRARY_ENOUGH = 24; const DRIVE_LOOK_HOURS = 2;
 
 /**
  * rt695: where the WORK is in a photo or clip (0–1 across, 0–1 down), as the reading of that file found it — sent with
@@ -1525,6 +1525,7 @@ export class AutopilotService {
   // ------------------------------------------------------------------ the library of a shop on the route (rt644)
 
   private readonly fedOn = new Map<string, string>();
+  private readonly driveLookedAt = new Map<string, number>();
 
   /**
    * rt644 — A SHOP ON THE ROUTE HAS A LIBRARY TOO. Its posts are drafted from the plan (rt589) out of its library, but
@@ -1541,11 +1542,21 @@ export class AutopilotService {
     const day = now.toISOString().slice(0, 10); const month = day.slice(0, 7);
     const sheets: Row[] = await this.db.setting.findMany({ where: { key: `${PLAN_SHEET_KEY}:${month}` }, select: { tenantId: true, value: true } }).catch(() => []);
     let done = 0;
+    // rt739: a shared Drive folder was looked at once a day, so files put there in the morning waited for the next day.
+    // Every DRIVE_LOOK_HOURS now; the listing is free, and each new file is read once either way.
+    for (const sh of sheets) {
+      const tenantId = String(sh.tenantId); const s = settings.get(tenantId);
+      if (!s || s.mode !== 'off' || !s.driveFolder || !saEmail() || !this.uploads || this.fedOn.get(tenantId) !== day || !followsRoute([sh.value])) continue;
+      if (now.getTime() - (this.driveLookedAt.get(tenantId) ?? 0) < DRIVE_LOOK_HOURS * 3_600_000) continue;
+      this.driveLookedAt.set(tenantId, now.getTime());
+      const t: Row = await this.db.tenant.findUnique({ where: { id: tenantId }, select: { status: true } }).catch(() => null);
+      if (t?.status === 'ACTIVE') await this.importDrive(tenantId, s.driveFolder).catch(() => 0);
+    }
     for (const sh of sheets) {
       if (done >= FEED_SHOPS_A_PASS) break;
       const tenantId = String(sh.tenantId); const s = settings.get(tenantId) ?? DEFAULT_SETTINGS;
       if (s.mode !== 'off' || this.fedOn.get(tenantId) === day || !followsRoute([sh.value])) continue; // a shop with the autopilot on is fed below
-      this.fedOn.set(tenantId, day);
+      this.fedOn.set(tenantId, day); this.driveLookedAt.set(tenantId, now.getTime());
       const t: Row = await this.db.tenant.findUnique({ where: { id: tenantId }, select: { status: true } }).catch(() => null);
       if (t?.status && t.status !== 'ACTIVE') continue;
       done += 1;
@@ -1564,6 +1575,20 @@ export class AutopilotService {
 
   // ------------------------------------------------------------------ the clock
 
+  /**
+   * rt739: a file is read right after it is sent, in the background. A restart in the middle left the rest unread until
+   * the next day's feeding, and an unread file is never picked. Files people sent in the last three days only; readAsset
+   * keeps each shop's own daily ceiling.
+   */
+  private async readLeftovers(now: Date): Promise<void> {
+    if (!process.env.ANTHROPIC_API_KEY && !process.env.OPENAI_API_KEY) return;
+    const left: Row[] = await this.db.autopilotAsset.findMany({
+      where: { readAt: null, purgedAt: null, status: 'new', source: 'bin', createdAt: { gte: new Date(now.getTime() - 3 * 86_400_000), lt: new Date(now.getTime() - 15 * 60_000) } },
+      select: { id: true, tenantId: true }, orderBy: { createdAt: 'asc' }, take: 40,
+    }).catch(() => []);
+    for (const a of left ?? []) await this.readAsset(String(a.tenantId), String(a.id)).catch(() => undefined);
+  }
+
   /** Every salon that turned the autopilot on: read what is unread, keep two weeks filled. */
   async sweep(now = new Date()): Promise<void> {
     // rt362: clear old files for every salon with a bin — on or off.
@@ -1578,6 +1603,7 @@ export class AutopilotService {
     }
     const purgeList = [...new Set([...withBin, ...retired].map((t) => String(t.tenantId)))];
     for (const tenantId of purgeList) await this.purgeTenant(tenantId, now).catch((e) => this.log.warn(`autopilot purge ${tenantId}: ${String(e)}`));
+    await this.readLeftovers(now);
     const rows: Row[] = await this.db.setting.findMany({ where: { key: AUTOPILOT_KEY }, select: { tenantId: true, value: true } }).catch(() => []);
     await this.feedRouteShops(new Map(rows.map((r) => [String(r.tenantId), cleanSettings(r.value, DEFAULT_SETTINGS)])), now).catch((e) => this.log.warn(`feed route shops: ${String(e)}`));
     for (const r of rows) {

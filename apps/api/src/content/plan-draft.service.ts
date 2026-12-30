@@ -40,6 +40,7 @@ import { fullEnough, HIDDEN_MOST, lookFill, subjectHidden } from './look-fill';
 import { cleanTune } from './music-library';
 import { occasionOf, occasionText } from './design-occasion';
 import { isWashHouse, WASH_BRIEF } from '../common/wash-house';
+import { FILL_A_DAY, FILL_A_PASS, hourIn, mayFill, stillArriving, wordsTouched } from './library-fill';
 import { albumAsk, baAsk, cleanAlbum, cleanBeforeAfter, isAlbumSlot, splitAlbum, splitBeforeAfter, type BeforeAfterAlbum, type TextAlbum } from './text-album';
 import { statesOffer, withOffer } from '../promotions/promo-run';
 import { COVER_DAYS, DUE_DAYS_BEFORE, coverPlan, daysBetween, fitOf, folderOfItem, foldersFor, planDaysOf, slotOfEntry } from './plan-folders';
@@ -258,11 +259,11 @@ export class PlanDraftService {
    * is a draft in "writing": nothing is sent anywhere until a person
    * presses "Gửi khách duyệt".
    */
-  private async draftFor(tenantId: string, day: string, who: AuthenticatedUser, ask: Pick<DayRequest, 'assetIds' | 'media' | 'message' | 'time'> | null = null, /** rt686: nothing in the library fits → a set of designed word pictures, whatever the subject (the staff asked the machine to design a post that has no picture) */ albumAny = false, /** rt711: a promotion's post — not a day of the plan: the sheet is neither read for it nor written */ promo: PromoPost | null = null): Promise<{ id: string; created: boolean }> {
+  private async draftFor(tenantId: string, day: string, who: AuthenticatedUser, ask: Pick<DayRequest, 'assetIds' | 'media' | 'message' | 'time'> | null = null, /** rt686: nothing in the library fits → a set of designed word pictures, whatever the subject (the staff asked the machine to design a post that has no picture) */ albumAny = false, /** rt711: a promotion's post — not a day of the plan: the sheet is neither read for it nor written */ promo: PromoPost | null = null, /** rt739: the empty draft this day already has — it is filled in place (same id, same row on the calendar) */ into: string | null = null): Promise<{ id: string; created: boolean }> {
     const month = day.slice(0, 7);
     const e = promo ? ({ day, pillar: 'promotion', topic: promo.topic, detail: promo.detail, mediaUrl: '', air: [], format: 'poster', postId: null, updatedAt: null, updatedBy: null } as unknown as PlanSheet[string]) : (await this.sheetOf(tenantId, month))[day];
     if (!e || !(e.topic.trim() || e.detail.trim())) throw new BadRequestException('Ngày này chưa có chủ đề trong Plan.');
-    if (e.postId) {
+    if (e.postId && !into) {
       const p: Row = await this.db.scheduledPost.findFirst({ where: { id: e.postId, tenantId }, select: { id: true, status: true } }).catch(() => null);
       if (p && p.status !== 'cancelled') return { id: p.id, created: false };
     }
@@ -333,11 +334,11 @@ export class PlanDraftService {
       ? `Bài nháp tự tạo từ Plan tháng: "${e.topic}". Ảnh/clip gợi ý từ kho, đổi nếu chưa hợp.`
       : album
       ? `Bài nháp tự tạo từ Plan tháng: "${e.topic}". Kho chưa có ảnh cho chủ đề này nên máy dựng bộ ảnh chữ ${2 + album.panels.length} trang (không dùng ảnh tiệm); dựng xong bài tự cập nhật. Nhân viên đọc kỹ từng trang trước khi duyệt; tiệm gửi ảnh thì đổi được.`
-      : `Bài nháp tự tạo từ Plan tháng: "${e.topic}". Kho chưa có ảnh/clip hợp — chọn trong kho hoặc chuyển cho thiết kế.`;
+      : `Bài nháp tự tạo từ Plan tháng: "${e.topic}". Kho chưa có ảnh/clip hợp — chọn trong kho hoặc chuyển cho thiết kế. Khi tiệm gửi file hợp chủ đề, máy tự làm tiếp bài này.`;
     const again = reused ? ` ${REUSED_TEXT} (hơn ${REUSE_AFTER_DAYS} ngày trước) vì kho không còn file chưa dùng cho chủ đề này. Máy đã chọn kiểu thiết kế khác lần trước; nhân viên xem kỹ trước khi duyệt và đổi ngay khi tiệm gửi file mới.` : '';
     // rt680: a post the machine makes goes on every channel the shop has connected, not only the plan row's default
     const auto = await this.channelsFor(tenantId, { message, media: media as never }, channelsOf(e.air));
-    const r = await this.publisher.save(who, { channels: auto.channels, message, media, scheduledAt: `${day}T${ask?.time ?? DRAFT_HOUR}`, status: 'draft', stage: 'writing', teamNote: `${promo ? note.replace(/Bài nháp tự tạo từ Plan tháng: "[^"]*"\./, 'Bài khuyến mãi máy tự làm. Chỉ đăng khi chủ tiệm đồng ý.') : note}${baAlbum ? '' : standIn}${baAlbum ? '' : again}${channelNote(auto)}` });
+    const r = await this.publisher.save(who, { ...(into ? { id: into } : {}), channels: auto.channels, message, media, scheduledAt: `${day}T${ask?.time ?? DRAFT_HOUR}`, status: 'draft', stage: 'writing', teamNote: `${promo ? note.replace(/Bài nháp tự tạo từ Plan tháng: "[^"]*"\./, 'Bài khuyến mãi máy tự làm. Chỉ đăng khi chủ tiệm đồng ý.') : note}${baAlbum ? '' : standIn}${baAlbum ? '' : again}${into ? ' Kho vừa có file mới nên máy tự làm tiếp bài đang trống này.' : ''}${channelNote(auto)}` });
     if (!r?.id) throw new BadRequestException('Chưa tạo được bài nháp.');
     // rt589: hand it to the designer machine (the render station, or the salon's autopilot page when open):
     // the same drawing the autopilot uses, in this salon's house style.
@@ -373,6 +374,8 @@ export class PlanDraftService {
       await this.audit?.log({ tenantId, userId: who.userId ?? null, action: 'content.promo_post', resourceType: 'scheduled_post', resourceId: r.id, metadata: { day, promo: promo.id, n: promo.n, picked: picked.length } }).catch(() => undefined);
       return { id: r.id, created: true };
     }
+    // rt739: filled in place — the plan row already points at this post
+    if (into) return { id: r.id, created: true };
     // Written back to the plan. Somebody else may have drafted this day in
     // the meantime: then theirs stands and ours goes.
     const fresh = await this.sheetOf(tenantId, month);
@@ -457,6 +460,8 @@ export class PlanDraftService {
         held: heldIn(f.key).slice(0, 12).map((r) => ({ id: String(r.id), thumb: r.mediaType === 'video' ? r.posterUrl ?? null : (HTTPS.test(String(r.url)) ? String(r.url) : null), isVideo: r.mediaType === 'video', subject: String(r.subject ?? ''), reason: String(r.reason ?? ''), face: face(r) })),
       })),
       days: cover.days.map(({ itemId: _i, ...d }) => d),
+      // rt739: the days the machine went back to by itself when files arrived, last seven days (this tenant's log only)
+      autoFilled: ((await Promise.resolve().then(() => this.db.auditLog.findMany({ where: { tenantId, action: 'content.plan_draft_filled', createdAt: { gte: new Date(now.getTime() - 7 * 86_400_000) } }, select: { metadata: true }, orderBy: { createdAt: 'desc' }, take: 60 })).catch(() => [])) as Row[] ?? []).map((x) => String((x.metadata as Row)?.day ?? '')).filter((d, i, a) => /^\d{4}-\d{2}-\d{2}$/.test(d) && a.indexOf(d) === i).sort(),
       renew, rules: { freshDays: FRESH_DAYS, reuseAfterDays: REUSE_AFTER_DAYS, reuseGapDays: REUSE_GAP_DAYS },
       // rt670: what the shop sent lately, by its own day — this tenant's rows only (the query above is scoped by tenantId)
       received: {
@@ -1261,6 +1266,59 @@ export class PlanDraftService {
       }
     }
     return made;
+  }
+
+  /**
+   * rt739 — FILES ARRIVED: go back to the days that were waiting for them (rules in library-fill.ts). `since` is the
+   * last look; null = every shop with a library (once after a start). Returns the shops to look at again next time —
+   * still sending, or more days than one pass may make.
+   */
+  async fillFromLibrary(since: Date | null, again: Iterable<string> = [], now = new Date()): Promise<{ made: number; later: string[] }> {
+    const rows: Row[] = await this.db.autopilotAsset.findMany({
+      where: { status: 'ready', purgedAt: null, ...(since ? { updatedAt: { gte: since } } : {}) }, distinct: ['tenantId'], select: { tenantId: true }, take: 2000,
+    });
+    let made = 0; const later: string[] = [];
+    for (const tenantId of new Set([...rows.map((r) => String(r.tenantId)), ...again])) {
+      try { const r = await this.fillTenant(tenantId, now); made += r.made; if (r.more) later.push(tenantId); }
+      catch (err) { this.log.warn(`library fill ${tenantId}: ${(err as Error).message}`); }
+    }
+    return { made, later };
+  }
+
+  /** One shop. Every read and write names it. */
+  private async fillTenant(tenantId: string, now: Date): Promise<{ made: number; more: boolean }> {
+    const t: Row = await this.db.tenant.findUnique({ where: { id: tenantId }, select: { status: true, timezone: true } });
+    if (!t || t.status !== 'ACTIVE') return { made: 0, more: false };
+    const today = dayKeyTz(now, String(t.timezone || 'UTC')); const last = addDaysToKey(today, DRAFT_AHEAD_DAYS - 1);
+    const months = [...new Set([today.slice(0, 7), last.slice(0, 7)])];
+    const sheet: PlanSheet = Object.assign({}, ...(await Promise.all(months.map((m) => this.sheetOf(tenantId, m)))));
+    const days = Object.values(sheet).filter((e) => e.day >= today && e.day <= last && (e.topic.trim() || e.detail.trim())).sort((a, b) => a.day.localeCompare(b.day));
+    if (!days.length) return { made: 0, more: false };
+    const ids = days.map((e) => e.postId).filter((x): x is string => !!x);
+    const posts: Row[] = ids.length ? await this.db.scheduledPost.findMany({
+      where: { tenantId, id: { in: ids } }, select: { id: true, status: true, stage: true, media: true, designState: true, writerName: true, designerName: true, scheduledAt: true, createdAt: true, updatedAt: true, message: true },
+    }) : [];
+    // today without a post is a person's to decide; a later day without one is made here instead of tomorrow morning
+    const open = days.map((e) => ({ e, p: posts.find((x) => x.id === e.postId) ?? null })).filter(({ e, p }) => (e.postId ? !!p && mayFill(p, now) : e.day > today));
+    if (!open.length) return { made: 0, more: false };
+    const fresh: Row[] = await this.db.autopilotAsset.findMany({ where: { tenantId, purgedAt: null, createdAt: { gte: new Date(now.getTime() - 3_600_000) } }, select: { createdAt: true, readAt: true }, take: 300 });
+    if (stillArriving(fresh as never, now)) return { made: 0, more: true };
+    const used: number = await this.db.auditLog.count({ where: { tenantId, action: 'content.plan_draft_filled', createdAt: { gte: new Date(now.getTime() - 24 * 3_600_000) } } });
+    const info = await this.info(tenantId); const defs = foldersFor(styleFor(info.industry).key); const bin = await this.bin(tenantId);
+    const who = { tenantId, userId: null, email: 'Lumio (plan tự động)', role: UserRole.SUPER_ADMIN } as unknown as AuthenticatedUser;
+    let made = 0;
+    for (const { e, p } of open) {
+      // looked at again for each day: the one before may have taken the file. Nothing for this day = nothing is asked of the AI
+      const shown = await this.shown(tenantId, p?.id ?? null);
+      if (!pickBin(bin, e, new Set([...shown.taken, ...shown.again]), defs, { recent: shown.recent, market: info.market }).length) continue;
+      if (made >= FILL_A_PASS || used + made >= FILL_A_DAY) return { made, more: true };
+      const ask = p ? { assetIds: [], media: [], message: wordsTouched(p) ? String(p.message ?? '') : '', time: hourIn(p.scheduledAt, info.tz) } : null;
+      const r = await this.draftFor(tenantId, e.day, who, ask, false, null, p?.id ?? null);
+      if (!r.created) continue;
+      made += 1;
+      await this.audit?.log({ tenantId, userId: null, action: 'content.plan_draft_filled', resourceType: 'scheduled_post', resourceId: r.id, metadata: { day: e.day, inPlace: !!p } }).catch(() => undefined);
+    }
+    return { made, more: false };
   }
 }
 

@@ -1,0 +1,36 @@
+/**
+ * rt743 — DRAFTS ALREADY WAITING ARE DRAWN AGAIN IN THE HAND-MADE SHEETS.
+ *
+ * A post is designed once, up to two weeks ahead, so a better set of sheets would only be seen two weeks later. The CEO
+ * (30/12/2026): "các mẫu thủ công vừa làm bạn nhớ áp dụng vào hệ thống để edit cho các dự án". So the machine goes back
+ * to its own waiting drafts, a few at a time, nearest first — and only to those nobody has laid a hand on:
+ *   - still a draft (nothing on the calendar, nothing a shop has approved), at least two days off;
+ *   - drawn by the machine from a photo, in one of the older looks; its picture is still the one the machine put there;
+ *   - no look picked, corrected or asked for by a person, no designer's template, no agreed promotion.
+ * Once each. The words, the photos and the day stay; the old picture stays on the post until the new one is drawn.
+ */
+import { isHand } from './design-topics';
+
+export const RESTYLE_A_PASS = 3;
+/** the whole platform, a day: each costs three drawings and one look by the picking model */
+export const RESTYLE_A_DAY = 120;
+/** one shop, a day: the picking model looks at ten posts a shop a day, and new drafts need their share */
+export const RESTYLE_SHOP_DAY = 4;
+export const RESTYLE_MIN_HOURS = 48;
+export const RESTYLE_MAX_DAYS = 16;
+export const RESTYLE_ACTION = 'content.plan_restyled';
+
+/** May the machine draw this waiting draft again on its own? Pure. */
+export function mayRestyle(p: unknown, now: Date): boolean {
+  const r = (p && typeof p === 'object' ? p : {}) as { status?: unknown; stage?: unknown; designState?: unknown; scheduledAt?: unknown; approvedAt?: unknown; reviewRequestedAt?: unknown; writerName?: unknown; designerName?: unknown; media?: unknown; designSpec?: unknown };
+  const s = (r.designSpec && typeof r.designSpec === 'object' ? r.designSpec : {}) as Record<string, unknown>;
+  if (r.status !== 'draft' || r.designState !== 'done' || r.approvedAt || r.reviewRequestedAt || r.stage === 'ready' || String(r.designerName ?? '').trim()) return false;
+  const at = new Date(r.scheduledAt as string).getTime(); if (!Number.isFinite(at) || at < now.getTime() + RESTYLE_MIN_HOURS * 3_600_000 || at > now.getTime() + RESTYLE_MAX_DAYS * 86_400_000) return false;
+  if (s.kind !== 'photo' || s.hand || s.redo || s.template || s.text || s.ba || s.promo || s.fixes || Number.isInteger(s.pin) || s.pickedBy === 'team') return false;
+  const opts = Array.isArray(s.options) ? (s.options as { recipe?: unknown; template?: unknown }[]) : []; const drawn = Array.isArray(s.rendered) ? s.rendered : [];
+  if (!opts.length || opts.some((o) => o?.template)) return false;
+  const k = Number.isInteger(s.chosen) ? Number(s.chosen) : 0;
+  if (opts.some((o) => isHand(o?.recipe))) return false; // it was already offered the new sheets
+  // the picture on the post is the machine's own, not one a person put in its place
+  const cover = (Array.isArray(r.media) ? (r.media as { url?: unknown }[]) : [])[0]?.url; return typeof cover === 'string' && !!cover && cover === drawn[k];
+}

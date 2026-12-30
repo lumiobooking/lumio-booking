@@ -152,7 +152,7 @@ export function inkOn(fill: string): string { return lumOf(fill) > 0.58 ? '#1B19
 
 /** rt691: the faces cut-out letters are taken from, in turn — as if from different headlines. */
 const TILE_FACES: Face[] = ['display', 'soft', 'mono', 'display', 'softItalic'];
-const FACE: Record<Face, (px: number) => string> = {
+export const FACE: Record<Face, (px: number) => string> = {
   display: displayFont, soft: (px) => softFont(px), softItalic: (px) => softFont(px, true), fine: (px) => fineFont(px), fineItalic: (px) => fineFont(px, true),
   body: (px) => bodyFont(px, 500), bodyBold: (px) => bodyFont(px, 700), mono: (px) => monoFont(px, true), hand: handFont, sign: signFont, brush: brushFont, swash: swashFont, marker: markerFont, grand: grandFont,
 };
@@ -277,8 +277,8 @@ export function gridSafe<T extends Extract<Layer, { k: 'text' }>>(l: T): T {
 
 /** rt741: capitals suit the faces drawn as capitals; the scripts and the serifs keep small letters. */
 /** a thin script gets a little more ink, so it still reads on a phone */
-const FAT: Partial<Record<Face, number>> = { brush: 0.02, fineItalic: 0.012, fine: 0.012 };
-const CAPS: ReadonlySet<Face> = new Set<Face>(['display', 'sign']);
+export const FAT: Partial<Record<Face, number>> = { brush: 0.02, fineItalic: 0.012, fine: 0.012 };
+export const CAPS: ReadonlySet<Face> = new Set<Face>(['display', 'sign']);
 /** The shop's voice turns a lock-up's large word between faces that can all carry it (the everyday soft and fine ones are too light at that size). Pure. */
 export function lockFace(face: Face, voice?: string): Face { return voice === 'soft' ? 'swash' : voice === 'fine' ? 'grand' : voice === 'bold' ? 'sign' : face; }
 const lin = (v: number) => { const x = v / 255; return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; };

@@ -35,7 +35,7 @@ export const KITS: Record<TradeSlug, Kit> = {
 /** an event's inks: dark, strong, paper, metal, and a second strong one */
 interface Ink { d: Tone; p: Tone; l: Tone; g: Tone; q: Tone }
 const C = (d: Tone, p: Tone, l: Tone, g: Tone, q: Tone): Ink => ({ d, p, l, g, q });
-const INKS: Record<string, [Ink, Ink, Ink]> = {
+export const INKS: Record<string, [Ink, Ink, Ink]> = {
   christmas: [C('#12382A', '#B51F2C', '#F7EEDC', '#D8A94A', '#2F6B4F'), C('#5E0F1C', '#1D4B38', '#F6EBD9', '#DBAE57', '#B3202F'), C('#1B2C3B', '#C02A2F', '#EFEBDD', '#D9AA4C', '#2F6B4F')],
   newyear: [C('#10172C', '#D9502F', '#F5EAD0', '#E7B94F', '#2F5D8C'), C('#2A1530', '#D0683C', '#F6E9DA', '#E9BC72', '#7E3F6B'), C('#0D2B2E', '#E0632F', '#F1ECD8', '#E9BD55', '#1F6E70')],
   tet: [C('#9A0F1B', '#D4242A', '#FBEBCB', '#F0B63C', '#E8879A'), C('#740C15', '#C40F27', '#FAE8C6', '#F2BE4B', '#EE9AA6'), C('#AA1F18', '#E0432A', '#FCEED0', '#F1B738', '#F0A08C')],
@@ -64,7 +64,7 @@ type TextOpt = Partial<Omit<Extract<Layer, { k: 'text' }>, 'k' | 'role' | 'face'
 const say = (role: Role, face: Face, c: Tone, x: number, y: number, w: number, h: number, max: number, o: TextOpt = {}): Layer => ({ k: 'text', role, face, c, x, y, w, h, max, ...o });
 type LockOpt = { c2?: Tone; off?: Tone; mark?: 'under' | 'ring' | 'swipe'; markC?: Tone; worn?: boolean; small?: number; face?: Face; face2?: Face; rot?: number; align?: 'left' | 'center' | 'right'; valign?: 'top' | 'middle' | 'bottom'; caps?: boolean };
 /** the brush runs small for its size, the marker large: the second face is set so they look alike */
-const SMALL: Partial<Record<Face, number>> = { brush: 0.86, fineItalic: 0.62, softItalic: 0.5, hand: 0.54, marker: 0.46, fine: 0.6 };
+export const SMALL: Partial<Record<Face, number>> = { brush: 0.86, fineItalic: 0.62, softItalic: 0.5, hand: 0.54, marker: 0.46, fine: 0.6 };
 /** the headline as a lock-up */
 const lock = (t: Kit, c: Tone, x: number, y: number, w: number, h: number, max: number, o: LockOpt = {}): Layer => {
   const f2 = o.face2 ?? t.a; const face = o.face ?? t.h; const thin = face === 'fine' || face === 'fineItalic'; // a hairline cut must not lose ink

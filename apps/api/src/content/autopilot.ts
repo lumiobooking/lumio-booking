@@ -19,6 +19,7 @@
 
 import { stripFlags } from './no-flags';
 import { recipesFor } from './design-recipes';
+import { ANY } from './design-topics';
 import { inLanguage } from './lang-guard';
 import { reelDressFor, reelFormatFor, reelSeed } from './reel-formats';
 import { shopAccent, shopSig, type ShopSig, nextBoardTurn } from './shop-signature';
@@ -504,7 +505,7 @@ export function designSpecFor(
 
 /** rt611: a photo post's three recipe looks, each beside the composition that stands in where a recipe cannot be drawn. Pure. */
 export function recipeOptions(tradeKey: string, photos: number, index: number, shop?: { id: string; looks?: readonly string[] } | null): { options?: { compose: string; recipe: string; name: string }[]; rendered?: string[] } {
-  const recs = recipesFor(tradeKey, photos, index, shop);
+  const recs = recipesFor(tradeKey, photos, index, shop, undefined, ANY);
   if (!recs.length) return {};
   const fall = composesFor(tradeKey, photos, index)[0] ?? 'poster';
   return { options: recs.map((r) => ({ compose: fall, recipe: r.key, name: r.name })), rendered: [] };

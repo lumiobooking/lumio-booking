@@ -39,7 +39,8 @@ import { countFor, countOf, photosFor, pickCount } from './picture-count';
 import { fullEnough, HIDDEN_MOST, lookFill, subjectHidden } from './look-fill';
 import { cleanTune } from './music-library';
 import { occasionOf, occasionText } from './design-occasion';
-import { purposeOf } from './design-topics';
+import { ANY, purposeOf } from './design-topics';
+import { RESTYLE_ACTION, RESTYLE_A_DAY, RESTYLE_A_PASS, RESTYLE_MAX_DAYS, RESTYLE_MIN_HOURS, RESTYLE_SHOP_DAY, mayRestyle } from './hand-restyle';
 import { isWashHouse, WASH_BRIEF } from '../common/wash-house';
 import { FILL_A_DAY, FILL_A_PASS, hourIn, mayFill, stillArriving, wordsTouched } from './library-fill';
 import { albumAsk, baAsk, cleanAlbum, cleanBeforeAfter, isAlbumSlot, splitAlbum, splitBeforeAfter, type BeforeAfterAlbum, type TextAlbum } from './text-album';
@@ -856,7 +857,7 @@ export class PlanDraftService {
     // drawn in when a recipe cannot be, and what an older open page draws. rt608: an occasion post wears them too.
     // rt721: only looks that hold up in a post of this many pictures: none that would stand small in a tile, for three only those that fill a tall cover
     const pictures = design.pictures ?? (photoCount === 3 ? 4 : photoCount);
-    const recs = spec.kind === 'photo' && !tpls.length ? recipesFor(style.key, photoCount, turn, shop, pictures, purposeOf(occasion, slotOfEntry(e))) : [];
+    const recs = spec.kind === 'photo' && !tpls.length ? recipesFor(style.key, photoCount, turn, shop, pictures, purposeOf(occasion, slotOfEntry(e)) ?? ANY) : [];
     if (recs.length) {
       const fall = comps[0] ?? 'poster';
       // rt613: on one day in three the last of the three is a look the monthly refresh added (when this trade has any)
@@ -897,16 +898,57 @@ export class PlanDraftService {
     const tenantId = this.team(user);
     const p: Row = await this.db.scheduledPost.findFirst({ where: { id: String(postId ?? ''), tenantId }, select: { id: true, status: true, scheduledAt: true, designSpec: true, assetIds: true, message: true, media: true } }).catch(() => null);
     if (!p || p.status === 'cancelled') throw new NotFoundException('Không tìm thấy bài này.');
+    const { e, day } = await this.entryOf(tenantId, p);
+    await this.redesignOne(user, tenantId, p, e, e.day || day);
+    return { ok: true, id: p.id };
+  }
+
+  /** The plan day that made this post; one with no plan day behind it is read from its own words. */
+  private async entryOf(tenantId: string, p: Row): Promise<{ e: PlanSheet[string]; day: string }> {
     const info = await this.info(tenantId);
     const day = dayKeyTz(new Date(p.scheduledAt), info.tz);
     const sheet = await this.sheetOf(tenantId, day.slice(0, 7));
     const e = Object.values(sheet).find((x) => x.postId === p.id)
       ?? { day, pillar: '', topic: String(p.message ?? '').split('\n')[0].slice(0, 120), detail: '', mediaUrl: '', air: [], format: '', postId: p.id, updatedAt: null, updatedBy: null } as PlanSheet[string];
-    await this.redesignOne(user, tenantId, p, e, e.day || day);
-    return { ok: true, id: p.id };
+    return { e, day };
   }
 
-  private async redesignOne(user: AuthenticatedUser, tenantId: string, p: Row, e: PlanSheet[string], day: string) {
+  /** rt743: drafts that could not be drawn again (their photo has gone) are not asked about every ten minutes */
+  private readonly notAgain = new Set<string>();
+  /** and once none is left, the question is asked again only the next day */
+  private restyleAfter = 0;
+
+  /**
+   * rt743 — a few waiting drafts nobody has touched are drawn again in the hand-made sheets (rules in hand-restyle.ts).
+   * Read across shops, nearest first; every write names the post's own shop. Returns how many were sent to be drawn.
+   */
+  async restyleWaiting(now = new Date()): Promise<number> {
+    if (process.env.HAND_RESTYLE === 'false' || now.getTime() < this.restyleAfter) return 0;
+    const since = new Date(now.getTime() - 24 * 3_600_000);
+    const done: Row[] = await this.db.auditLog.findMany({ where: { action: RESTYLE_ACTION, createdAt: { gte: since } }, select: { tenantId: true }, take: RESTYLE_A_DAY });
+    if (done.length >= RESTYLE_A_DAY) return 0;
+    const perShop = new Map<string, number>(); for (const d of done) perShop.set(String(d.tenantId), (perShop.get(String(d.tenantId)) ?? 0) + 1);
+    const rows: Row[] = await this.db.scheduledPost.findMany({
+      where: { status: 'draft', designState: 'done', approvedAt: null, tenant: { status: 'ACTIVE' }, scheduledAt: { gte: new Date(now.getTime() + RESTYLE_MIN_HOURS * 3_600_000), lte: new Date(now.getTime() + RESTYLE_MAX_DAYS * 86_400_000) } },
+      orderBy: { scheduledAt: 'asc' }, take: 600,
+      select: { id: true, tenantId: true, status: true, stage: true, designState: true, scheduledAt: true, approvedAt: true, reviewRequestedAt: true, designerName: true, designSpec: true, assetIds: true, message: true, media: true },
+    });
+    if (!rows.some((p) => !this.notAgain.has(p.id) && mayRestyle(p, now))) { this.restyleAfter = now.getTime() + 24 * 3_600_000; return 0; }
+    const who = { userId: null, email: 'Lumio (mẫu thủ công)', role: UserRole.SUPER_ADMIN } as unknown as AuthenticatedUser;
+    let sent = 0;
+    for (const p of rows) {
+      if (sent >= RESTYLE_A_PASS || done.length + sent >= RESTYLE_A_DAY) break;
+      const tenantId = String(p.tenantId); if (this.notAgain.has(p.id) || (perShop.get(tenantId) ?? 0) >= RESTYLE_SHOP_DAY || !mayRestyle(p, now)) continue;
+      try {
+        const { e, day } = await this.entryOf(tenantId, p);
+        await this.redesignOne(who, tenantId, p, e, e.day || day, true);
+        sent += 1; perShop.set(tenantId, (perShop.get(tenantId) ?? 0) + 1);
+      } catch (err) { this.notAgain.add(p.id); this.log.warn(`restyle ${tenantId} ${p.id}: ${(err as Error).message}`); }
+    }
+    return sent;
+  }
+
+  private async redesignOne(user: AuthenticatedUser, tenantId: string, p: Row, e: PlanSheet[string], day: string, /** rt743: the machine going back to its own waiting draft, not a person asking */ restyle = false) {
     if (p.status === 'posted' || p.status === 'publishing') throw new BadRequestException('Bài đã đăng, không thiết kế lại được.');
     // rt604: a post already on the calendar can be designed again too — it keeps its slot, and its old picture
     // until the new one is ready. (Refusing here was a dead end for the person looking at the post.)
@@ -952,9 +994,9 @@ export class PlanDraftService {
     const kept = promoOf(p.designSpec);
     // rt615: the album's other pictures go back to their originals so they are cut again (and signed with the shop's name)
     const album = kind === 'carousel' ? slidesToOriginals(p.media, assets.map((a) => (a.mediaType === 'video' ? null : String(a.url ?? '')))) : null;
-    const done = await this.db.scheduledPost.updateMany({ where: { id: p.id, tenantId, status: { in: ['draft', 'scheduled'] } }, data: { designState: 'todo', designSpec: { ...full, ...(Number.isInteger((p.designSpec as Row)?.fb) ? { fb: (p.designSpec as Row).fb } : {}), ...(tune ? { tune } : {}), ...(kept ? { headline: kept.headline, sub: kept.sub, promo: kept } : {}) } as never, ...(album ? { media: album as never } : {}) } });
+    const done = await this.db.scheduledPost.updateMany({ where: { id: p.id, tenantId, status: restyle ? 'draft' : { in: ['draft', 'scheduled'] }, ...(restyle ? { designState: 'done', approvedAt: null } : {}) }, data: { designState: 'todo', designSpec: { ...full, ...(restyle ? { hand: 1 } : {}), ...(Number.isInteger((p.designSpec as Row)?.fb) ? { fb: (p.designSpec as Row).fb } : {}), ...(tune ? { tune } : {}), ...(kept ? { headline: kept.headline, sub: kept.sub, promo: kept } : {}) } as never, ...(album ? { media: album as never } : {}) } });
     if (!done?.count) throw new BadRequestException('Bài vừa đổi trạng thái, thử lại.');
-    await this.audit?.log({ tenantId, userId: user.userId ?? null, action: 'content.plan_redesign', resourceType: 'scheduled_post', resourceId: p.id, metadata: { day, kind } }).catch(() => undefined);
+    await this.audit?.log({ tenantId, userId: user.userId ?? null, action: restyle ? RESTYLE_ACTION : 'content.plan_redesign', resourceType: 'scheduled_post', resourceId: p.id, metadata: { day, kind } }).catch(() => undefined);
   }
 
   /**

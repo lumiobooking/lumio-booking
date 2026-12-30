@@ -73,3 +73,27 @@ export function topicLooks(tradeKey: string | null | undefined, purpose: string 
   const at = ((o.shop?.id ? shopSeed(o.shop.id, `topic|${purpose}`) : 0) + Math.max(0, Math.floor(o.turn ?? 0))) % ok.length;
   return [...ok.slice(at), ...ok.slice(0, at)].filter((r) => !(o.shop?.looks ?? []).includes(r.key));
 }
+
+/** rt743: a post the plan gives no day and no subject. It is still made by hand: in the sheets that suit any picture of the shop. */
+export const ANY = 'any';
+/** Sheets that say nothing of their own — no calendar, coupon, question mark, quote or season — so any post can wear them. */
+const PLAIN = ['dichvu-a', 'dichvu-b', 'dichvu-c', 'ketqua-a', 'ketqua-b', 'ketqua-c', 'gioithieu-a', 'gioithieu-b', 'gioithieu-c', 'kienthuc-c', 'quytrinh-a', 'quytrinh-c', 'doingu-a', 'doingu-c'];
+const HAND = new Set(Object.values(TRADE_SLUG).flatMap((t) => PURPOSES.flatMap((p) => V.map((v) => `${p.key}-${t}-${v}`))));
+/** Is this look one of the hand-made sheets? Pure. */
+export const isHand = (key: unknown): boolean => typeof key === 'string' && HAND.has(key);
+
+/**
+ * rt743 — THREE HAND-MADE SHEETS FOR ONE POST: two made for its day or subject, then plain ones in the shop's own order,
+ * none it wore lately, and never two of the three from one drawing. Pure.
+ */
+export function handLooks(tradeKey: string | null | undefined, purpose: string | null, o: Parameters<typeof topicLooks>[2]): TopicRef[] {
+  const made = topicLooks(tradeKey, purpose === ANY ? null : purpose, o).slice(0, 2);
+  const slug = TRADE_SLUG[String(tradeKey ?? '').toUpperCase()] ?? 'serv'; const all = new Map(topicRefs(tradeKey).map((r) => [r.key, r]));
+  const plain = PLAIN.filter((k) => !k.startsWith(`${purpose}-`)).map((k) => all.get(k.replace('-', `-${slug}-`))).filter((r): r is TopicRef => !!r && o.photos >= r.min && o.suits(r.key));
+  if (!plain.length) return made;
+  const seed = o.shop?.id ? shopSeed(o.shop.id, 'plain') : 0; const at = (seed + Math.max(0, Math.floor(o.turn ?? 0)) * 3) % plain.length;
+  // the walk is taken five apart, so the three are of different drawings; what was worn comes back only when nothing else is left
+  const step = [5, 3, 1].find((n) => plain.length % n !== 0 || n === 1) as number; const walk = plain.map((_, i) => plain[(at + i * step) % plain.length]);
+  const worn = new Set(o.shop?.looks ?? []); const left = [...walk.filter((r) => !worn.has(r.key)), ...walk.filter((r) => worn.has(r.key))];
+  return [...made, ...left].slice(0, 3);
+}

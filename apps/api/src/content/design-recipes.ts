@@ -8,7 +8,7 @@
  * if the two drift apart.
  */
 import { freshLooks, shopWardrobe } from './shop-signature';
-import { TOPIC_AIRY, TOPIC_TALL, topicLooks } from './design-topics';
+import { TOPIC_AIRY, TOPIC_TALL, handLooks } from './design-topics';
 
 export interface RecipeRef { key: string; name: string; min: number }
 
@@ -128,9 +128,11 @@ export function suitsCount(key: string, pictures: number): boolean { return !HID
  */
 export function recipesFor(tradeKey: string | null | undefined, photos: number, index = 0, shop?: { id: string; looks?: readonly string[] } | null, pictures: number = photos === 3 ? 4 : photos, /** rt740: what the post is for (design-topics purposeOf) */ purpose: string | null = null): RecipeRef[] {
   const general = generalLooks(tradeKey, photos, index, shop, pictures);
-  // the sheets made for this day or subject lead; one of the trade's own looks stays among the three, so there is always another manner to choose
-  const made = topicLooks(tradeKey, purpose, { suits: (k) => suitsCount(k, pictures), photos, turn: index, shop }).slice(0, 2);
-  return made.length ? [...made, ...general].slice(0, 3) : general;
+  if (!purpose) return general;
+  // rt743: every post is made by hand (the CEO, 30/12/2026) — two sheets for its day or subject and a plain one; one turn in three
+  // the last is a look of the trade's older library, so a feed is not all of one manner
+  const made = handLooks(tradeKey, purpose, { suits: (k) => suitsCount(k, pictures), photos, turn: index, shop });
+  return (((Math.floor(index) % 3) + 3) % 3 === 2 ? [...made.slice(0, 2), ...general, ...made.slice(2)] : [...made, ...general]).slice(0, 3);
 }
 function generalLooks(tradeKey: string | null | undefined, photos: number, index: number, shop: { id: string; looks?: readonly string[] } | null | undefined, pictures: number): RecipeRef[] {
   // rt610: a trade we have no wardrobe for wears the clean one, as it wears the service compositions

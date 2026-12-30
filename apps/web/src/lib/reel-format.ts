@@ -25,6 +25,7 @@ import { coverRect, ease, popIn } from './design-layout';
 import { bodyFont, displayFont, fineFont, monoFont, softFont } from './design-draw';
 import { dressEnd, dressHook, dressInvite, isReelDress, printWipe } from './reel-dress';
 import { fitBlock, type Pic } from './design-compose';
+import { handAsk, handClear, handEnd, handHook, handLine, handNote, handOf, handTag } from './reel-hand';
 import { boardRich, boardScenes, paintBoard, paintBoardEnd, paintBoardWords, BOARD_SCENES, type BoardScene } from './reel-board';
 import { inkOn, paletteOf } from './design-recipe';
 
@@ -258,7 +259,7 @@ export function sourcesOf(shot: ReelShot): number[] { if (shot.srcs?.length) ret
 
 // ------------------------------------------------------------------ painting
 
-interface Words { headline: string; sub: string; salon: string; link: string; accent: string; /** rt621: the shop's lettering */ voice?: string; /** rt640: the service this reel is about and how long it takes, from the shop's own menu */ tag?: string; /** rt641: the shop's own Google rating line */ proof?: string; /** rt693: what the reel is made of — its trade's dress (reel-dress.ts) */ dress?: string; /** rt699: the occasion the post is for, and the shop's language (a board's seal names the day) */ occasion?: string; lang?: string; /** rt701: the last shot is framed on the work, so the craft dress may ring it */ ring?: boolean }
+interface Words { headline: string; sub: string; salon: string; link: string; accent: string; /** rt621: the shop's lettering */ voice?: string; /** rt640: the service this reel is about and how long it takes, from the shop's own menu */ tag?: string; /** rt641: the shop's own Google rating line */ proof?: string; /** rt693: what the reel is made of — its trade's dress (reel-dress.ts) */ dress?: string; /** rt743: whose trade this is — the reel is then made by the same hand as the shop's photo posts (reel-hand.ts) */ trade?: string; /** rt699: the occasion the post is for, and the shop's language (a board's seal names the day) */ occasion?: string; lang?: string; /** rt701: the last shot is framed on the work, so the craft dress may ring it */ ring?: boolean }
 type Pal = Record<string, string>;
 const up = (t: string) => String(t || '').toLocaleUpperCase('vi');
 const track = (ctx: Ctx, px: number) => { try { (ctx as Ctx & { letterSpacing?: string }).letterSpacing = `${px}px`; } catch { /* no tracking */ } };
@@ -287,7 +288,7 @@ const isStill = (p: Pic) => !('videoWidth' in (p.el as object));
  * keeps the cheap versions. The renderer turns this on for its run.
  */
 let rich = false;
-export function reelRich(on: boolean) { rich = on; boardRich(on); }
+export function reelRich(on: boolean) { rich = on; boardRich(on); handClear(); }
 /** The grade: a little contrast and colour, a touch of warmth — phone footage under salon light comes out flat and cold. */
 const GRADE = 'contrast(1.08) saturate(1.14) brightness(1.02) sepia(0.06)';
 const backOut = (x: number) => { const q = Math.max(0, Math.min(1, x)) - 1; return 1 + 2.2 * q * q * q + 1.2 * q * q; };
@@ -372,10 +373,10 @@ export function aimAt(zoom: number, focus: [number, number], at: readonly [numbe
   return { zoom: Math.max(zoom, need), focus: [c(at[0] + (focus[0] - 0.5) * 0.3), c(at[1] + (focus[1] - 0.5) * 0.3)] };
 }
 
-export function paintShot(ctx: Ctx, W: number, H: number, plan: ReelPlan, i: number, t: number, srcs: (Pic | undefined)[], pal: Pal, prev?: CanvasImageSource | null, dress?: unknown, foci?: readonly (readonly [number, number] | null | undefined)[]) {
+export function paintShot(ctx: Ctx, W: number, H: number, plan: ReelPlan, i: number, t: number, srcs: (Pic | undefined)[], pal: Pal, prev?: CanvasImageSource | null, dress?: unknown, foci?: readonly (readonly [number, number] | null | undefined)[], /** rt743 */ by?: { headline?: string; salon?: string; trade?: unknown; occasion?: unknown; lang?: string } | null) {
   const s = plan.shots[i]; const k = W / 1080; const p = Math.min(1, t / s.len); const T = s.at + t;
   // rt696: a board shot is a sheet of paper with the sources laid on it as cards
-  if (s.mode === 'board' && s.scene) { paintBoard(ctx, W, H, { scene: s.scene, srcs: s.srcs ?? [s.src], len: s.len, paper: s.paper ?? 0, lean: s.lean ?? 1, stay: i === plan.shots.length - 1, opens: i === 0 }, t, srcs, pal, dress, foci); return; }
+  if (s.mode === 'board' && s.scene) { paintBoard(ctx, W, H, { scene: s.scene, srcs: s.srcs ?? [s.src], len: s.len, paper: s.paper ?? 0, lean: s.lean ?? 1, stay: i === plan.shots.length - 1, opens: i === 0 }, t, srcs, pal, dress, foci, by); return; }
   // rt622: the move eases out of the cut and into the next one — a hand on the lens, not a motor
   const move = s.zoom[0] + (s.zoom[1] - s.zoom[0]) * (p * p * (3 - 2 * p));
   // rt695: the shot is framed on the work in its source (and a split's second source on its own)
@@ -543,6 +544,15 @@ export function paintWords(ctx: Ctx, W: number, H: number, plan: ReelPlan, T: nu
   const lightBg = false; // rt693: every shot is footage now (the framed page and the flat panel are gone)
   const cta = w.sub ? `${w.sub} →` : '';
   const dress = isReelDress(w.dress) ? w.dress : null;
+  // rt743: the hook, the shop and the invitation in the photo posts' own materials (the explainer's note is painted with its lines, in paintStory)
+  const hand = handOf(w, pal);
+  if (hand) {
+    const away = Math.max(0, Math.min(1, (plan.hookUntil - T) / 0.25)); handTag(ctx, W, hand, w.salon);
+    if (plan.format === 'explain') return;
+    if (T < plan.hookUntil) handHook(ctx, W, hand, T, away, plan.make + plan.alt + (plan.format === 'beats' ? 1 : plan.format === 'editorial' ? 2 : 0), w);
+    if (T > plan.payoffFrom) handAsk(ctx, W, hand, T - plan.payoffFrom, w.sub);
+    return;
+  }
   ctx.save(); ctx.textBaseline = 'alphabetic'; ctx.textAlign = 'left';
   const out = Math.max(0, Math.min(1, (plan.hookUntil - T) / 0.25));
   const payoff = Math.max(0, Math.min(1, (T - plan.payoffFrom) / 0.3));
@@ -725,13 +735,16 @@ export function paintStory(ctx: Ctx, W: number, H: number, plan: ReelPlan, T: nu
     if (s?.scene) paintBoardWords(ctx, W, H, { scene: s.scene, srcs: s.srcs ?? [s.src], len: s.len, paper: s.paper ?? 0, lean: s.lean ?? 1, stay: i === plan.shots.length - 1, opens: i === 0 }, t, w, story && isStory(story) ? story.lines : [], pal, w.dress);
     return;
   }
-  if (!story || !isStory(story)) return;
+  const hand = handOf(w, pal); const note = hand && plan.format === 'explain' ? hand : null; const ask = T > plan.payoffFrom ? { cta: w.sub, t: T - plan.payoffFrom } : null;
+  if (!story || !isStory(story)) { if (note) handNote(ctx, W, note, T, w.headline, null, ask); return; }
   if (story.kind === 'ba') { paintBeforeAfter(ctx, W, H, plan, T, story, w, pal); return; }
-  const wins = storyWindows(plan, story); const slots = wins.filter((x): x is { from: number; len: number } => !!x); if (!slots.length) return;
+  const wins = storyWindows(plan, story); const slots = wins.filter((x): x is { from: number; len: number } => !!x); if (!slots.length) { if (note) handNote(ctx, W, note, T, w.headline, null, ask); return; }
   let n = -1; for (let i = 0; i < wins.length; i += 1) { const x = wins[i]; if (x && T >= x.from && T < x.from + x.len) { n = i; break; } }
-  if (n < 0) return;
+  if (n < 0) { if (note) handNote(ctx, W, note, T, w.headline, null, ask); return; }
   const q = T - wins[n]!.from; const len = wins[n]!.len; const k = W / 1080;
+  if (note) { handNote(ctx, W, note, T, w.headline, { text: story.lines[n], n, num: story.kind === 'steps' || story.kind === 'tips', q }, null); return; }
   const a = Math.max(0, Math.min(ease(q / 0.24), 1 - ease((q - (len - 0.2)) / 0.2))); if (a <= 0) return;
+  if (hand) { handLine(ctx, W, hand, q, a, story.lines[n], n, story.kind); return; }
   const light = false; // rt693: every shot is footage now
   const ink = light ? pal.ink : pal.cream; const x0 = W * SAFE.x0; const wide = W * (SAFE.x1 - SAFE.x0); const slide = (1 - ease(q / 0.3)) * 46 * k;
   const line = story.lines[n]; const head = reelFace(displayFont, w.voice);
@@ -815,6 +828,7 @@ export function paintEnd(ctx: Ctx, W: number, H: number, plan: ReelPlan, t: numb
   const k = W / 1080; const calm = plan.format === 'editorial'; const clean = plan.format === 'explain';
   // rt696: a board reel ends on its own sheet — the last scene stays and a booking ticket lands on it
   if (plan.format === 'board') { const ls = plan.shots[plan.shots.length - 1]; paintBoardEnd(ctx, W, H, ls?.paper ?? 0, ls?.lean ?? 1, t, last, w, pal, w.dress); return; }
+  const hand = handOf(w, pal); if (hand) { handEnd(ctx, W, hand, plan.alt + plan.make, t, last, w); return; }
   // rt693: a reel that wears its trade's dress ends on that dress's own card
   if (isReelDress(w.dress)) { dressEnd(ctx, W, H, w.dress, t, last, w, pal, () => backdrop(ctx, last ? { el: last, w: W, h: H } : undefined, W, H, pal.toneDeep, 0.58)); return; }
   ctx.save(); ctx.textBaseline = 'alphabetic';

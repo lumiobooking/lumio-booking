@@ -21,6 +21,8 @@ import { coverRect } from './design-layout';
 import { bodyFont, displayFont, fineFont, handFont, monoFont, softFont } from './design-draw';
 import type { Pic } from './design-compose';
 import { isReelDress, type ReelDress } from './reel-dress';
+import { CAPS, FACE, viFace } from './design-recipe';
+import { handHead, handMark, handNumber, handOf, handSheet, handSlab, handStrip, handTag, handTicket, onPaper, stampPiece, tapePiece, type Hand } from './reel-hand';
 import { OCCASION_LOOK, isOccasion, sealWords } from './design-occasion';
 
 type Ctx = CanvasRenderingContext2D;
@@ -99,6 +101,14 @@ const KITS: Record<ReelDress, Kit> = {
   print: { card: 'press', tilt: 0.9, paper: ['#EFE6D2', '#5A3A22'], dark: '#2B1D12', stick: 'stamp', head: (px) => softFont(px), hand: (px) => softFont(px, true), small: (px) => monoFont(px), label: (px) => monoFont(px), num: (px) => softFont(px), tape: 'rgba(190,170,130,.8)' },
 };
 const kitOf = (dress: unknown): Kit => KITS[isReelDress(dress) ? dress : 'steps'];
+/** rt743: the hand the sheet being painted is made by (reel-hand.ts), or null for the dress's older look. Set at the head of each painter; painting is synchronous. */
+let now: Hand | null = null; let shoutsNow = false;
+/** The dress's cards and scenes in the trade's own colours and faces — `said` is every word on the sheet, so a face that lacks Vietnamese is not chosen for it. */
+function handKit(K: Kit, hand: Hand, said: string): Kit {
+  const h = viFace(hand.h, said, 'headline'); shoutsNow = CAPS.has(h); const n = viFace(hand.a, said, 'headline');
+  return { ...K, card: K.card === 'soft' || K.card === 'clean' ? 'print' : K.card, tilt: Math.max(0.8, K.tilt), paper: [hand.page, K.paper[1]], dark: hand.ink, stick: 'box', head: FACE[h], hand: CAPS.has(n) ? K.hand : FACE[n], num: FACE[h], tape: hand.warm };
+}
+const saidOf = (w: { headline?: string; salon?: string; sub?: string } | null | undefined, lines: readonly string[] = []) => [w?.headline, w?.salon, w?.sub, ...lines].filter(Boolean).join(' ');
 
 const cl = (x: number) => Math.max(0, Math.min(1, x));
 const rad = (d: number) => (d * Math.PI) / 180;
@@ -130,7 +140,7 @@ function wrap(ctx: Ctx, str: string, maxW: number): string[] {
 }
 /** Text that shrinks until it fits `maxW` × `lines`. Returns the height it took and the size it ended at. */
 function put(ctx: Ctx, face: Face, text: string, size: number, colour: string, x: number, y: number, o: { align?: CanvasTextAlign; maxW?: number; lines?: number; lh?: number; alpha?: number; track?: number } = {}): { h: number; size: number } {
-  const str = String(text ?? '').trim(); if (!str) return { h: 0, size };
+  let str = String(text ?? '').trim(); if (!str) return { h: 0, size }; if (now && shoutsNow && FACE_SHOUTS.has(face)) str = str.toLocaleUpperCase('vi');
   ctx.save(); let px = size; let rows: string[] = [str];
   for (;;) {
     ctx.font = face(px); (ctx as unknown as { letterSpacing: string }).letterSpacing = o.track ? `${o.track}px` : '0px';
@@ -143,6 +153,8 @@ function put(ctx: Ctx, face: Face, text: string, size: number, colour: string, x
   return { h: rows.length * lh, size: px };
 }
 
+/** the faces that are all capitals (their small letters are missing or plain) */
+const FACE_SHOUTS: ReadonlySet<Face> = new Set([...CAPS].map((f) => FACE[f]));
 const GRADE = 'contrast(1.06) saturate(1.1)';
 interface Shown { p: Pic | undefined; at: [number, number]; again: number }
 /** A source inside a window, framed on the work in it (rt695); the second time a source is on one board it is looked at closer. */
@@ -156,7 +168,7 @@ function photo(ctx: Ctx, s: Shown, x: number, y: number, w: number, h: number, r
   }
   ctx.restore();
 }
-function tape(ctx: Ctx, cx: number, cy: number, w: number, deg: number, c: string) { ctx.save(); ctx.translate(cx, cy); ctx.rotate(rad(deg)); ctx.fillStyle = c; ctx.fillRect(-w / 2, -20, w, 40); ctx.fillStyle = 'rgba(255,255,255,.18)'; ctx.fillRect(-w / 2, -20, w, 8); ctx.restore(); }
+function tape(ctx: Ctx, cx: number, cy: number, w: number, deg: number, c: string) { ctx.save(); ctx.translate(cx, cy); ctx.rotate(rad(deg)); if (now) { const p = tapePiece(Math.round(w), c, now.seed + Math.round(cx) % 7); ctx.drawImage(p, -p.width / 2, -p.height / 2); ctx.restore(); return; } ctx.fillStyle = c; ctx.fillRect(-w / 2, -20, w, 40); ctx.fillStyle = 'rgba(255,255,255,.18)'; ctx.fillRect(-w / 2, -20, w, 8); ctx.restore(); }
 function pin(ctx: Ctx, cx: number, cy: number, c: string) { ctx.save(); ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.beginPath(); ctx.arc(cx + 2, cy + 5, 17, 0, 7); ctx.fill(); ctx.fillStyle = c; ctx.beginPath(); ctx.arc(cx, cy, 17, 0, 7); ctx.fill(); ctx.fillStyle = 'rgba(255,255,255,.55)'; ctx.beginPath(); ctx.arc(cx - 5, cy - 6, 5, 0, 7); ctx.fill(); ctx.restore(); }
 function peg(ctx: Ctx, cx: number, cy: number) { ctx.save(); ctx.fillStyle = '#C9A46A'; rr(ctx, cx - 13, cy - 34, 26, 68, 6); ctx.fill(); ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.fillRect(cx - 13, cy - 4, 26, 5); ctx.restore(); }
 
@@ -173,10 +185,11 @@ function card(ctx: Ctx, K: Kit, pal: Pal, s: Shown, x: number, y: number, w: num
   const st = o.style ?? K.card;
   pop(ctx, x + w / 2, y + h / 2, k, deg * K.tilt, () => {
     const f = frameOf(st, w, !!o.cap);
+    if (now) handSlab(ctx, now, x, y, w, h, st === 'press' ? '#F6EEDA' : '#FFFDF7', 'cut', Math.round(x) % 9); else {
     under(ctx, x, y, w, h, f.r); ctx.save(); shade(ctx, st === 'soft' ? 46 : 30, st === 'soft' ? 18 : 12, st === 'soft' ? 0.2 : 0.3); ctx.fillStyle = f.bg; rr(ctx, x, y, w, h, f.r); ctx.fill(); unshade(ctx);
     if (st === 'clean') { ctx.strokeStyle = pal.accent; ctx.lineWidth = 5; rr(ctx, x, y, w, h, f.r); ctx.stroke(); }
-    ctx.restore();
-    photo(ctx, s, x + f.m, y + f.m, w - 2 * f.m, h - f.m - f.mb, f.r * 0.7, (o.zoom ?? 1) + t * 0.012);
+    ctx.restore(); }
+    photo(ctx, s, x + f.m, y + f.m, w - 2 * f.m, h - f.m - f.mb, now ? 0 : f.r * 0.7, (o.zoom ?? 1) + t * 0.012);
     if (o.tape) tape(ctx, x + w * (o.tape === 2 ? 0.78 : 0.24), y + 4, Math.min(200, w * 0.36), o.tape === 2 ? 7 : -8, K.tape);
     if (o.pin) pin(ctx, x + w / 2, y + 26, pal.accent); if (o.peg) peg(ctx, x + w / 2, y + 6);
   });
@@ -189,6 +202,7 @@ function caption(ctx: Ctx, K: Kit, text: string, x: number, y: number, w: number
 /** A label stuck on the board, centred at cx, cy — in the shop's colour and the dress's shape. */
 function sticker(ctx: Ctx, K: Kit, pal: Pal, text: string, cx: number, cy: number, o: { k?: number; size?: number; deg?: number; maxW?: number } = {}) {
   const str = String(text ?? '').trim(); const k = o.k ?? 1; if (!str || k <= 0) return;
+  if (now) { handStrip(ctx, now, str, cx, cy, { k, size: o.size ?? 58, deg: (o.deg ?? -3) * K.tilt, maxW: o.maxW ?? 780 }); return; }
   let size = o.size ?? 58; ctx.save(); ctx.font = K.label(size); let tw = ctx.measureText(str).width; const mw = o.maxW ?? 780;
   if (tw > mw) { size = Math.max(22, Math.floor((size * mw) / tw)); ctx.font = K.label(size); tw = ctx.measureText(str).width; } ctx.restore();
   const padX = size * 0.62; const w = tw + 2 * padX; const h = size * 1.62; const x = cx - w / 2; const y = cy - h / 2;
@@ -203,6 +217,7 @@ function sticker(ctx: Ctx, K: Kit, pal: Pal, text: string, cx: number, cy: numbe
   });
 }
 function badge(ctx: Ctx, K: Kit, pal: Pal, text: string, cx: number, cy: number, r: number, k: number) {
+  if (now) { handNumber(ctx, now, text, cx, cy, r, k); return; }
   pop(ctx, cx, cy, k, -6 * K.tilt, () => {
     ctx.save(); ctx.fillStyle = pal.accent; ctx.beginPath(); ctx.arc(cx, cy, r, 0, 7); ctx.fill(); ctx.strokeStyle = '#FFFFFF'; ctx.lineWidth = 6; ctx.beginPath(); ctx.arc(cx, cy, r - 3, 0, 7); ctx.stroke();
     ctx.font = K.num(Math.round(r * 1.1)); ctx.fillStyle = pal.onAccent; ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic'; ctx.fillText(text, cx, cy + r * 0.4); ctx.restore();
@@ -226,7 +241,13 @@ function jag(ctx: Ctx, y: number, dir: number, colour: string, seed: number) {
 }
 
 /** The sheet the whole reel is laid on. */
-function paper(ctx: Ctx, K: Kit, kind: string) {
+function paper(ctx: Ctx, K: Kit, kind: string) { if (now) handSheet(ctx, now, kind, (c) => ground(c, K, kind)); else ground(ctx, K, kind); }
+/** a slab of paper under words: cut by hand, or the dress's own plain one */
+function slab(ctx: Ctx, x: number, y: number, w: number, h: number, r: number, c: string, s: [number, number, number], how: 'cut' | 'torn' = 'cut') {
+  if (now) { handSlab(ctx, now, x, y, w, h, c, how); return; }
+  under(ctx, x, y, w, h, r); ctx.save(); shade(ctx, s[0], s[1], s[2]); ctx.fillStyle = c; rr(ctx, x, y, w, h, r); ctx.fill(); unshade(ctx); ctx.restore();
+}
+function ground(ctx: Ctx, K: Kit, kind: string) {
   const [a, b] = K.paper; ctx.fillStyle = a; ctx.fillRect(0, 0, 1080, 1920); ctx.save();
   if (kind === 'grid' || kind === 'graph') {
     const s = kind === 'graph' ? 54 : 108; ctx.strokeStyle = b; ctx.lineWidth = kind === 'graph' ? 1.5 : 3; ctx.globalAlpha = kind === 'graph' ? 0.55 : 0.7; ctx.beginPath();
@@ -284,8 +305,8 @@ export interface BoardShot { scene: BoardScene; srcs: number[]; len: number; pap
 /**
  * The sheet and the pictures on it at moment `t` of a scene — no words (paintBoardWords sets them, after the grain).
  */
-export function paintBoard(ctx: Ctx, W: number, H: number, shot: BoardShot, t: number, pics: (Pic | undefined)[], pal: Pal, dress: unknown, foci?: readonly (readonly [number, number] | null | undefined)[]) {
-  const d: ReelDress = isReelDress(dress) ? dress : 'steps'; const K = kitOf(d); const papers = BOARD_PAPERS[d];
+export function paintBoard(ctx: Ctx, W: number, H: number, shot: BoardShot, t: number, pics: (Pic | undefined)[], pal: Pal, dress: unknown, foci?: readonly (readonly [number, number] | null | undefined)[], by?: { headline?: string; salon?: string; trade?: unknown; occasion?: unknown; lang?: string } | null) {
+  const d: ReelDress = isReelDress(dress) ? dress : 'steps'; now = onPaper(handOf(by, pal), shot.paper); const K = now ? handKit(kitOf(d), now, saidOf(by)) : kitOf(d); const papers = BOARD_PAPERS[d];
   ctx.save(); ctx.scale(W / 1080, H / 1920);
   paper(ctx, K, papers[((shot.paper % papers.length) + papers.length) % papers.length]);
   const gone = shot.stay ? 0 : boardLeave(t, shot.len); ctx.globalAlpha = 1 - gone; ctx.translate(0, -60 * gone * gone);
@@ -305,7 +326,7 @@ export function paintBoard(ctx: Ctx, W: number, H: number, shot: BoardShot, t: n
     const k = out3(pr(t, 0.2, 0.7)); const top = 880 - 340 * k; const bot = 880 + 400 * k;
     if (k > 0) { photo(ctx, S(0), 0, top - 10, 1080, bot - top + 20, 0, 1.05 + t * 0.012); jag(ctx, top, 1, K.paper[0], 4); jag(ctx, bot, -1, K.paper[0], 9); tape(ctx, 820, bot + 6, 220, -6, K.tape); }
   } else if (scene === 'postcard') {
-    pop(ctx, 540, 830, e(0), -2 * K.tilt * lean, () => { under(ctx, 70, 400, 940, 860, 0); ctx.save(); shade(ctx, 30, 12, 0.28); ctx.fillStyle = '#FBF6EA'; ctx.fillRect(70, 400, 940, 860); unshade(ctx); ctx.restore(); photo(ctx, S(0), 110, 440, 860, 500, 0, 1 + t * 0.01);
+    pop(ctx, 540, 830, e(0), -2 * K.tilt * lean, () => { slab(ctx, 70, 400, 940, 860, 0, '#FBF6EA', [30, 12, 0.28]); photo(ctx, S(0), 110, 440, 860, 500, 0, 1 + t * 0.01);
       ctx.save(); ctx.strokeStyle = pal.accent; ctx.lineWidth = 3; ctx.beginPath(); for (let i = 0; i < 3; i += 1) { ctx.moveTo(640, 1060 + i * 62); ctx.lineTo(960, 1060 + i * 62); } ctx.moveTo(610, 990); ctx.lineTo(610, 1220); ctx.stroke(); ctx.restore(); });
   } else if (scene === 'arches') {
     ([[70, 560, 280, 700], [380, 430, 320, 830], [730, 560, 280, 700]] as const).forEach(([x, y, w, h], i) => {
@@ -318,7 +339,7 @@ export function paintBoard(ctx: Ctx, W: number, H: number, shot: BoardShot, t: n
     if (scene === 'steps') doodle(ctx, 'dash', 280, 560, 810, 1200, pal.accent, pr(t, 0.3, 1.2), 7);
     if (scene === 'garland') { ctx.save(); ctx.strokeStyle = K.dark; ctx.lineWidth = 5; for (const [y0, sag] of [[380, 70], [900, 60]]) { ctx.beginPath(); ctx.moveTo(-10, y0); ctx.quadraticCurveTo(540, y0 + sag, 1090, y0 + 10); ctx.stroke(); } ctx.restore(); }
     if (scene === 'timeline') { ctx.save(); ctx.strokeStyle = pal.accent; ctx.lineWidth = 8; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(150, 440); ctx.lineTo(150, 440 + 900 * out3(pr(t, 0.1, 1.4))); ctx.stroke(); ctx.restore(); }
-    if (scene === 'notebook') pop(ctx, 540, 860, e(0), -1.5 * K.tilt * lean, () => { under(ctx, 90, 340, 900, 1040, 0); ctx.save(); shade(ctx, 30, 12, 0.25); ctx.fillStyle = '#FFFEF8'; ctx.fillRect(90, 340, 900, 1040); unshade(ctx); ctx.strokeStyle = '#C9D8E6'; ctx.lineWidth = 3; ctx.beginPath(); for (let y = 560; y < 1340; y += 120) { ctx.moveTo(90, y + 36); ctx.lineTo(990, y + 36); } ctx.stroke(); ctx.fillStyle = K.paper[0]; for (let y = 420; y < 1340; y += 150) { ctx.beginPath(); ctx.arc(136, y, 17, 0, 7); ctx.fill(); } ctx.restore(); });
+    if (scene === 'notebook') pop(ctx, 540, 860, e(0), -1.5 * K.tilt * lean, () => { slab(ctx, 90, 340, 900, 1040, 0, '#FFFEF8', [30, 12, 0.25]); ctx.save(); ctx.strokeStyle = '#C9D8E6'; ctx.lineWidth = 3; ctx.beginPath(); for (let y = 560; y < 1340; y += 120) { ctx.moveTo(90, y + 36); ctx.lineTo(990, y + 36); } ctx.stroke(); ctx.fillStyle = K.paper[0]; for (let y = 420; y < 1340; y += 150) { ctx.beginPath(); ctx.arc(136, y, 17, 0, 7); ctx.fill(); } ctx.restore(); });
     if (scene === 'slip') pop(ctx, 320, 860, e(0), -2 * K.tilt * lean, () => { const x = 70; const y = 340; const w = 500; const h = 1040; under(ctx, x, y, w, h, 0); ctx.save(); shade(ctx, 26, 10, 0.28); ctx.fillStyle = '#FFFEF7'; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + w, y); ctx.lineTo(x + w, y + h); for (let i = 18; i >= 0; i -= 1) ctx.lineTo(x + (w * i) / 18, y + h + (i % 2 ? 18 : 0)); ctx.closePath(); ctx.fill(); unshade(ctx); ctx.restore(); });
     const cards = cardsOf(scene, K);
     // (a stack is laid from the bottom up: its last slot lands first and lies underneath)
@@ -333,7 +354,7 @@ export function paintBoard(ctx: Ctx, W: number, H: number, shot: BoardShot, t: n
     if (scene === 'swatch') for (let i = 0; i < 4; i += 1) { const x = 190 + i * 234; const y = 1210; pop(ctx, x, y, e(2 + i * 0.5), 0, () => { ctx.save(); shade(ctx, 12, 6, 0.3); ctx.fillStyle = '#FFFFFF'; ctx.beginPath(); ctx.arc(x, y, 104, 0, 7); ctx.fill(); unshade(ctx); ctx.beginPath(); ctx.arc(x, y, 92, 0, 7); ctx.clip(); photo(ctx, S(i + 1), x - 92, y - 92, 184, 184, 0, 1.6 + t * 0.01); ctx.restore(); }); }
     if (scene === 'steps' || scene === 'top3') cards.forEach((c, n) => badge(ctx, K, pal, String(n + 1), c.b[0] + 34, c.b[1] + 34, scene === 'top3' && n === 0 ? 56 : 46, e(c.i + 0.8)));
     if (scene === 'timeline') [0, 1, 2].forEach((n) => badge(ctx, K, pal, String(n + 1), 150, 520 + n * 310, 50, e(n * 1.2)));
-    if (scene === 'stamp') {
+    if (scene === 'stamp' && !now) {
       const a = pr(t, 1, 0.18); if (a > 0) { ctx.save(); ctx.translate(770, 1130); ctx.rotate(rad(12)); const s = 1.7 - 0.7 * out3(a); ctx.scale(s, s); ctx.globalAlpha *= 0.9 * a; ctx.strokeStyle = pal.accent; ctx.lineWidth = 10; ctx.beginPath(); ctx.arc(0, 0, 196, 0, 7); ctx.stroke(); ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(0, 0, 176, 0, 7); ctx.stroke(); ctx.beginPath(); ctx.arc(0, 0, 112, 0, 7); ctx.stroke(); ctx.restore(); }
     }
   }
@@ -347,13 +368,15 @@ export interface BoardWords { headline: string; sub: string; salon: string; link
  * the post's; a word the post does not have is simply not drawn.
  */
 export function paintBoardWords(ctx: Ctx, W: number, H: number, shot: BoardShot, t: number, w: BoardWords, lines: readonly string[], pal: Pal, dress: unknown) {
-  const d: ReelDress = isReelDress(dress) ? dress : 'steps'; const K = kitOf(d);
-  const L = lines.map((s) => String(s ?? '').trim()).filter(Boolean); const cta = w.sub ? `${w.sub} →` : ''; const short = (w.tag ?? '').trim() || w.headline; const lean = shot.lean < 0 ? -1 : 1; const scene = shot.scene;
+  const d: ReelDress = isReelDress(dress) ? dress : 'steps';
+  const L = lines.map((s) => String(s ?? '').trim()).filter(Boolean); now = onPaper(handOf(w, pal), shot.paper); const hand = now; const K = hand ? handKit(kitOf(d), hand, saidOf(w, L)) : kitOf(d); const cta = w.sub ? `${w.sub} →` : ''; const short = (w.tag ?? '').trim() || w.headline; const lean = shot.lean < 0 ? -1 : 1; const scene = shot.scene;
   ctx.save(); ctx.scale(W / 1080, H / 1920);
   // who it is (kept on every scene) and where to book
-  put(ctx, K.small, w.salon.toUpperCase(), 30, pal.accentDeep, 92, 290, { track: 3, maxW: 620, lines: 1 });
+  if (hand) { ctx.save(); ctx.translate(0, -26); handTag(ctx, 1080, hand, w.salon); ctx.restore(); } else put(ctx, K.small, w.salon.toUpperCase(), 30, pal.accentDeep, 92, 290, { track: 3, maxW: 620, lines: 1 });
   // rt699: a post made for an occasion carries the day's own seal (the same words and colours its photo posts wear) in place of the monogram
-  if (isOccasion(w.occasion)) { const look = OCCASION_LOOK[w.occasion]; const [small, bigWord] = sealWords(w.occasion, w.headline, w.lang);
+  if (hand && scene === 'stamp') { /* the stamp is the scene: it comes down on the print below */ }
+  else if (hand) { const [small, big] = isOccasion(w.occasion) ? sealWords(w.occasion, w.headline, w.lang) : ['', '']; handMark(ctx, hand, w.salon, big ? { small, big } : null); }
+  else if (isOccasion(w.occasion)) { const look = OCCASION_LOOK[w.occasion]; const [small, bigWord] = sealWords(w.occasion, w.headline, w.lang);
     ctx.save(); ctx.translate(880, 318); ctx.rotate(rad(-8 * Math.max(0.5, K.tilt))); ctx.fillStyle = look.seal; ctx.beginPath(); ctx.arc(0, 0, 104, 0, 7); ctx.fill(); ctx.strokeStyle = look.sealInk; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(0, 0, 92, 0, 7); ctx.stroke(); ctx.restore();
     ctx.save(); ctx.translate(880, 318); ctx.rotate(rad(-8 * Math.max(0.5, K.tilt))); put(ctx, (px) => softFont(px, true), small, 34, look.sealInk, 0, -12, { align: 'center', maxW: 160, lines: 1 }); put(ctx, displayFont, bigWord, 40, look.sealInk, 0, 34, { align: 'center', maxW: 160, lines: 1 }); ctx.restore();
   } else
@@ -366,28 +389,28 @@ export function paintBoardWords(ctx: Ctx, W: number, H: number, shot: BoardShot,
   const caps = (from = 0) => cards.forEach((c, n) => { if (c.o?.cap && L[n + from]) caption(ctx, K, L[n + from], c.b[0], c.b[1], c.b[2], c.b[3], c.b[4] * lean, e(c.i), c.o.style); });
 
   switch (scene) {
-    case 'hero': st(w.headline, 540, 1280, { k: e(2), size: 72, deg: 2, maxW: 820 }); put(ctx, K.hand, cta, 52, K.dark, 540, 1396, { align: 'center', maxW: 800, lines: 1, alpha: pr(t, 1.2, 0.4) }); break;
+    case 'hero': if (hand) { st(w.headline, 520, 1236, { k: e(2), size: 74, deg: -2, maxW: 780 }); st(cta, 560, 1394, { k: e(3.4), size: 46, deg: 2, maxW: 640 }); break; } st(w.headline, 540, 1280, { k: e(2), size: 72, deg: 2, maxW: 820 }); put(ctx, K.hand, cta, 52, K.dark, 540, 1396, { align: 'center', maxW: 800, lines: 1, alpha: pr(t, 1.2, 0.4) }); break;
     case 'bigTwo': st(short, 300, 1290, { k: e(3.5), size: 54, deg: -4, maxW: 500 }); break;
     case 'grid6': if (L.length) cards.forEach((c, n) => { if (L[n]) st(L[n], c.b[0] + 190, c.b[1] + 300, { k: e(c.i + 1.2), size: 40, deg: n % 2 ? 2 : -2, maxW: 380 }); }); else st(short, 540, 850, { k: e(4.5), size: 56, deg: -4, maxW: 760 }); break;
     case 'proof': {
       st(short, 300, 372, { k: e(1.5), size: 56, deg: -4, maxW: 480 });
-      pop(ctx, 525, 1185, e(3), -2 * K.tilt * lean, () => { under(ctx, 110, 1010, 830, 350, 26); ctx.save(); shade(ctx, 26, 10, 0.25); ctx.fillStyle = '#FFFFFF'; rr(ctx, 110, 1010, 830, 350, K.card === 'print' || K.card === 'press' ? 8 : 26); ctx.fill(); unshade(ctx); ctx.fillStyle = pal.accent; ctx.beginPath(); ctx.arc(180, 1086, 36, 0, 7); ctx.fill(); ctx.restore();
+      pop(ctx, 525, 1185, e(3), -2 * K.tilt * lean, () => { slab(ctx, 110, 1010, 830, 350, K.card === 'print' || K.card === 'press' ? 8 : 26, '#FFFFFF', [26, 10, 0.25], 'torn'); ctx.save(); ctx.fillStyle = pal.accent; ctx.beginPath(); ctx.arc(180, 1086, 36, 0, 7); ctx.fill(); ctx.restore();
         put(ctx, (px) => bodyFont(px, 700), w.salon, 32, '#333333', 236, 1098, { maxW: 660, lines: 1 });
         // the shop's own rating line when it has one; otherwise what the post says
-        put(ctx, K.head, w.proof?.trim() || w.headline, w.proof ? 64 : 56, '#222222', 158, 1206, { maxW: 734, lines: 2, lh: 1.16 }); });
+        if (hand && !w.proof?.trim()) handHead(ctx, hand, w.headline, 150, 1130, 740, 196, 130, 1, { ground: '#FFFFFF' }); else put(ctx, K.head, w.proof?.trim() || w.headline, w.proof ? 64 : 56, '#222222', 158, 1206, { maxW: 734, lines: 2, lh: 1.16 }); });
       break; }
     case 'stack': caption(ctx, K, short, 190, 360, 700, 860, -2 * lean, e(2), 'polaroid'); st(cta, 540, 1330, { k: e(3.5), size: 58, deg: 2 }); break;
     case 'steps': if (L.length) ([[770, 540], [180, 960], [320, 1290]] as const).forEach(([x, y], n) => { if (L[n]) st(L[n], x, y, { k: e(n + 1.3), size: 50, deg: n % 2 ? 3 : -3, maxW: n === 2 ? 480 : 320 }); }); else st(short, 300, 1290, { k: e(3.5), size: 52, deg: -3, maxW: 500 }); break;
-    case 'strip': { const r = put(ctx, K.head, w.headline, Math.round(104 * big), K.dark, 96, 440, { maxW: 800, lines: 3, lh: 1.06, alpha: pr(t, 0.1, 0.4) }); doodle(ctx, 'under', 96, 440 + r.h - r.size * 0.7, 560, 440 + r.h - r.size * 0.7, pal.accent, pr(t, 0.6, 0.5), 9); st(cta, 360, 1340, { k: e(4), size: 56 }); break; }
+    case 'strip': { if (hand) { handHead(ctx, hand, w.headline, 80, 400, 800, 330, 210, pr(t, 0.1, 0.4), { mark: 'under' }); st(cta, 360, 1340, { k: e(4), size: 56 }); break; } const r = put(ctx, K.head, w.headline, Math.round(104 * big), K.dark, 96, 440, { maxW: 800, lines: 3, lh: 1.06, alpha: pr(t, 0.1, 0.4) }); doodle(ctx, 'under', 96, 440 + r.h - r.size * 0.7, 560, 440 + r.h - r.size * 0.7, pal.accent, pr(t, 0.6, 0.5), 9); st(cta, 360, 1340, { k: e(4), size: 56 }); break; }
     case 'loupe': st(short, 330, 1340, { k: e(3.5), size: 50, maxW: 500 }); break;
-    case 'notebook': pop(ctx, 540, 860, e(0), -1.5 * K.tilt * lean, () => { put(ctx, K.hand, w.headline, 80, pal.accentDeep, 190, 470, { maxW: 360, lines: 3, lh: 1 });
+    case 'notebook': pop(ctx, 540, 860, e(0), -1.5 * K.tilt * lean, () => { if (hand) handHead(ctx, hand, w.headline, 180, 380, 380, 230, 130, 1, { ground: '#FFFEF8' }); else put(ctx, K.hand, w.headline, 80, pal.accentDeep, 190, 470, { maxW: 360, lines: 3, lh: 1 });
       L.slice(0, 5).forEach((s, i) => { const y = 700 + i * 120; const a = pr(t, 0.8 + i * 0.25, 0.25); if (a > 0) { doodle(ctx, 'check', 196, y - 22, 0, 0, pal.accent, a, 8); put(ctx, K.hand, s, 62, K.dark, 264, y, { alpha: a, maxW: i < 2 ? 280 : 680, lines: 1 }); } }); }); break;
-    case 'torn': put(ctx, K.head, w.headline, Math.round(92 * big), K.dark, 92, 400, { maxW: 780, lines: 2, lh: 1.04, alpha: pr(t, 0.5, 0.4) }); st(cta, 360, 1352, { k: e(4), size: 56 }); break;
+    case 'torn': if (hand) handHead(ctx, hand, w.headline, 80, 336, 760, 160, 150, pr(t, 0.5, 0.4)); else put(ctx, K.head, w.headline, Math.round(92 * big), K.dark, 92, 400, { maxW: 780, lines: 2, lh: 1.04, alpha: pr(t, 0.5, 0.4) }); st(cta, 360, 1352, { k: e(4), size: 56 }); break;
     case 'pinboard': st(short, 540, 862, { k: e(4.5), size: 56, deg: -5, maxW: 700 }); break;
-    case 'ticket': pop(ctx, 540, 1180, e(2), -2 * K.tilt * lean, () => { const x = 110; const y = 1010; const wd = 860; const h = 340; under(ctx, x, y, wd, h, 22); ctx.save(); shade(ctx, 26, 10, 0.28); ctx.fillStyle = '#FFF9EC'; rr(ctx, x, y, wd, h, 22); ctx.fill(); unshade(ctx); ctx.fillStyle = K.paper[0]; for (const yy of [y, y + h]) { ctx.beginPath(); ctx.arc(x + 640, yy, 24, 0, 7); ctx.fill(); } ctx.strokeStyle = pal.accent; ctx.lineWidth = 4; ctx.setLineDash([10, 14]); ctx.beginPath(); ctx.moveTo(x + 640, y + 34); ctx.lineTo(x + 640, y + h - 34); ctx.stroke(); ctx.restore();
+    case 'ticket': pop(ctx, 540, 1180, e(2), -2 * K.tilt * lean, () => { const x = 110; const y = 1010; const wd = 860; const h = 340; slab(ctx, x, y, wd, h, 22, '#FFF9EC', [26, 10, 0.28]); ctx.save(); ctx.fillStyle = K.paper[0]; for (const yy of [y, y + h]) { ctx.beginPath(); ctx.arc(x + 640, yy, 24, 0, 7); ctx.fill(); } ctx.strokeStyle = pal.accent; ctx.lineWidth = 4; ctx.setLineDash([10, 14]); ctx.beginPath(); ctx.moveTo(x + 640, y + 34); ctx.lineTo(x + 640, y + h - 34); ctx.stroke(); ctx.restore();
       put(ctx, K.small, w.salon.toUpperCase(), 26, pal.accentDeep, x + 48, y + 70, { track: 4, maxW: 560, lines: 1 }); put(ctx, K.head, w.sub || w.headline, Math.round(112 * big), K.dark, x + 48, y + 196, { maxW: 560, lines: 1 }); put(ctx, K.small, w.link, 26, K.dark, x + 48, y + 272, { track: 1, maxW: 560, lines: 1 }); put(ctx, K.num, '→', 130, pal.accent, x + 750, y + 214, { align: 'center' }); }); break;
-    case 'bubble': pop(ctx, 500, 480, e(0), -2 * K.tilt * lean, () => { under(ctx, 90, 350, 780, 250, 40); ctx.save(); shade(ctx, 26, 10, 0.28); ctx.fillStyle = '#FFFFFF'; rr(ctx, 90, 350, 780, 250, 40); ctx.fill(); ctx.beginPath(); ctx.moveTo(250, 590); ctx.lineTo(230, 670); ctx.lineTo(340, 596); ctx.closePath(); ctx.fill(); ctx.restore(); put(ctx, K.head, w.headline, Math.round(86 * big), K.dark, 140, 500, { maxW: 680, lines: 2, lh: 1.05 }); });
-      (L.length ? L.slice(0, 2) : [cta]).forEach((s, i) => st(s, i ? 480 : 560, 1262 + i * 92, { k: e(3.5 + i), size: 44, deg: i ? 2 : -2, maxW: 720 })); break;
+    case 'bubble': pop(ctx, 500, 480, e(0), -2 * K.tilt * lean, () => { if (hand) { handSlab(ctx, hand, 84, 350, 770, 270, '#FFFFFF', 'torn'); handHead(ctx, hand, w.headline, 120, 372, 700, 226, 170, 1, { ground: '#FFFFFF' }); return; } under(ctx, 90, 350, 780, 250, 40); ctx.save(); shade(ctx, 26, 10, 0.28); ctx.fillStyle = '#FFFFFF'; rr(ctx, 90, 350, 780, 250, 40); ctx.fill(); ctx.beginPath(); ctx.moveTo(250, 590); ctx.lineTo(230, 670); ctx.lineTo(340, 596); ctx.closePath(); ctx.fill(); ctx.restore(); put(ctx, K.head, w.headline, Math.round(86 * big), K.dark, 140, 500, { maxW: 680, lines: 2, lh: 1.05 }); });
+      (L.length ? L.slice(0, 2) : [cta]).forEach((s, i) => st(s, i ? 480 : 560, 1262 + i * (hand ? 112 : 92), { k: e(3.5 + i), size: 44, deg: i ? 2 : -2, maxW: 720 })); break;
     case 'top3': caps(); if (!L.length) st(short, 540, 912, { k: e(3.5), size: 50, maxW: 620 }); break;
     case 'cross': st(L[0] || short, 250, 356, { k: e(3), size: 56, deg: -4, maxW: 380 }); st(L[1] || cta, 760, 1384, { k: e(3.6), size: 56, deg: 3, maxW: 380 }); break;
     case 'postcard': pop(ctx, 540, 830, e(0), -2 * K.tilt * lean, () => { put(ctx, K.hand, w.headline, 60, K.dark, 120, 1040, { maxW: 470, lines: 3, lh: 1.12 }); put(ctx, K.small, w.salon.toUpperCase(), 24, pal.accentDeep, 642, 1046, { track: 2, maxW: 320, lines: 1 }); put(ctx, K.small, w.link, 20, pal.accentDeep, 642, 1108, { maxW: 320, lines: 1 }); });
@@ -399,8 +422,8 @@ export function paintBoardWords(ctx: Ctx, W: number, H: number, shot: BoardShot,
     case 'slip': pop(ctx, 320, 860, e(0), -2 * K.tilt * lean, () => { const x = 70; const y = 340; const wd = 500; const h = 1040; put(ctx, K.small, w.salon.toUpperCase(), 30, K.dark, x + wd / 2, y + 84, { align: 'center', track: 2, maxW: wd - 60, lines: 1 }); put(ctx, K.small, '· · · · · · · · · · · · · · ·', 26, K.dark, x + wd / 2, y + 136, { align: 'center' });
       L.slice(0, 4).forEach((s, i) => { const yy = y + 250 + i * 150; const a = pr(t, 0.6 + i * 0.25, 0.25); put(ctx, K.head, s, 56, K.dark, x + 36, yy, { alpha: a, maxW: wd - 72, lines: 2, lh: 1.04 }); }); put(ctx, K.hand, cta, 44, pal.accentDeep, x + wd / 2, y + h - 110, { align: 'center', maxW: wd - 70, lines: 2 }); });
       st(short, 800, 1250, { k: e(3.5), size: 46, deg: 5, maxW: 420 }); break;
-    case 'arches': put(ctx, K.head, w.headline, 72, K.dark, 540, 1356, { align: 'center', maxW: 820, lines: 1, alpha: pr(t, 1, 0.5) }); doodle(ctx, 'under', 360, 1384, 720, 1384, pal.accent, pr(t, 1.3, 0.5), 5); break;
-    case 'stamp': { const a = pr(t, 1, 0.18); if (a > 0) { ctx.save(); ctx.translate(770, 1130); ctx.rotate(rad(12)); const s = 1.7 - 0.7 * out3(a); ctx.scale(s, s); ctx.globalAlpha *= 0.9 * a; ctx.fillStyle = pal.accent; ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic'; const str = `${w.salon.toUpperCase()} · `.repeat(2); const chars = Array.from(str); ctx.font = monoFont(34); chars.forEach((ch, i) => { const g = -Math.PI / 2 + (i * Math.PI * 2) / chars.length; ctx.save(); ctx.translate(Math.cos(g) * 144, Math.sin(g) * 144); ctx.rotate(g + Math.PI / 2); ctx.fillText(ch, 0, 12); ctx.restore(); }); ctx.font = K.num(120); ctx.fillText(Array.from(w.salon.trim())[0]?.toUpperCase() ?? '', 0, 42); ctx.restore(); }
+    case 'arches': if (hand) { handHead(ctx, hand, w.headline, 110, 1284, 800, 150, 130, pr(t, 1, 0.5), { align: 'center' }); break; } put(ctx, K.head, w.headline, 72, K.dark, 540, 1356, { align: 'center', maxW: 820, lines: 1, alpha: pr(t, 1, 0.5) }); doodle(ctx, 'under', 360, 1384, 720, 1384, pal.accent, pr(t, 1.3, 0.5), 5); break;
+    case 'stamp': { const a = pr(t, 1, 0.18); if (hand && a > 0) { const p = stampPiece(hand, w.salon, 176, hand.strong, hand.page); const s = 1.7 - 0.7 * out3(a); ctx.save(); ctx.globalAlpha *= a; ctx.translate(760, 1120); ctx.rotate(rad(12)); ctx.scale(s, s); ctx.drawImage(p, -p.width / 2, -p.height / 2); ctx.restore(); } else if (a > 0) { ctx.save(); ctx.translate(770, 1130); ctx.rotate(rad(12)); const s = 1.7 - 0.7 * out3(a); ctx.scale(s, s); ctx.globalAlpha *= 0.9 * a; ctx.fillStyle = pal.accent; ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic'; const str = `${w.salon.toUpperCase()} · `.repeat(2); const chars = Array.from(str); ctx.font = monoFont(34); chars.forEach((ch, i) => { const g = -Math.PI / 2 + (i * Math.PI * 2) / chars.length; ctx.save(); ctx.translate(Math.cos(g) * 144, Math.sin(g) * 144); ctx.rotate(g + Math.PI / 2); ctx.fillText(ch, 0, 12); ctx.restore(); }); ctx.font = K.num(120); ctx.fillText(Array.from(w.salon.trim())[0]?.toUpperCase() ?? '', 0, 42); ctx.restore(); }
       st(cta, 330, 1340, { k: e(4), size: 52 }); break; }
     case 'timeline': L.slice(0, 3).forEach((s, i) => put(ctx, K.head, s, 56, K.dark, 610, 500 + i * 310, { alpha: pr(t, 0.5 + i * 0.3, 0.3), maxW: 330, lines: 3, lh: 1.08 })); break;
     case 'garland': caps(); break;
@@ -414,12 +437,13 @@ export function paintBoardWords(ctx: Ctx, W: number, H: number, shot: BoardShot,
  * invitation, the link and the shop's rating line. `last` is the sheet as the reel left it (without its labels).
  */
 export function paintBoardEnd(ctx: Ctx, W: number, H: number, paperIdx: number, lean: number, t: number, last: CanvasImageSource | null, w: BoardWords, pal: Pal, dress: unknown) {
-  const d: ReelDress = isReelDress(dress) ? dress : 'steps'; const K = kitOf(d); const papers = BOARD_PAPERS[d];
+  const d: ReelDress = isReelDress(dress) ? dress : 'steps'; now = onPaper(handOf(w, pal), paperIdx); const K = now ? handKit(kitOf(d), now, saidOf(w)) : kitOf(d); const papers = BOARD_PAPERS[d];
   if (last) ctx.drawImage(last, 0, 0, W, H);
   ctx.save(); ctx.scale(W / 1080, H / 1920);
   if (!last) paper(ctx, K, papers[((paperIdx % papers.length) + papers.length) % papers.length]);
   // the sheet steps back a little so the ticket is what is read
   ctx.save(); ctx.globalAlpha = 0.42 * out3(pr(t, 0, 0.4)); ctx.fillStyle = K.paper[0]; ctx.fillRect(0, 0, 1080, 1920); ctx.restore();
+  if (now) { handTicket(ctx, now, lean < 0 ? -1 : 1, t, w); ctx.restore(); return; }
   const k = back(pr(t, 0.1, 0.5)); const x = 90; const y = 760; const wd = 900; const h = 600; const cta = w.sub ? `${w.sub} →` : '';
   pop(ctx, 540, y + h / 2, k, -2 * K.tilt * (lean < 0 ? -1 : 1), () => {
     under(ctx, x, y, wd, h, 28); ctx.save(); shade(ctx, 40, 16, 0.3); ctx.fillStyle = '#FFFDF6'; rr(ctx, x, y, wd, h, K.card === 'print' || K.card === 'press' ? 10 : 28); ctx.fill(); unshade(ctx);

@@ -39,6 +39,9 @@ export class PlanDraftScheduler implements OnModuleInit, OnModuleDestroy {
       this.lookedAt = at; this.later = r.later;
       if (r.made) this.logger.log(`Library fill: ${r.made} waiting posts made from new files.`);
     } catch (e) { this.logger.warn(`Library fill: ${(e as Error).message}`); }
+    // rt743: then a few of the machine's own waiting drafts are drawn again in the hand-made sheets
+    try { const n = await this.drafts.restyleWaiting(at); if (n) this.logger.log(`Hand-made sheets: ${n} waiting drafts sent to be drawn again.`); }
+    catch (e) { this.logger.warn(`Hand-made sheets: ${(e as Error).message}`); }
     finally { this.filling = false; }
   }
 

@@ -14,6 +14,7 @@ import { liftFor, reelCues, sfxFor, soundSeed, type Sound } from './reel-sound';
 import { grain, sparkles } from './design-fx';
 import { designComposed, isCompose, type Pic } from './design-compose';
 import { occasionAccent } from './design-occasion';
+import { handClear } from './reel-hand';
 import { cutFor, isReelFormat, isStory, paintEnd, paintShot, paintStory, paintWords, storyPunch, storyShape, reelPalette, reelPlan, reelRich, rateAt, shotAt, sourcesOf, takeStarts, type ReelFormat, type ReelPlan } from './reel-format';
 
 export interface DesignSpec {
@@ -508,13 +509,17 @@ export async function designFormatReel(format: ReelFormat, clips: Blob[], photos
     for (const x of all) void x.v.play().catch(() => undefined);
     await untilReady(all.map((x) => x.v), 6000);
     for (const [i, x] of vids.entries()) await seek(x.v, starts[i][0] ?? 0); // back to where each begins (they ran while the others woke)
+    const lead = pics()[0];
+    const pal = reelPalette(occasionAccent(spec.occasion, spec.accent), lead ? averageOfSource(lead) : null, spec.sig?.paper);
+    const words = { headline: spec.headline, sub: spec.sub, salon: spec.salon, link: spec.link, accent: spec.accent, voice: spec.sig?.voice, tag: typeof spec.tag === 'string' ? spec.tag : undefined, proof: typeof spec.proof === 'string' ? spec.proof : undefined, dress: typeof spec.dress === 'string' ? spec.dress : undefined, trade: typeof spec.industry === 'string' ? spec.industry : undefined, occasion: typeof spec.occasion === 'string' ? spec.occasion : undefined, lang: spec.lang, ring: !vids.length && !!spec.foci?.[plan.shots[plan.shots.length - 1]?.src ?? 0] /* rt704: never on a clip — the work moves in a clip, and the point was read from one frame of it */ };
+    // rt743: every piece of cut paper this reel will show is made now, before the recording runs: a frame then only puts them down
+    { handClear(); const sc = document.createElement('canvas'); sc.width = 1080; sc.height = 1920; const x = sc.getContext('2d')!; const story = isStory(spec.story) ? spec.story : null;
+      for (const [i, s] of plan.shots.entries()) for (const u of [0.35, 0.8]) { const t = s.len * u; paintShot(x, 1080, 1920, plan, i, t, pics(), pal, null, spec.dress, spec.foci, words); paintWords(x, 1080, 1920, plan, s.at + t, words, pal); paintStory(x, 1080, 1920, plan, s.at + t, story, words, pal); }
+      paintEnd(x, 1080, 1920, plan, plan.end * 0.8, sc, words, pal); }
     const r = await startRecorder(1080, 1920, spec.music !== false);
     const { ctx, W, H, snapshot } = r; const snap = snapshot.getContext('2d')!;
     const hold = document.createElement('canvas'); hold.width = W; hold.height = H; const holdCtx = hold.getContext('2d')!;
     if (r.audio && spec.music !== false) music = startMusic(r.audio.ctx, r.audio.dest, plan.total, spec.look, spec.mood, soundSeed(spec));
-    const lead = pics()[0];
-    const pal = reelPalette(occasionAccent(spec.occasion, spec.accent), lead ? averageOfSource(lead) : null, spec.sig?.paper);
-    const words = { headline: spec.headline, sub: spec.sub, salon: spec.salon, link: spec.link, accent: spec.accent, voice: spec.sig?.voice, tag: typeof spec.tag === 'string' ? spec.tag : undefined, proof: typeof spec.proof === 'string' ? spec.proof : undefined, dress: typeof spec.dress === 'string' ? spec.dress : undefined, occasion: typeof spec.occasion === 'string' ? spec.occasion : undefined, lang: spec.lang, ring: !vids.length && !!spec.foci?.[plan.shots[plan.shots.length - 1]?.src ?? 0] /* rt704: never on a clip — the work moves in a clip, and the point was read from one frame of it */ };
     const cue = cues(r); let frame = 0; let first: HTMLCanvasElement | null = null;
     // rt705: which sound marks which moment — the trade's own, turned by this video's seed (reel-sound)
     const marks = reelCues(plan.shots, { dress: spec.dress, seed: soundSeed(spec), board: plan.format === 'board', end: true, occasion: spec.occasion });
@@ -538,7 +543,7 @@ export async function designFormatReel(format: ReelFormat, clips: Blob[], photos
         { // rt640: the picture pushes in a touch as each line of the story lands
           const pz = isStory(spec.story) ? storyPunch(plan, plan.shots[i].at + t, spec.story) : 1;
           if (pz > 1) { ctx.save(); ctx.translate(W / 2, H / 2); ctx.scale(pz, pz); ctx.translate(-W / 2, -H / 2); }
-          paintShot(ctx, W, H, plan, i, t, pics(), pal, i > 0 ? snapshot : null, spec.dress, spec.foci);
+          paintShot(ctx, W, H, plan, i, t, pics(), pal, i > 0 ? snapshot : null, spec.dress, spec.foci, words);
           if (pz > 1) ctx.restore();
         }
         // the clean frame is kept only where it is needed (the opening, and the last moments before a cut): a full-frame copy on every frame costs frames
@@ -688,7 +693,7 @@ export async function renderFormatReel(format: ReelFormat, clips: Blob[], photos
     encoder.configure(cfg); reelRich(true);
     const total = Math.round(plan.total * FPS); const bodyFrames = Math.round(plan.body * FPS);
     let pal: ReturnType<typeof reelPalette> | null = null; let first: HTMLCanvasElement | null = null; let lastShot = -1;
-    const words = { headline: spec.headline, sub: spec.sub, salon: spec.salon, link: spec.link, accent: spec.accent, voice: spec.sig?.voice, tag: typeof spec.tag === 'string' ? spec.tag : undefined, proof: typeof spec.proof === 'string' ? spec.proof : undefined, dress: typeof spec.dress === 'string' ? spec.dress : undefined, occasion: typeof spec.occasion === 'string' ? spec.occasion : undefined, lang: spec.lang, ring: !vids.length && !!spec.foci?.[plan.shots[plan.shots.length - 1]?.src ?? 0] /* rt704: never on a clip — the work moves in a clip, and the point was read from one frame of it */ };
+    const words = { headline: spec.headline, sub: spec.sub, salon: spec.salon, link: spec.link, accent: spec.accent, voice: spec.sig?.voice, tag: typeof spec.tag === 'string' ? spec.tag : undefined, proof: typeof spec.proof === 'string' ? spec.proof : undefined, dress: typeof spec.dress === 'string' ? spec.dress : undefined, trade: typeof spec.industry === 'string' ? spec.industry : undefined, occasion: typeof spec.occasion === 'string' ? spec.occasion : undefined, lang: spec.lang, ring: !vids.length && !!spec.foci?.[plan.shots[plan.shots.length - 1]?.src ?? 0] /* rt704: never on a clip — the work moves in a clip, and the point was read from one frame of it */ };
     for (let f = 0; f < total; f += 1) {
       if (got.broke) throw got.broke;
       const T = f / FPS;
@@ -700,7 +705,7 @@ export async function renderFormatReel(format: ReelFormat, clips: Blob[], photos
         { // rt640: the picture pushes in a touch as each line of the story lands
           const pz = isStory(spec.story) ? storyPunch(plan, plan.shots[i].at + t, spec.story) : 1;
           if (pz > 1) { ctx.save(); ctx.translate(W / 2, H / 2); ctx.scale(pz, pz); ctx.translate(-W / 2, -H / 2); }
-          paintShot(ctx, W, H, plan, i, t, pics(), pal, i > 0 ? snapshot : null, spec.dress, spec.foci);
+          paintShot(ctx, W, H, plan, i, t, pics(), pal, i > 0 ? snapshot : null, spec.dress, spec.foci, words);
           if (pz > 1) ctx.restore();
         }
         holdCtx.drawImage(canvas, 0, 0);

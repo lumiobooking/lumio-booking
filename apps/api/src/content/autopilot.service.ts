@@ -33,7 +33,7 @@ import { MusicLibraryService } from './music-library.service';
 import { GoogleDriveService } from '../uploads/google-drive.service';
 import { LIBRARY_ROOT, archiveFileName, archiveFolder } from './library-archive';
 import { pinOf } from './design-fix';
-import { JUDGES_PER_DAY, JUDGE_ACTION, JUDGE_SYSTEM, judgeQuestion, mayJudge, parseVerdict } from './design-judge';
+import { JUDGES_PER_DAY, JUDGE_ACTION, JUDGE_SYSTEM, judgeQuestion, mayJudge, parseVerdict, withOffNote } from './design-judge';
 import { isSizeKey, sizesWanted, slidesWanted, withSized, withSlide, type SizeKey } from './post-sizes';
 import { download as driveDownload, driveRef, folderInfo as driveFolderInfo, isDriveRef, listFolder as driveList, readSa, saEmail, streamRef as driveStream, thumbnail as driveThumb } from './drive-sa';
 import {
@@ -1161,7 +1161,7 @@ export class AutopilotService {
    */
   async judgeLooks(tenantId: string, postId: string): Promise<{ judged: boolean; pick?: number }> {
     if (!process.env.ANTHROPIC_API_KEY && !process.env.OPENAI_API_KEY) return { judged: false };
-    const p: Row = await this.db.scheduledPost.findFirst({ where: { id: postId, tenantId }, select: { id: true, status: true, designState: true, designSpec: true, media: true } }).catch(() => null);
+    const p: Row = await this.db.scheduledPost.findFirst({ where: { id: postId, tenantId }, select: { id: true, status: true, designState: true, designSpec: true, media: true, message: true, scheduledAt: true } }).catch(() => null);
     const urls = p ? mayJudge(p) : null;
     if (!p || !urls) return { judged: false };
     const today: number = await this.db.auditLog.count({ where: { tenantId, action: JUDGE_ACTION, createdAt: { gte: new Date(Date.now() - 24 * 3600 * 1000) } } }).catch(() => 0);
@@ -1171,24 +1171,24 @@ export class AutopilotService {
       system: JUDGE_SYSTEM,
       messages: [{ role: 'user', content: [
         ...urls.map((url) => ({ type: 'image', source: { type: 'url', url } })),
-        { type: 'text', text: judgeQuestion(styleFor(info.industry).label, urls.length) },
+        { type: 'text', text: judgeQuestion(styleFor(info.industry).label, urls.length, `${String((p.designSpec as Row)?.headline ?? '')}. ${String(p.message ?? '').split('─')[0]}`, p.scheduledAt ? new Date(p.scheduledAt).toISOString().slice(0, 10) : '') },
       ] }] as unknown as ChatMessage[],
-      max_tokens: 220, timeoutMs: 40_000, retry: false,
+      max_tokens: 260, timeoutMs: 40_000, retry: false,
     });
     this.usage?.record({ feature: 'autopilot', tenantId, model: out.ok ? out.reply.usage?.model ?? 'unknown' : 'unknown', input: out.ok ? out.reply.usage?.input ?? 0 : 0, output: out.ok ? out.reply.usage?.output ?? 0 : 0 });
     const v = parseVerdict(textOf(out), urls.length);
     // the call is counted even when its answer could not be used, so a bad day cannot run the ceiling past its number
-    await this.audit.log({ tenantId, userId: null, action: JUDGE_ACTION, resourceType: 'scheduled_post', resourceId: postId, metadata: v ? { pick: v.pick, scores: v.scores, bad: v.bad } : { failed: true } }).catch(() => undefined);
+    await this.audit.log({ tenantId, userId: null, action: JUDGE_ACTION, resourceType: 'scheduled_post', resourceId: postId, metadata: v ? { pick: v.pick, scores: v.scores, bad: v.bad, ...(v.off ? { off: v.off } : {}) } : { failed: true } }).catch(() => undefined);
     if (!v) return { judged: false };
     // the post may have moved while the model looked: read it again and change it only if it is still the same drawing, untouched by a person
-    const now: Row = await this.db.scheduledPost.findFirst({ where: { id: postId, tenantId }, select: { id: true, status: true, designState: true, designSpec: true, media: true } }).catch(() => null);
+    const now: Row = await this.db.scheduledPost.findFirst({ where: { id: postId, tenantId }, select: { id: true, status: true, designState: true, designSpec: true, media: true, teamNote: true } }).catch(() => null);
     const still = now ? mayJudge(now) : null;
     if (!now || !still || still.join('|') !== urls.join('|')) return { judged: false };
     const spec = now.designSpec as Record<string, unknown>;
     const old = Array.isArray(now.media) ? (now.media as Row[]) : [];
     await this.db.scheduledPost.updateMany({
       where: { id: postId, tenantId, designState: 'done', status: { in: ['draft', 'scheduled'] } },
-      data: { media: [{ url: urls[v.pick], kind: 'image' }, ...old.slice(1)], designSpec: { ...spec, chosen: v.pick, pickedBy: 'ai', judge: { pick: v.pick, scores: v.scores, bad: v.bad, why: v.why, at: new Date().toISOString() } } as never },
+      data: { media: [{ url: urls[v.pick], kind: 'image' }, ...old.slice(1)], designSpec: { ...spec, chosen: v.pick, pickedBy: 'ai', judge: { pick: v.pick, scores: v.scores, bad: v.bad, why: v.why, ...(v.off ? { off: v.off } : {}), at: new Date().toISOString() } } as never, ...(withOffNote(now.teamNote, v.off) !== String(now.teamNote ?? '') ? { teamNote: withOffNote(now.teamNote, v.off).slice(0, 2000) } : {}) },
     });
     return { judged: true, pick: v.pick };
   }

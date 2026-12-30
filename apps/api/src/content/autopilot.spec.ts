@@ -337,7 +337,7 @@ describe('rt361 designed version', () => {
   });
   it('fallback headlines in three languages, never a number', () => {
     expect(fallbackHeadline('result', 'vi')).toBe('Móng mới tuần này');
-    expect(fallbackHeadline('interior', 'fr')).toBe('Votre coin détente');
+    expect(fallbackHeadline('interior', 'fr')).toBe('Venez nous voir');
     expect(fallbackHeadline('weird', 'en')).toBe('See you soon');
   });
   it('the spec: reel for clips, photo cover otherwise; looks rotate; a bad colour falls back', () => {

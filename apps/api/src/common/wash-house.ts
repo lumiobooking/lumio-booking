@@ -27,3 +27,5 @@ export function isWashHouse(menu: MenuLine[]): boolean {
 }
 /** SPA → WASH when the menu says so; every other trade, and a facial spa, as it was. */
 export const spaKind = (trade: string, menu: MenuLine[]): string => (String(trade).toUpperCase() === 'SPA' && isWashHouse(menu) ? 'WASH' : trade);
+/** rt738: the same shop, for the model that writes its captions. */
+export const WASH_BRIEF = 'Head spa and body massage shop (in Vietnam: "gội đầu dưỡng sinh"). It sells relaxing hair washes with scalp, neck and shoulder massage, and body or foot massage. Good content: water through the hair, herbal foam, hands on the scalp, warm towels, a cup of tea after. Calm and simple. Not a facial or skin clinic: never talk about skin treatment unless its menu has it, and never promise to cure pain.';

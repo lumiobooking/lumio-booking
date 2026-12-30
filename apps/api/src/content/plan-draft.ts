@@ -13,6 +13,7 @@
  * caption when there is no AI. The service does the reading and writing.
  */
 import { isBeforeAfter } from './reel-story';
+import { occasionOf, occasionText, photoInSeason, photoOccasion } from './design-occasion';
 import { nameNote } from './lang-guard';
 import { hintOf, topicMatch } from './bin-hint';
 import { plain } from './bin-hint';
@@ -102,7 +103,7 @@ export const isFresh = (a: Pick<BinItem, 'createdAt'>, now: Date = new Date()) =
 
 export function pickBin(items: BinItem[], e: Pick<PlanEntry, 'pillar' | 'topic' | 'detail' | 'format'> & { day?: string }, taken: Set<string>, defs?: readonly FolderDef[],
   /** rt648: `again` = addresses of files that already went out in a post long enough ago to be used once more (see REUSE_AFTER_DAYS) */
-  o: { now?: Date; again?: ReadonlySet<string>; /** rt649: what the shop's posts of the last weeks showed, in the library's own words */ recent?: readonly string[]; /** rt720: how many photos the post is to show (picture-count.ts); not given → as before */ photos?: number } = {}): BinItem[] {
+  o: { /** rt738: the shop's country, for which holidays are kept there */ market?: string | null; now?: Date; again?: ReadonlySet<string>; /** rt649: what the shop's posts of the last weeks showed, in the library's own words */ recent?: readonly string[]; /** rt720: how many photos the post is to show (picture-count.ts); not given → as before */ photos?: number } = {}): BinItem[] {
   const now = o.now ?? new Date();
   // rt648 — OLD AND NEW. A file never posted always comes before one that was (a stand-in folder's unused picture
   // before the day's own folder's posted one: the feed must not show the same nails twice while anything else is
@@ -131,11 +132,17 @@ export function pickBin(items: BinItem[], e: Pick<PlanEntry, 'pillar' | 'topic' 
   const w = defs ? wantedFolders(e, defs) : null;
   const tier = (a: BinItem) => (!w || !defs ? 0 : forDay(a) ? 0 : { first: 0, alt: 1, other: 2 }[fitOf(a, w, defs)]);
   const allowed = (a: BinItem) => !w || !w.strict || w.alt !== null || tier(a) < 2;
-  const clean = (a: BinItem) => !taken.has(a.url) && (a.faceOk || !a.flags.includes('face')) && !a.flags.includes('other_shop') && !a.flags.includes('blurry');
+  // rt738 — A HOLIDAY'S PICTURE IS FOR THAT HOLIDAY. A set painted for Christmas is not used once Christmas is over (the
+  // caption was told not to say so, and the snowman was still in the picture); on a post that IS for a holiday, a picture
+  // of it goes first. What was shot for this very day is always allowed.
+  const about = (a: BinItem) => `${a.subject} ${hintOf(a.flags).label}`; const feast = e.day ? occasionOf(e.day, occasionText(e), o.market) : null;
+  const seasonal = (a: BinItem) => !e.day || forDay(a) === 1 || photoInSeason(about(a), e.day);
+  const dressed = (a: BinItem) => (feast && photoOccasion(about(a)) === feast ? 1 : 0);
+  const clean = (a: BinItem) => seasonal(a) && !taken.has(a.url) && (a.faceOk || !a.flags.includes('face')) && !a.flags.includes('other_shop') && !a.flags.includes('blurry');
   // rt642: a "before" picture is never a post's own picture — only the first half of a before/after (below)
   const ok = items.filter((a) => clean(a) && !a.flags.includes('before') && allowed(a));
   const pool = (wantVideo: boolean) => ok.filter((a) => (a.mediaType === 'video') === wantVideo)
-    .sort((a, b) => forDay(b) - forDay(a) || again(a) - again(b) || tier(a) - tier(b) || fit(b) - fit(a) || shownBefore(a) - shownBefore(b) || fresh(b) - fresh(a) || rank(a.category) - rank(b.category) || (b.quality ?? 0) - (a.quality ?? 0) || b.createdAt.getTime() - a.createdAt.getTime());
+    .sort((a, b) => forDay(b) - forDay(a) || again(a) - again(b) || tier(a) - tier(b) || dressed(b) - dressed(a) || fit(b) - fit(a) || shownBefore(a) - shownBefore(b) || fresh(b) - fresh(a) || rank(a.category) - rank(b.category) || (b.quality ?? 0) - (a.quality ?? 0) || b.createdAt.getTime() - a.createdAt.getTime());
   if (video && isBeforeAfter(e)) {
     // rt642: the shop's own "before" picture, then up to two finished ones — stills only, so the order on screen is the order here
     const before = items.filter((a) => clean(a) && a.flags.includes('before') && a.mediaType !== 'video').sort((a, b) => fit(b) - fit(a) || (b.quality ?? 0) - (a.quality ?? 0) || b.createdAt.getTime() - a.createdAt.getTime())[0];
@@ -203,10 +210,18 @@ export function pickBeforeAfter(items: BinItem[], taken: ReadonlySet<string>, ag
   return best;
 }
 
+/** rt738: what a shop sells, in one line: its own sentence about itself, then up to twelve names from its menu. '' when it has neither. Pure. */
+export function sellsLine(whatWeDo: unknown, menu: readonly string[]): string {
+  const own = String(whatWeDo ?? '').replace(/\s+/g, ' ').trim().slice(0, 220).replace(/[.\s]+$/, '');
+  const names = [...new Set(menu.map((n) => n.replace(/\s+/g, ' ').trim()).filter(Boolean))].slice(0, 12);
+  return [own, names.length ? `menu includes ${names.join(', ')}` : ''].filter(Boolean).join('; ').slice(0, 700);
+}
+
 /** The ask for the caption, from the day's brief. */
-export function draftAsk(o: { shop: string; city: string; trade: string; lang: 'vi' | 'en' | 'fr'; topic: string; brief: string; month: string; hasMedia: string; /** rt709: the day it goes out, e.g. "Thursday, January 7, 2027" */ date?: string }): string {
+export function draftAsk(o: { shop: string; city: string; trade: string; /** rt738: what THIS shop sells, from its own profile and menu */ sells?: string; lang: 'vi' | 'en' | 'fr'; topic: string; brief: string; month: string; hasMedia: string; /** rt709: the day it goes out, e.g. "Thursday, January 7, 2027" */ date?: string }): string {
   return [
     `Business: ${o.shop}${o.city ? ` in ${o.city}` : ''} — ${o.trade}.`,
+    o.sells ? `What this business really offers: ${o.sells}. Do not mention a service or product outside this list as if the business had it.` : '',
     "Use this trade's own vocabulary; never words that belong to another trade.",
     `This post's subject: ${o.topic}.`,
     o.brief ? `The agency's brief for it (what the post must show and why):\n${o.brief.slice(0, 1200)}` : '',

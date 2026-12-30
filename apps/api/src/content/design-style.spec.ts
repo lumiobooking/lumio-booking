@@ -11,7 +11,8 @@ describe('rt367 design by trade', () => {
       expect(st.layouts.length).toBeGreaterThan(0);
       expect(st.accent).toMatch(/^#[0-9a-f]{6}$/i);
     }
-    expect(styleFor('unknown').key).toBe('NAIL');
+    expect(styleFor('unknown').key).toBe('SERVICE'); // rt738: never "Book your nails" on a trade we do not know
+    expect(styleFor('').key).toBe('NAIL'); expect(styleFor('SALON').key).toBe('NAIL');
     expect(styleFor('restaurant').key).toBe('RESTAURANT');
   });
 

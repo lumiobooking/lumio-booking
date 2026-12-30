@@ -13,8 +13,8 @@
  */
 import { displayFont, softFont } from './design-draw';
 
-export type Occasion = 'christmas' | 'newyear' | 'tet' | 'valentine' | 'mothers' | 'halloween' | 'thanksgiving' | 'blackfriday';
-export const OCCASIONS: readonly Occasion[] = ['christmas', 'newyear', 'tet', 'valentine', 'mothers', 'halloween', 'thanksgiving', 'blackfriday'];
+export type Occasion = 'christmas' | 'newyear' | 'tet' | 'valentine' | 'women' | 'easter' | 'mothers' | 'fathers' | 'midautumn' | 'vnwomen' | 'halloween' | 'teachers' | 'thanksgiving' | 'blackfriday';
+export const OCCASIONS: readonly Occasion[] = ['christmas', 'newyear', 'tet', 'valentine', 'women', 'easter', 'mothers', 'fathers', 'midautumn', 'vnwomen', 'halloween', 'teachers', 'thanksgiving', 'blackfriday'];
 export function isOccasion(v: unknown): v is Occasion { return (OCCASIONS as readonly string[]).includes(String(v)); }
 
 interface Look { accent: string; seal: string; sealInk: string; en: [string, string]; vi: [string, string]; fr: [string, string] }
@@ -23,6 +23,13 @@ export const OCCASION_LOOK: Record<Occasion, Look> = {
   newyear: { accent: '#C9A24A', seal: '#141414', sealInk: '#E9C877', en: ['Happy', 'NEW YEAR'], vi: ['Chúc mừng', 'NĂM MỚI'], fr: ['Bonne', 'ANNÉE'] },
   tet: { accent: '#C8102E', seal: '#C8102E', sealInk: '#FFE08A', en: ['Happy', 'LUNAR NEW YEAR'], vi: ['Chúc mừng', 'NĂM MỚI'], fr: ['Bon', 'NOUVEL AN LUNAIRE'] },
   valentine: { accent: '#C93A5E', seal: '#C93A5E', sealInk: '#FFF1F3', en: ['Happy', "VALENTINE'S"], vi: ['Mừng', 'VALENTINE'], fr: ['Joyeuse', 'ST-VALENTIN'] },
+  // rt738: the holidays the month plan already named but no design was dressed for
+  women: { accent: '#B4477A', seal: '#B4477A', sealInk: '#FFF3F8', en: ['Happy', "WOMEN'S DAY"], vi: ['Mừng ngày', 'PHỤ NỮ 8/3'], fr: ['Journée', 'DES FEMMES'] },
+  easter: { accent: '#7A9A5B', seal: '#7A9A5B', sealInk: '#FFFBEF', en: ['Happy', 'EASTER'], vi: ['Mừng', 'PHỤC SINH'], fr: ['Joyeuses', 'PÂQUES'] },
+  fathers: { accent: '#2F4B66', seal: '#2F4B66', sealInk: '#F3EBDD', en: ['Happy', "FATHER'S DAY"], vi: ['Mừng ngày', 'CỦA CHA'], fr: ['Bonne fête', 'DES PÈRES'] },
+  midautumn: { accent: '#B8452A', seal: '#B8452A', sealInk: '#FFE3A3', en: ['Happy', 'MID-AUTUMN'], vi: ['Vui tết', 'TRUNG THU'], fr: ['Fête de', 'LA MI-AUTOMNE'] },
+  vnwomen: { accent: '#A83A5C', seal: '#A83A5C', sealInk: '#FFF1F3', en: ['Vietnamese', "WOMEN'S DAY"], vi: ['Mừng ngày', 'PHỤ NỮ 20/10'], fr: ['Journée', 'DES FEMMES'] },
+  teachers: { accent: '#3D6B5A', seal: '#3D6B5A', sealInk: '#FFF7E4', en: ["Teachers'", 'DAY'], vi: ['Tri ân', 'NHÀ GIÁO 20/11'], fr: ['Merci', 'AUX PROFS'] },
   mothers: { accent: '#C9779A', seal: '#C9779A', sealInk: '#FFF7F9', en: ['Happy', "MOTHER'S DAY"], vi: ['Mừng ngày', 'CỦA MẸ'], fr: ['Bonne fête', 'DES MÈRES'] },
   halloween: { accent: '#D9661F', seal: '#1B1420', sealInk: '#F6A04D', en: ['Happy', 'HALLOWEEN'], vi: ['Mừng', 'HALLOWEEN'], fr: ['Joyeuse', 'HALLOWEEN'] },
   thanksgiving: { accent: '#A65A2A', seal: '#A65A2A', sealInk: '#FFF2DC', en: ['Happy', 'THANKSGIVING'], vi: ['Mừng lễ', 'TẠ ƠN'], fr: ['Joyeuse', 'ACTION DE GRÂCE'] },
@@ -182,7 +189,7 @@ export function drawOccasion(ctx: Ctx, W: number, H: number, occasion: unknown, 
   else if (occasion === 'newyear') confetti(ctx, W, H, s);
   else if (occasion === 'tet') blossom(ctx, cx, cy, r);
   else if (occasion === 'valentine') hearts(ctx, cx, cy, r, look.accent);
-  else if (occasion === 'mothers') flowers(ctx, cx, cy, r, look.accent);
+  else if (occasion === 'mothers' || occasion === 'women' || occasion === 'vnwomen' || occasion === 'easter' || occasion === 'teachers') flowers(ctx, cx, cy, r, look.accent);
   seal(ctx, cx, cy, r, look, sealWords(occasion, o.headline, o.lang));
   ctx.restore();
 }

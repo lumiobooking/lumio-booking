@@ -77,7 +77,7 @@ describe('rt699 — everything in the library is used, and nothing comes round t
   });
 
   it('occasions: every occasion the API can name has its own colours and seal for the designs, in the shop\u2019s language', () => {
-    const named = [['2026-12-20', 'Christmas nails'], ['2026-12-30', 'Happy New Year'], ['2027-01-20', 'Tết'], ['2027-02-10', 'Valentine'], ['2027-05-05', "Mother's Day"], ['2026-10-20', 'Halloween'], ['2026-11-20', 'Thanksgiving'], ['2026-11-27', 'Black Friday']].map(([d, t]) => occasionOf(d, t));
+    const named = [['2026-12-20', 'Christmas nails'], ['2026-12-30', 'Happy New Year'], ['2027-01-20', 'Tết'], ['2027-02-10', 'Valentine'], ['2027-05-05', "Mother's Day"], ['2026-10-20', 'Halloween'], ['2026-11-20', 'Thanksgiving'], ['2026-11-27', 'Black Friday'], ['2027-03-07', "Women's Day"], ['2027-03-27', 'Easter'], ['2027-06-18', "Father's Day"], ['2027-09-14', 'Trung Thu'], ['2027-10-19', 'Phụ nữ Việt Nam 20/10'], ['2027-11-19', 'Nhà giáo 20/11']].map(([d, t]) => occasionOf(d, t));
     expect(named.every(Boolean)).toBe(true); expect([...new Set(named)].sort()).toEqual([...OCCASIONS].sort());
     for (const k of OCCASIONS) { expect(OCCASION_LOOK[k].accent).toMatch(/^#[0-9A-F]{6}$/i); for (const l of ['en', 'vi', 'fr'] as const) expect(OCCASION_LOOK[k][l].every((x) => x.length > 1)).toBe(true); }
     expect(occasionOf('2026-12-20', 'Gel care tips')).toBeNull(); // a post that is not about the day is not dressed for it

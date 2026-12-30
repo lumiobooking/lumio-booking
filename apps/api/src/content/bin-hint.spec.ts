@@ -86,9 +86,9 @@ describe('rt594 a plan day picks the right pictures', () => {
     const bin = [item('a', { quality: 10 }), item('b', { quality: 6, flags: ['dir:Pedicure'] })];
     expect(pickBin(bin, entry('2026-12-20', { topic: 'Pedicure thư giãn cuối tuần' }), new Set()).map((a) => a.id)).toEqual(['b']);
   });
-  it('an album stays in one folder, up to four pictures', () => {
+  it('an album stays in one folder, three pictures (rt719)', () => {
     const bin = [item('s1', { flags: ['dir:Set do'], subject: 'móng đỏ' }), item('s2', { flags: ['dir:Set do'], quality: 7 }), item('s3', { flags: ['dir:Set do'], quality: 6 }), item('s4', { flags: ['dir:Set do'], quality: 5 }), item('x', { category: 'interior', quality: 10 })];
-    expect(pickBin(bin, entry('2026-12-20', { topic: 'Bộ móng đỏ', format: 'album' }), new Set()).map((a) => a.id)).toEqual(['s1', 's2', 's3', 's4']);
+    expect(pickBin(bin, entry('2026-12-20', { topic: 'Bộ móng đỏ', format: 'album' }), new Set()).map((a) => a.id)).toEqual(['s1', 's2', 's3']);
   });
   it('a hint never lets through a face without consent or a picture another post holds', () => {
     const bin = [item('face', { flags: ['face', 'day:12-24'] }), item('taken', { flags: ['day:12-24'] }), item('ok', { quality: 5 })];

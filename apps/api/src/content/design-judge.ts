@@ -17,18 +17,24 @@ import { stripFlags } from './no-flags';
 export const JUDGES_PER_DAY = 10;
 export const JUDGE_ACTION = 'content.design_judged';
 
-export interface Verdict { pick: number; scores: number[]; bad: boolean[]; why: string }
+export interface Verdict { pick: number; scores: number[]; bad: boolean[]; why: string; /** rt738: what the photo shows instead, when it is plainly not what the post is about */ off?: string }
 
 export const JUDGE_SYSTEM = 'You are a senior social-media designer reviewing finished post designs for a small local business. Reply with ONE JSON object only.';
 
 /** The question, for `n` pictures sent in order. Pure. */
-export function judgeQuestion(trade: string, n: number): string {
+/**
+ * rt738: `about` is the post's own words and `day` the day it goes out, so the one look that already happens also says
+ * whether the PHOTO belongs to the post (a snowman in February, a finished face on a post about hours). Pure.
+ */
+export function judgeQuestion(trade: string, n: number, about = '', day = ''): string {
+  const words = String(about ?? '').replace(/\s+/g, ' ').trim().slice(0, 260);
   return `These are ${n} finished designs (numbered 0 to ${n - 1}, in the order sent) of the SAME social post for a ${trade}. `
     + 'Each uses the same words and photos in a different layout. Mark each one as it would look in a phone feed:\n'
     + '- "score" 1-10: the work in the photo (nails, lashes, the dish, the room) is clearly visible and is the hero; every line of type is easy to read against what is behind it; the layout is balanced and looks made by a professional; it suits this trade.\n'
     + '- "bad": true only for a real defect — type or a shape covers the main subject or a face, a line of type is hard to read, type is cut off or overlaps other type, or the photo is cropped so the subject is lost.\n'
     + 'Judge only what you see. Do not prefer a design for its position in the list.\n'
-    + `Return JSON: {"designs":[{"score":n,"bad":true|false} × ${n}],"why":"one short sentence in Vietnamese (at most 18 words) saying why the best one is best — describe the design, never refer to it by its number"}`;
+    + (words ? `The post${day ? `, which goes out on ${day},` : ''} says: "${words}"\n- "fit": false ONLY when the photo plainly belongs to another subject, another kind of business, or a holiday that is not this post's day; a general photo of the business is fine and is true. When false, "unfit" says in Vietnamese, at most 12 words, what the photo shows instead.\n` : '')
+    + `Return JSON: {"designs":[{"score":n,"bad":true|false} × ${n}],"why":"one short sentence in Vietnamese (at most 18 words) saying why the best one is best — describe the design, never refer to it by its number"${words ? ',"fit":true|false,"unfit":""' : ''}}`;
 }
 
 /**
@@ -42,11 +48,19 @@ export function pickBest(scores: number[], bad: boolean[]): number {
   return pool.reduce((best, o) => (o.s > best.s ? o : best), pool[0]).i;
 }
 
+/** rt738: the line the staff read before approving a post whose photo does not belong to it. */
+export const OFF_NOTE = 'CẦN XEM LẠI: hình chưa khớp chủ đề bài';
+/** …set once at the head of the post's note; a later look that finds nothing wrong takes it away. Pure. */
+export function withOffNote(note: unknown, off?: string | null): string {
+  const rest = String(note ?? '').replace(new RegExp(`^${OFF_NOTE}[^\\n]*\\n?`), '');
+  return off ? `${OFF_NOTE} (${off.replace(/[.\s]+$/, '')}). Nên đổi ảnh trước khi duyệt.\n${rest}` : rest;
+}
+
 /** Read the model's answer for `n` designs; anything malformed is no verdict (the first look stays). Pure. */
 export function parseVerdict(text: unknown, n: number): Verdict | null {
   const m = /\{[\s\S]*\}/.exec(String(text ?? ''));
   if (!m || n < 2) return null;
-  let o: { designs?: unknown; why?: unknown };
+  let o: { designs?: unknown; why?: unknown; fit?: unknown; unfit?: unknown };
   try { o = JSON.parse(m[0]); } catch { return null; }
   const list = Array.isArray(o?.designs) ? (o.designs as { score?: unknown; bad?: unknown }[]) : [];
   if (list.length !== n) return null;
@@ -55,7 +69,7 @@ export function parseVerdict(text: unknown, n: number): Verdict | null {
   const bad = list.map((d) => d?.bad === true);
   // a design's number means nothing to the person reading (the picker shows names), so a reason that leans on it is reworded
   const why = stripFlags(String(o.why ?? '')).replace(/(thiết kế|mẫu|phương án|design)\s*(số\s*|thứ\s*|#\s*)?\d+/giu, 'Mẫu này').replace(/\s+/g, ' ').trim().slice(0, 140);
-  return { pick: pickBest(scores, bad), scores: scores.map((s) => Math.round(s * 10) / 10), bad, why };
+  return { pick: pickBest(scores, bad), scores: scores.map((s) => Math.round(s * 10) / 10), bad, why, ...(o.fit === false ? { off: stripFlags(String(o.unfit ?? '')).replace(/\s+/g, ' ').trim().slice(0, 90) || 'ảnh thuộc chủ đề khác' } : {}) };
 }
 
 /**

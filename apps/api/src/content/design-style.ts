@@ -140,8 +140,10 @@ export const INDUSTRY_STYLES: Record<string, IndustryStyle> = {
   },
 };
 
+/** rt738: a trade this table does not know is a general business, not a nail salon ("Book your nails" on somebody else's post). No trade at all is still the platform's first one. */
 export function styleFor(industry: string | null | undefined): IndustryStyle {
-  return INDUSTRY_STYLES[String(industry ?? '').toUpperCase()] ?? INDUSTRY_STYLES.NAIL;
+  const k = String(industry ?? '').toUpperCase();
+  return INDUSTRY_STYLES[k] ?? (!k || k === 'SALON' || k.startsWith('NAIL') ? INDUSTRY_STYLES.NAIL : INDUSTRY_STYLES.SERVICE);
 }
 
 const clamp01 = (n: unknown, d = 0.5) => { const x = Number(n); return Number.isFinite(x) ? Math.min(1, Math.max(0, x)) : d; };

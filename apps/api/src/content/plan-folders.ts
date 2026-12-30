@@ -23,7 +23,8 @@ import { hintOf, plain } from './bin-hint';
 
 export type FolderKey = 'main' | 'process' | 'space' | 'team' | 'product' | 'promo' | 'customer';
 export type SlotKey = 'brand' | 'hero' | 'tips' | 'result' | 'problem' | 'team' | 'review' | 'new' | 'process' | 'home' | 'faq' | 'space' | 'engage' | 'offer' | 'book';
-export type Family = 'beauty' | 'food' | 'clinic' | 'service';
+/** rt738: body = spa, massage, head wash: nothing "finished" to photograph, so their own table below */
+export type Family = 'beauty' | 'body' | 'food' | 'clinic' | 'service';
 
 export interface FolderDef {
   key: FolderKey;
@@ -46,7 +47,8 @@ export const COVER_DAYS = 21;
 
 export function familyOf(styleKey: string): Family {
   const k = String(styleKey || '').toUpperCase();
-  if (['NAIL', 'LASH', 'HAIR', 'SPA', 'MASSAGE'].includes(k)) return 'beauty';
+  if (['SPA', 'MASSAGE'].includes(k)) return 'body';
+  if (['NAIL', 'LASH', 'HAIR'].includes(k)) return 'beauty';
   if (['RESTAURANT', 'FAST_FOOD', 'CAFE'].includes(k)) return 'food';
   if (k === 'DENTAL') return 'clinic';
   return 'service';
@@ -61,6 +63,14 @@ const FOLDERS: Record<Family, FolderDef[]> = {
     { key: 'space', name: 'Không gian', put: 'Góc tiệm, bàn ghế, bảng hiệu', ask: 'Tiệm mình: bàn ghế, quầy, bảng hiệu, mặt tiền.', guide: 'Ảnh tiệm sạch, gọn, chụp ngang tầm mắt. Có một ảnh mặt tiền và bảng hiệu.', cats: ['interior'] },
     { key: 'team', name: 'Đội ngũ', put: 'Thợ, nhân viên, chủ tiệm', ask: 'Thợ, nhân viên, chủ tiệm. Đang làm hoặc đứng chung.', guide: 'Ảnh thợ, nhân viên: từ ngang ngực trở lên, đủ sáng, đang cười hoặc đang làm.', cats: ['team'] },
     { key: 'product', name: 'Sản phẩm', put: 'Sản phẩm tiệm dùng và bán', ask: 'Đồ tiệm đang dùng hoặc đang bán.', guide: 'Ảnh sản phẩm trên nền sạch, thấy rõ nhãn.', cats: ['product'] },
+    PROMO, CUSTOMER,
+  ],
+  body: [
+    { key: 'main', name: 'Thành phẩm', put: 'Khoảnh khắc sau buổi làm', ask: 'Sau buổi làm: khách uống trà, tóc vừa sấy xong, da sau khi chăm sóc.', guide: 'Ảnh hoặc clip ngay sau buổi làm. Chỉ chụp mặt khách khi khách đồng ý.', cats: ['result'] },
+    { key: 'process', name: 'Quá trình', put: 'Tay kỹ thuật viên đang làm', ask: 'Tay kỹ thuật viên đang làm, nước, khăn, tinh dầu. Quay một đoạn ngắn là được.', guide: 'Ảnh hoặc clip 10–30 giây lúc đang làm, quay tay và dụng cụ, không thấy mặt khách.', cats: ['process'] },
+    { key: 'space', name: 'Không gian', put: 'Phòng, giường, mặt tiền', ask: 'Tiệm mình: phòng đã chuẩn bị, khăn gấp, góc uống trà, mặt tiền.', guide: 'Ảnh phòng sạch, đèn dịu, chụp ngang tầm mắt. Có một ảnh mặt tiền và bảng hiệu.', cats: ['interior'] },
+    { key: 'team', name: 'Đội ngũ', put: 'Kỹ thuật viên, chủ tiệm', ask: 'Kỹ thuật viên, nhân viên, chủ tiệm. Đang chuẩn bị hoặc đứng chung.', guide: 'Ảnh từ ngang ngực trở lên, đủ sáng, đang cười hoặc đang chuẩn bị.', cats: ['team'] },
+    { key: 'product', name: 'Sản phẩm', put: 'Tinh dầu, thảo dược, mỹ phẩm', ask: 'Tinh dầu, thảo dược, sản phẩm tiệm đang dùng hoặc đang bán.', guide: 'Ảnh sản phẩm trên nền sạch, thấy rõ nhãn.', cats: ['product'] },
     PROMO, CUSTOMER,
   ],
   food: [
@@ -120,6 +130,8 @@ export const SLOT_FOLDERS: Record<SlotKey, { first: FolderKey; alt: FolderKey | 
  */
 const FAMILY_SLOTS: Partial<Record<Family, Partial<Record<SlotKey, { first: FolderKey; alt: FolderKey | null }>>>> = {
   clinic: { home: { first: 'main', alt: 'product' } },
+  // rt738: "Hình ảnh thực tế" asked a massage or head-wash shop for a finished result it can never send, so the day stayed empty
+  body: { hero: { first: 'process', alt: 'space' }, result: { first: 'process', alt: 'main' }, problem: { first: 'process', alt: 'space' }, review: { first: 'customer', alt: 'space' }, engage: { first: 'space', alt: 'process' }, book: { first: 'space', alt: 'process' }, offer: { first: 'promo', alt: 'process' } },
 };
 const familyOfDefs = (defs: readonly FolderDef[]): Family | null => (Object.keys(FOLDERS) as Family[]).find((f) => FOLDERS[f] === defs) ?? null;
 export function slotFoldersFor(slot: SlotKey, defs?: readonly FolderDef[] | null): { first: FolderKey; alt: FolderKey | null } {

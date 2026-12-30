@@ -441,12 +441,12 @@ export function fallbackHeadline(category: string, lang: 'vi' | 'en' | 'fr', ind
   const t: Record<string, [string, string, string]> = {
     result: ['Móng mới tuần này', 'Fresh set this week', 'Nouveauté de la semaine'],
     process: ['Tỉ mỉ từng chi tiết', 'Every detail, by hand', 'Chaque détail compte'],
-    interior: ['Góc thư giãn của bạn', 'Your spot to unwind', 'Votre coin détente'],
+    interior: ['Mời bạn ghé thăm', 'Come see us', 'Venez nous voir'],
     team: ['Gặp gỡ đội ngũ', 'Meet the team', "Rencontrez l'équipe"],
-    product: ['Đang có tại tiệm', 'Now in store', 'En boutique'],
-    promo: ['Tuần này tại tiệm', 'This week at the salon', 'Cette semaine'],
+    product: ['Đang có sẵn', 'Now in store', 'En boutique'],
+    promo: ['Có gì tuần này', 'On this week', 'Cette semaine'],
     food: ['Món ngon hôm nay', 'On the table today', "Au menu aujourd'hui"],
-    other: ['Hẹn gặp bạn tại tiệm', 'See you soon', 'À bientôt'],
+    other: ['Hẹn gặp bạn', 'See you soon', 'À bientôt'],
   };
   const row = t[category] ?? t.other;
   return lang === 'vi' ? row[0] : lang === 'fr' ? row[2] : row[1];

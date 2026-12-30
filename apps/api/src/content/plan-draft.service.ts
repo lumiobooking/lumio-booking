@@ -31,14 +31,15 @@ import { stripFlags } from './no-flags';
 import { PRIVACY_LABEL, cleanTikTokOptions, type TikTokPostOptions } from '../tiktok/tiktok';
 import { TIKTOK_CHECKLIST } from '../tiktok/tiktok-policy';
 import {
-  DRAFT_AHEAD_DAYS, DRAFT_HOUR, DRAFT_PER_RUN, STEP_LABEL, briefOf, channelsOf, designKindFor, draftAsk, draftDays, fallbackDraft, pickBeforeAfter, pickBin, stepOf, type BinItem, FRESH_DAYS, REUSE_AFTER_DAYS, REUSE_GAP_DAYS, SAME_SUBJECT_DAYS, isFresh,
+  DRAFT_AHEAD_DAYS, DRAFT_HOUR, DRAFT_PER_RUN, STEP_LABEL, briefOf, channelsOf, designKindFor, draftAsk, sellsLine, draftDays, fallbackDraft, pickBeforeAfter, pickBin, stepOf, type BinItem, FRESH_DAYS, REUSE_AFTER_DAYS, REUSE_GAP_DAYS, SAME_SUBJECT_DAYS, isFresh,
  wantedFolders, weekOf, weekStateOf, REQUESTS_PER_DAY, STAFF_ASK, adhocEntry, cleanDayRequest, withStaffAsk, type DayRequest } from './plan-draft';
 
 import { slidesToOriginals, sizedUrl } from './post-sizes';
 import { countFor, countOf, photosFor, pickCount } from './picture-count';
 import { fullEnough, HIDDEN_MOST, lookFill, subjectHidden } from './look-fill';
 import { cleanTune } from './music-library';
-import { occasionOf } from './design-occasion';
+import { occasionOf, occasionText } from './design-occasion';
+import { isWashHouse, WASH_BRIEF } from '../common/wash-house';
 import { albumAsk, baAsk, cleanAlbum, cleanBeforeAfter, isAlbumSlot, splitAlbum, splitBeforeAfter, type BeforeAfterAlbum, type TextAlbum } from './text-album';
 import { statesOffer, withOffer } from '../promotions/promo-run';
 import { COVER_DAYS, DUE_DAYS_BEFORE, coverPlan, daysBetween, fitOf, folderOfItem, foldersFor, planDaysOf, slotOfEntry } from './plan-folders';
@@ -119,11 +120,17 @@ export class PlanDraftService {
     const ap: Row = await this.db.setting.findFirst({ where: { tenantId, key: AUTOPILOT_KEY }, select: { value: true } }).catch(() => null);
     const ind: Row = await this.db.setting.findFirst({ where: { tenantId, key: INDUSTRY_KEY }, select: { value: true } }).catch(() => null);
     const industry = resolveIndustry(ind?.value ?? null, t?.businessType ?? null);
+    // rt738: what THIS shop sells — its own line about itself and its own menu — so the words are about its services, not its trade's
+    const prof: Row = await Promise.resolve().then(() => this.db.setting.findFirst({ where: { tenantId, key: 'business_profile' }, select: { value: true } })).catch(() => null);
+    const menu: Row[] = (await Promise.resolve().then(() => this.db.service.findMany({ where: { tenantId, isActive: true }, select: { name: true, category: { select: { name: true } } }, orderBy: [{ isFeatured: 'desc' }, { sortOrder: 'asc' }], take: 200 })).catch(() => [])) ?? [];
+    const wash = String(industry) === 'SPA' && isWashHouse(menu.map((x) => ({ name: x.name, cat: x.category?.name ?? null })));
     return {
+      market: t?.market ? String(t.market) : null,
+      sells: sellsLine((prof?.value as Row)?.whatWeDo, menu.map((x) => String(x.name ?? ''))),
       name: String(t?.name ?? ''), tz: String(t?.timezone || 'UTC'), city: t?.city ? String(t.city) : '',
       // rt505: the post speaks the market's language (the same rule as auto posting); the plan's notes stay Vietnamese.
       lang: captionLanguage(cleanSettings(ap?.value ?? {}).language, { market: t?.market, region: t?.region, name: t?.name }),
-      trade: styleFor(String(industry ?? '')).brief,
+      trade: wash ? WASH_BRIEF : styleFor(String(industry ?? '')).brief,
       industry: String(industry ?? ''),
     };
   }
@@ -195,7 +202,7 @@ export class PlanDraftService {
     // rt642: a reel cut from several clips whose contents the library already knows gets one line PER CLIP (still the same call)
     const subjects = picked.length >= 2 && picked.every((p) => p.mediaType === 'video') ? picked.slice(0, 3).map((p) => String(p.subject || '').trim()) : [];
     const aligned = !!story && ['steps', 'detail', 'pov'].includes(story) && subjects.length >= 2 && subjects.every(Boolean) && new Set(subjects.map((x) => x.toLowerCase())).size >= 2;
-    const ask = `${draftAsk({ shop: info.name, city: info.city, trade: info.trade, lang: info.lang, topic, brief, month, date: new Date(`${day}T12:00:00Z`).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC' }), hasMedia: wantAlbum === 'ba' ? 'It will be shown as a set of three pictures built around the shop\'s own before and after photos.' : wantAlbum ? 'It will be shown as a set of pictures made only of words (no photo).' : hasMedia })}${story ? `\n${aligned ? clipAsk(story, subjects) : storyAsk(story)}` : ''}${wantAlbum === 'ba' ? `\n${baAsk()}` : wantAlbum ? `\n${albumAsk()}` : ''}`;
+    const ask = `${draftAsk({ shop: info.name, city: info.city, trade: info.trade, sells: info.sells, lang: info.lang, topic, brief, month, date: new Date(`${day}T12:00:00Z`).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC' }), hasMedia: wantAlbum === 'ba' ? 'It will be shown as a set of three pictures built around the shop\'s own before and after photos.' : wantAlbum ? 'It will be shown as a set of pictures made only of words (no photo).' : hasMedia })}${story ? `\n${aligned ? clipAsk(story, subjects) : storyAsk(story)}` : ''}${wantAlbum === 'ba' ? `\n${baAsk()}` : wantAlbum ? `\n${albumAsk()}` : ''}`;
     // rt614: one language per post, and the shop's. A reply that drifts into another language (the plan itself is written
     // in Vietnamese, and the model sometimes follows it) is asked for once more; a second miss is not used at all.
     for (let attempt = 0; attempt < 2; attempt += 1) {
@@ -267,12 +274,12 @@ export class PlanDraftService {
     // rt720: how many pictures this post shows — by its subject, by what the library can spare, and not the same as its neighbours
     const count = pickCount({ slot: promo ? 'offer' : slotOfEntry(e), album: /album|carousel/i.test(e.format), near: await this.countsNear(tenantId, day), have: bin.filter((a) => a.mediaType !== 'video' && !shown.taken.has(a.url) && !shown.again.has(a.url)).length });
     const photos = photosFor(count);
-    let picked = pickBin(bin, e, shown.taken, defs, { again: shown.again, recent: shown.recent, photos });
+    let picked = pickBin(bin, e, shown.taken, defs, { again: shown.again, recent: shown.recent, photos, market: info.market });
     // rt648: a post made from a file that already went out is the last resort, and never two in one week — when
     // another such post sits within REUSE_GAP_DAYS, this day is drafted without it and the shop is asked instead.
     let reused = picked.some((a) => shown.again.has(a.url));
     if (reused && shown.reusedDays.some((d) => Math.abs(daysBetween(d, day)) <= REUSE_GAP_DAYS)) {
-      picked = pickBin(bin, e, new Set([...shown.taken, ...shown.again]), defs, { recent: shown.recent, photos });
+      picked = pickBin(bin, e, new Set([...shown.taken, ...shown.again]), defs, { recent: shown.recent, photos, market: info.market });
       reused = false;
     }
     // rt681: the staff chose the files themselves — library items by id, or files just sent from their device. Theirs
@@ -821,7 +828,7 @@ export class PlanDraftService {
     // rt688: the composition the shop's own samples or the team's hint asked for leads the options
     const comps = spec.kind === 'photo' && !tpls.length ? composesWith(composesFor(style.key, photoCount, turn), knobs.compose, photoCount) : [];
     // rt598: a post about Christmas, the New Year, Tết, Valentine's… is dressed for it (the season's colour, an ornament, a seal)
-    const occasion = occasionOf(day, `${e.topic} ${String(e.detail ?? '').slice(0, 400)} ${headline}`);
+    const occasion = occasionOf(day, occasionText(e, headline), info.market);
     // rt618: a plan reel is edited in the trade's format, turned by the day — and by each "design again" (rt617)
     // rt640: a reel about a service on the shop's own menu says which, and how long it takes (this shop's rows only)
     const menu: Row[] = spec.kind === 'reel' ? await Promise.resolve().then(() => this.db.service.findMany({ where: { tenantId, isActive: true }, select: { name: true, durationMinutes: true }, take: 200 })).catch(() => []) : [];

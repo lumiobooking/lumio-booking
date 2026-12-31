@@ -13,6 +13,7 @@
  * back at them.
  */
 
+import { directPaused } from '../../../lib/store-direct';
 import { approvalQueue, hoursLeft, leftText, needsApproval } from '../../../lib/approval';
 import { useDesignFonts } from '../../../lib/design-fonts';
 import { clientProgress } from '../../../components/plan-sheet';
@@ -696,7 +697,7 @@ function BriefStepRow({ step: st, index: i, T }: {
 
 /** Which salon's which post a kept file belongs to: it is never offered on another's. */
 const draftKey = (tenantId: string | null | undefined, postId: string | null | undefined) => `${tenantId ?? ''}|${postId ?? 'new'}`;
-/** A clip over this goes through Google Drive instead of the direct upload (see bigVideo). */
+/** While the media store cannot be reached directly (lib/store-direct), a clip over this is offered Google Drive (see bigVideo). */
 const DRIVE_FIRST_BYTES = 15 * 1024 * 1024;
 
 /** rt276: a post holds up to 30 photos/videos (Facebook all, Instagram the first 10). */
@@ -1556,7 +1557,8 @@ function Inner() {
   async function uploadVideo(file: File, direct = false) {
     if (!postDraft || videoPct !== null) return;
     if (postDraft.media.length >= POST_MEDIA_MAX) { setPostErr(T(`Bài đã đủ ${POST_MEDIA_MAX} ảnh/video.`, `The post already holds ${POST_MEDIA_MAX} items.`)); return; }
-    if (!direct && file.size > DRIVE_FIRST_BYTES) {
+    // rt751: 100 MB goes straight to the media store in about ten seconds; Drive is offered only while that way is shut
+    if (!direct && file.size > DRIVE_FIRST_BYTES && directPaused()) {
       setBigVideo({ file, mb: Math.round(file.size / 1048576) });
       setPostErr(null);
       setTimeout(() => mediaInputRef.current?.focus(), 0);

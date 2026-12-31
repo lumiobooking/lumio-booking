@@ -1,5 +1,7 @@
 import { BadRequestException, Injectable, Logger } from '@nestjs/common';
 import * as crypto from 'crypto';
+import { createReadStream } from 'fs';
+import { Readable } from 'stream';
 import { PrismaService } from '../prisma/prisma.service';
 import { PlatformConfigService } from '../billing/platform-config.service';
 import { resolveMime } from './media-mime';
@@ -469,7 +471,8 @@ export class GoogleDriveService {
    * account; the link itself is a 33-character id nobody guesses. The FTP
    * store this replaces was public in exactly the same way.
    */
-  async store(tenantId: string, name: string, mime: string, bytes: Buffer, intoFolderId?: string): Promise<DriveFile> {
+  async store(tenantId: string, name: string, mime: string, bytes: Buffer | { path: string; size: number }, intoFolderId?: string): Promise<DriveFile> {
+    const size = Buffer.isBuffer(bytes) ? bytes.length : bytes.size;
     const folderId = intoFolderId || (await this.folderForTenant(tenantId)).folderId;
     const token = await this.accessToken();
     const start = await fetch(`${UPLOAD}/files?uploadType=resumable&fields=id,webViewLink`, {
@@ -478,7 +481,7 @@ export class GoogleDriveService {
         authorization: `Bearer ${token}`,
         'content-type': 'application/json; charset=UTF-8',
         'x-upload-content-type': mime,
-        'x-upload-content-length': String(bytes.length),
+        'x-upload-content-length': String(size),
       },
       body: JSON.stringify({ name, parents: [folderId] }),
     });
@@ -487,9 +490,10 @@ export class GoogleDriveService {
     if (!session) throw new Error('Drive upload: no session');
     const put = await fetch(session, {
       method: 'PUT',
-      headers: { 'content-type': mime, 'content-length': String(bytes.length) },
-      body: new Uint8Array(bytes),
-    });
+      headers: { 'content-type': mime, 'content-length': String(size) },
+      // rt749: a clip on disk is read out as it is sent
+      ...(Buffer.isBuffer(bytes) ? { body: new Uint8Array(bytes) } : { body: Readable.toWeb(createReadStream(bytes.path)), duplex: 'half' }),
+    } as RequestInit);
     if (!put.ok) throw new Error(`Drive upload ${put.status}: ${(await put.text().catch(() => '')).slice(0, 200)}`);
     const data = (await put.json()) as { id: string; webViewLink?: string };
     // Readable by link. Failing this is not failing the upload — the file is

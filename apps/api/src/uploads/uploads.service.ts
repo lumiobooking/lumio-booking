@@ -10,9 +10,11 @@ import { driveFileIdFrom, drivePublicDownloadUrl, importCheck, jobView, type Imp
 import { PROBE_PNG, probeName } from './storage-probe';
 import { Transform } from 'stream';
 import { StoreError, onStore, storeReport } from './store-link';
-import { accountOf, bucketOk, domainOf, r2Delete, r2List, r2Put, typeOf, type R2Config } from './r2';
+import { accountOf, bucketOk, domainOf, r2Delete, r2Get, r2List, r2Put, r2PutUrl, typeOf, type R2Config } from './r2';
+import { sha256File, sizeOf, type InFile } from './upload-spool';
+import { clipHead } from './clip-head';
 import { createReadStream, createWriteStream } from 'fs';
-import { stat, unlink } from 'fs/promises';
+import { readFile, stat, unlink } from 'fs/promises';
 import { tmpdir } from 'os';
 import { join } from 'path';
 import { pipeline } from 'stream/promises';
@@ -111,18 +113,18 @@ export class UploadsService {
    * One file into the store in use, and its public address. `src` is asked for afresh on every try, so a dropped
    * connection costs a second and not the salon's file.
    */
-  private async save(tenantId: string, name: string, src: { buf: Buffer } | { stream: () => Readable }, idleMs: number, again?: () => boolean): Promise<string> {
+  private async save(tenantId: string, name: string, src: { buf: Buffer } | { stream: () => Readable } | { path: string }, idleMs: number, again?: () => boolean): Promise<string> {
     const safe = tenantId.replace(/[^a-zA-Z0-9_-]/g, ''); const r = await this.r2();
     if (!r) {
       const c = await this.config(); if (!c) throw new BadRequestException('STORAGE_NOT_CONFIGURED');
-      await this.put(c, idleMs, `${c.basePath}/${safe}`, () => ('buf' in src ? Readable.from(src.buf) : src.stream()), name, again); return `${c.publicBase}/${safe}/${name}`;
+      await this.put(c, idleMs, `${c.basePath}/${safe}`, () => ('buf' in src ? Readable.from(src.buf) : 'path' in src ? createReadStream(src.path) : src.stream()), name, again); return `${c.publicBase}/${safe}/${name}`;
     }
     const type = typeOf(name) ?? 'application/octet-stream'; const key = `${r.prefix}${safe}/${name}`; let spool: string | null = null;
     try {
       // R2 wants the length before the first byte: a stream is set down on this machine's disk first, never held in memory
-      if (!('buf' in src)) { spool = join(tmpdir(), `lumio-${randomUUID()}`); await pipeline(src.stream(), createWriteStream(spool)); }
-      const size = spool ? (await stat(spool)).size : 0;
-      await onStore(() => ({ close() { /* each request is its own */ } }) as never, async () => undefined, async () => r2Put(r.r2, key, 'buf' in src ? src.buf : { stream: createReadStream(spool!), size }, type, idleMs), { log: (m) => this.log.warn(m) });
+      if ('stream' in src) { spool = join(tmpdir(), `lumio-${randomUUID()}`); await pipeline(src.stream(), createWriteStream(spool)); }
+      const from = spool ?? ('path' in src ? src.path : null); const size = from ? (await stat(from)).size : 0;
+      await onStore(() => ({ close() { /* each request is its own */ } }) as never, async () => undefined, async () => r2Put(r.r2, key, 'buf' in src ? src.buf : { stream: createReadStream(from!), size }, type, idleMs), { log: (m) => this.log.warn(m) });
     } catch (e) {
       if (!(e instanceof StoreError)) throw e;
       this.log.error(`R2 upload failed after ${e.tries}: ${e.raw}`); throw new BadRequestException(e.message);
@@ -207,13 +209,13 @@ export class UploadsService {
    */
   async uploadFile(
     tenantId: string,
-    file: { buffer: Buffer; mimetype?: string; originalname?: string },
+    file: InFile,
     ctx?: GuardCtx,
   ): Promise<{ url: string; kind: 'image' | 'video'; guard?: MediaGuard }> {
     if (!(await this.ready())) throw new BadRequestException('STORAGE_NOT_CONFIGURED');
 
-    const buf = file?.buffer;
-    if (!buf?.length) throw new BadRequestException('Chưa chọn được file.');
+    const bytes = sizeOf(file);
+    if (!bytes) throw new BadRequestException('Chưa chọn được file.');
 
     // A phone can hand over a clip with an empty type; the filename still says .mov.
     const mime = resolveMime({ declared: file.mimetype, name: file.originalname });
@@ -225,16 +227,18 @@ export class UploadsService {
     // Generous for a clip, and still a bound. A phone that produces something
     // bigger than this produced a file nobody is going to post anyway.
     const cap = isVideo ? 120_000_000 : 12_000_000;
-    if (buf.length > cap) {
+    if (bytes > cap) {
       throw new BadRequestException(
         isVideo ? 'Clip nặng quá (tối đa 120MB). Quay ngắn lại hoặc gửi bản nén.'
           : 'Ảnh nặng quá (tối đa 12MB).');
     }
 
+    // rt749: a clip that lies on disk is streamed from there; a photo is small, and the wrong-salon check reads it
+    const buf = file.buffer ?? (isImage ? await readFile(file.path!) : undefined);
     // The extension comes from the MIME type, never from the uploaded name: a
     // filename is attacker-controlled and ends up inside a public URL.
     const ext = EXT_BY_MIME[mime] ?? (isVideo ? 'mp4' : 'jpg');
-    const url = await this.save(tenantId, `${randomUUID()}.${ext}`, { buf }, 60_000);
+    const url = await this.save(tenantId, `${randomUUID()}.${ext}`, buf ? { buf } : { path: file.path! }, 60_000);
     // A shared host can take a breath between the FTP write landing and the
     // web server serving it — a cache, a sync between two disks. Asking once,
     // the instant after the write, called a working upload broken and made
@@ -248,8 +252,34 @@ export class UploadsService {
     }
     if (reachable) throw new BadRequestException(reachable);
     const kind = isVideo ? 'video' as const : 'image' as const;
-    const guard = await this.check(tenantId, ctx, { buf, kind, mime, url });
+    const guard = await this.check(tenantId, ctx, { buf, ...(buf ? {} : { sha256: await sha256File(file.path!).catch(() => '') }), kind, mime, url });
     return { url, kind, ...(guard ? { guard } : {}) };
+  }
+
+  /** rt749: a clip the browser sends to the media store itself. { url: null } = this store cannot (the old host), send it the old way. */
+  async directStart(tenantId: string, body: { name?: unknown; type?: unknown; size?: unknown }): Promise<{ url: string | null; headers?: Record<string, string>; file?: string }> {
+    const mime = resolveMime({ declared: String(body.type ?? ''), name: String(body.name ?? '') }); const size = Number(body.size);
+    if (!mime.startsWith('video/')) throw new BadRequestException('Chỉ nhận video (MP4/MOV/WebM).');
+    if (!Number.isInteger(size) || size < 1) throw new BadRequestException('Chưa chọn được file.');
+    if (size > 120_000_000) throw new BadRequestException('Clip nặng quá (tối đa 120MB). Quay ngắn lại hoặc gửi bản nén.');
+    const r = await this.r2(); const safe = tenantId.replace(/[^a-zA-Z0-9_-]/g, ''); if (!r || !safe) return { url: null };
+    const file = `${randomUUID()}.${EXT_BY_MIME[mime] ?? 'mp4'}`;
+    return { ...r2PutUrl(r.r2, `${r.prefix}${safe}/${file}`, typeOf(file) ?? 'video/mp4', size), file };
+  }
+
+  /** What arrived: in this shop's own folder, under a name of ours, really a clip. Read as a stream, never held whole. */
+  async directDone(tenantId: string, file: string, ctx?: GuardCtx): Promise<{ url: string; kind: 'video'; guard?: MediaGuard }> {
+    if (!/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}\.(mp4|mov|webm|m4v|3gp)$/.test(file)) throw new BadRequestException('Tên file không hợp lệ.');
+    const r = await this.r2(); const safe = tenantId.replace(/[^a-zA-Z0-9_-]/g, ''); if (!r || !safe) throw new BadRequestException('STORAGE_NOT_CONFIGURED');
+    const key = `${r.prefix}${safe}/${file}`; const h = createHash('sha256'); let head = Buffer.alloc(0); let bytes = 0;
+    try {
+      const got = await r2Get(r.r2, key);
+      for await (const c of got.stream) { const b = c as Buffer; if (head.length < 16) head = Buffer.concat([head, b.subarray(0, 16)]); h.update(b); bytes += b.length; }
+    } catch (e) { this.log.warn(`direct upload ${safe}/${file}: ${(e as Error).message}`); throw new BadRequestException('Chưa nhận được video. Thử lại giúp em.'); }
+    if (!bytes || !clipHead(head)) { await r2Delete(r.r2, key).catch(() => undefined); throw new BadRequestException('File này không phải video. Chỉ nhận MP4, MOV hoặc WebM.'); }
+    const url = `${r.publicBase}/${safe}/${file}`; const bad = await this.verifyPublic(url, 'video'); if (bad) throw new BadRequestException(bad);
+    const guard = await this.check(tenantId, ctx, { sha256: h.digest('hex'), kind: 'video', mime: typeOf(file) ?? 'video/mp4', url });
+    return { url, kind: 'video', ...(guard ? { guard } : {}) };
   }
 
   /**
@@ -412,10 +442,8 @@ export class UploadsService {
   /** Finishes in flight, so two "finish" calls for one upload do one job. */
   private finishing = new Map<string, Promise<FinishResult>>();
   /**
-   * Finishes run ONE AT A TIME. Each holds a whole clip in memory (assembled,
-   * then handed to Drive), and two shops — or one shop sending two things —
-   * finishing together is two clips in memory on a small instance. A queue
-   * costs the second clip a minute; running out of memory costs both.
+   * Finishes run ONE AT A TIME: each joins a whole clip on disk (rt749: no
+   * longer in memory) and sends it on, and the instance has little of either.
    */
   private finishChain: Promise<unknown> = Promise.resolve();
 
@@ -450,9 +478,9 @@ export class UploadsService {
         await turn.catch(() => undefined);
         let r: FinishResult;
         try {
-          const buf = await assemble(tenantId, dto.uploadId, total);
-          if (!buf) throw new Error('MISSING_CHUNKS:');
-          const out = await this.storeMedia(tenantId, { buffer: buf, mimetype: dto.mime, originalname: dto.name }, ctx);
+          const whole = await assemble(tenantId, dto.uploadId, total);
+          if (!whole) throw new Error('MISSING_CHUNKS:');
+          const out = await this.storeMedia(tenantId, { ...whole, mimetype: dto.mime, originalname: dto.name }, ctx);
           r = { ...out, at: Date.now() };
         } catch (e) {
           r = { error: e instanceof Error ? e.message : 'failed', at: Date.now() };
@@ -487,7 +515,7 @@ export class UploadsService {
    */
   async storeMedia(
     tenantId: string,
-    file: { buffer: Buffer; mimetype?: string; originalname?: string },
+    file: InFile,
     ctx?: GuardCtx,
   ): Promise<{ url: string; kind: 'image' | 'video'; driveFileId?: string; driveUrl?: string; thumbUrl?: string; guard?: MediaGuard }> {
     const mime = resolveMime({ declared: file.mimetype, name: file.originalname });
@@ -497,7 +525,7 @@ export class UploadsService {
     if (!(await this.drive.configured())) return this.uploadFile(tenantId, file, ctx);
 
     const cap = isVideo ? 120_000_000 : 12_000_000;
-    if (file.buffer.length > cap) {
+    if (sizeOf(file) > cap) {
       throw new BadRequestException(isVideo ? 'Clip nặng quá (tối đa 120MB). Quay ngắn lại hoặc gửi bản nén.' : 'Ảnh nặng quá (tối đa 12MB).');
     }
     const ext = EXT_BY_MIME[mime] ?? (isVideo ? 'mp4' : 'jpg');
@@ -506,9 +534,9 @@ export class UploadsService {
       .replace(/[^a-zA-Z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || (isVideo ? 'clip' : 'photo');
     const name = `${day}_${base}_${randomUUID().slice(0, 6)}.${ext}`;
     try {
-      const f = await this.drive.store(tenantId, name, mime, file.buffer);
+      const f = await this.drive.store(tenantId, name, mime, file.buffer ?? { path: file.path!, size: sizeOf(file) });
       const kind = isVideo ? 'video' as const : 'image' as const;
-      const guard = await this.check(tenantId, ctx, { buf: file.buffer, kind, mime, url: f.url });
+      const guard = await this.check(tenantId, ctx, { buf: file.buffer, ...(file.buffer ? {} : { sha256: await sha256File(file.path!).catch(() => '') }), kind, mime, url: f.url });
       return { url: f.url, kind, driveFileId: f.id, driveUrl: f.url, thumbUrl: f.thumbUrl, ...(guard ? { guard } : {}) };
     } catch (e) {
       this.log.error(`Drive store failed: ${e instanceof Error ? e.message : e}`);

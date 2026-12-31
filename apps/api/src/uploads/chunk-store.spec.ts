@@ -1,3 +1,4 @@
+import { existsSync, readFileSync } from 'fs';
 import { putChunk, haveChunks, assemble, dropChunks, sweepChunks, putResult, getResult, dropPieces } from './chunk-store';
 
 const T = 'tenant-spec-' + process.pid;
@@ -12,7 +13,10 @@ describe('a file arrives in pieces', () => {
     expect(await haveChunks(T, U)).toEqual([0, 2]);
     expect(await assemble(T, U, 3)).toBeNull();
     await putChunk(T, U, 1, Buffer.from('BB'));
-    expect((await assemble(T, U, 3))!.toString()).toBe('AABBCC');
+    const w = (await assemble(T, U, 3))!; expect(w.size).toBe(6); expect(readFileSync(w.path, 'utf8')).toBe('AABBCC');
+    await assemble(T, U, 3); expect(readFileSync(w.path, 'utf8')).toBe('AABBCC'); // joined again, not twice as long
+    expect(await haveChunks(T, U)).toEqual([0, 1, 2]); await dropPieces(T, U); expect(existsSync(w.path)).toBe(false);
+    for (const [i, x] of ['AA', 'BB', 'CC'].entries()) await putChunk(T, U, i, Buffer.from(x));
   });
 
   it('the same piece twice is the same piece', async () => {

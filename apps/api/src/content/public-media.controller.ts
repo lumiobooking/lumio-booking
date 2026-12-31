@@ -1,5 +1,6 @@
 import { BadRequestException, Body, Controller, Get, Headers, NotFoundException, Optional, Param, Post, UploadedFile, UseGuards, UseInterceptors } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
+import { BIG_UPLOAD, DropSpool, type InFile } from '../uploads/upload-spool';
 import { UserRole } from '@prisma/client';
 import { Public } from '../auth/decorators/public.decorator';
 import { RateLimit } from '../common/security/rate-limit.guard';
@@ -76,8 +77,8 @@ export class PublicMediaController {
 
   @Post(':token/media/video')
   @RateLimit(30, 10 * 60_000)
-  @UseInterceptors(FileInterceptor('file', { limits: { fileSize: 130_000_000 } }))
-  async video(@Param('token') token: string, @UploadedFile() file: Upload, @Body() body: { phash?: unknown }) {
+  @UseInterceptors(FileInterceptor('file', BIG_UPLOAD), DropSpool)
+  async video(@Param('token') token: string, @UploadedFile() file: InFile, @Body() body: { phash?: unknown }) {
     const tenantId = await this.tenantOf(token);
     await this.drafts.inboxGate(linkOwner(tenantId));
     if (!file) throw new BadRequestException('Chưa chọn được file.');

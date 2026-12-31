@@ -1,4 +1,4 @@
-import { BadRequestException, Body, Controller, Delete, Get, Param, Post, UploadedFile, UseInterceptors } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Delete, Get, HttpCode, Param, Post, UploadedFile, UseInterceptors } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { IsBoolean, IsOptional, IsString, MaxLength } from 'class-validator';
 import { UserRole } from '@prisma/client';
@@ -6,6 +6,7 @@ import { UploadsService } from './uploads.service';
 import { MediaGuardService } from './media-guard.service';
 import { StoreSweepService } from './store-sweep.service';
 import { StoreMoveService } from './store-move.service';
+import { BIG_UPLOAD, DropSpool, type InFile } from './upload-spool';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { AuthenticatedUser, resolveTenantScope } from '../common/tenant/tenant-context';
@@ -65,10 +66,10 @@ export class UploadsController {
    */
   @Roles(UserRole.SALON_ADMIN)
   @Post('media')
-  @UseInterceptors(FileInterceptor('file', { limits: { fileSize: 130_000_000 } }))
+  @UseInterceptors(FileInterceptor('file', BIG_UPLOAD), DropSpool)
   async media(
     @CurrentUser() user: AuthenticatedUser,
-    @UploadedFile() file: { buffer: Buffer; mimetype?: string; originalname?: string } | undefined,
+    @UploadedFile() file: InFile | undefined,
     @Body() body: { phash?: string },
   ) {
     const tenantId = resolveTenantScope(user);
@@ -89,10 +90,10 @@ export class UploadsController {
    */
   @Roles(UserRole.SALON_ADMIN)
   @Post('post-video')
-  @UseInterceptors(FileInterceptor('file', { limits: { fileSize: 130_000_000 } }))
+  @UseInterceptors(FileInterceptor('file', BIG_UPLOAD), DropSpool)
   async postVideo(
     @CurrentUser() user: AuthenticatedUser,
-    @UploadedFile() file: { buffer: Buffer; mimetype?: string; originalname?: string } | undefined,
+    @UploadedFile() file: InFile | undefined,
     @Body() body: { phash?: string },
   ) {
     const tenantId = resolveTenantScope(user);
@@ -102,6 +103,29 @@ export class UploadsController {
     const byName = /\.(mp4|mov|m4v|webm)$/i.test(String(file.originalname ?? ''));
     if (!declared.startsWith('video/') && !byName) throw new BadRequestException('Chỉ nhận video (MP4/MOV/WebM).');
     return this.uploads.uploadFile(tenantId, file, guardCtx(user, body?.phash));
+  }
+
+  /**
+   * rt749: the same clip without passing through this server. `start` answers with an address of the media store that takes
+   * exactly this file, for this shop, for an hour; the browser sends the bytes there; `done` looks at what arrived and
+   * answers like post-video does. `start` answering { url: null } means "send it the old way".
+   */
+  @Roles(UserRole.SALON_ADMIN)
+  @Post('direct/start')
+  @HttpCode(200)
+  directStart(@CurrentUser() user: AuthenticatedUser, @Body() body: { name?: unknown; type?: unknown; size?: unknown }) {
+    const tenantId = resolveTenantScope(user);
+    if (!tenantId) throw new BadRequestException('No salon in scope.');
+    return this.uploads.directStart(tenantId, body ?? {});
+  }
+
+  @Roles(UserRole.SALON_ADMIN)
+  @Post('direct/done')
+  @HttpCode(200)
+  directDone(@CurrentUser() user: AuthenticatedUser, @Body() body: { file?: unknown; phash?: string }) {
+    const tenantId = resolveTenantScope(user);
+    if (!tenantId) throw new BadRequestException('No salon in scope.');
+    return this.uploads.directDone(tenantId, String(body?.file ?? ''), guardCtx(user, body?.phash));
   }
 
   /**

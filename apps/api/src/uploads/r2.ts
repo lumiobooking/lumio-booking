@@ -44,6 +44,19 @@ export function sign(o: { method: string; host: string; path: string; query?: Re
   return { headers, target: query ? `${path}?${query}` : path };
 }
 
+/**
+ * rt749: an address that takes ONE file, with these headers and no others, until it expires (AWS "presigned URL"). The secret
+ * stays here; what the browser gets is the signature. The length is signed too, so a bigger file is refused by the store. Pure.
+ */
+export function presign(o: { method: string; host: string; path: string; headers?: Record<string, string>; seconds: number; now: Date; accessKey: string; secret: string; region?: string }): string {
+  const at = o.now.toISOString().replace(/[-:]|\.\d{3}/g, ''); const day = at.slice(0, 8); const region = o.region ?? 'auto'; const scope = `${day}/${region}/s3/aws4_request`;
+  const headers: Record<string, string> = { ...Object.fromEntries(Object.entries(o.headers ?? {}).map(([k, v]) => [k.toLowerCase(), v])), host: o.host }; const names = Object.keys(headers).sort(); const path = o.path.split('/').map(enc).join('/');
+  const query = Object.entries({ 'X-Amz-Algorithm': 'AWS4-HMAC-SHA256', 'X-Amz-Credential': `${o.accessKey}/${scope}`, 'X-Amz-Date': at, 'X-Amz-Expires': String(o.seconds), 'X-Amz-SignedHeaders': names.join(';') }).map(([k, v]) => `${enc(k)}=${enc(v)}`).sort().join('&');
+  const canonical = [o.method, path, query, ...names.map((n) => `${n}:${headers[n].trim()}`), '', names.join(';'), 'UNSIGNED-PAYLOAD'].join('\n');
+  const key = mac(mac(mac(mac(`AWS4${o.secret}`, day), region), 's3'), 'aws4_request');
+  return `https://${o.host}${path}?${query}&X-Amz-Signature=${createHmac('sha256', key).update(['AWS4-HMAC-SHA256', at, scope, sha(canonical)].join('\n')).digest('hex')}`;
+}
+
 /** R2's refusal in the reply codes the store's one door already reads (store-link): a refused key, a missing bucket, "slow down", a fault of its own. */
 export function r2Error(status: number, body: string): Error & { code?: number } {
   const said = body.match(/<Code>([A-Za-z]+)<\/Code>/)?.[1] ?? ''; const code = status === 401 || status === 403 ? 530 : status === 404 ? 550 : status === 429 || said === 'SlowDown' ? 421 : status >= 500 ? 426 : undefined;
@@ -69,6 +82,18 @@ function ask(c: R2Config, method: string, key: string, o: { query?: Record<strin
 /** Names are random ids and a file never changes under its name, so it may be kept by every cache for good. */
 const FOREVER = 'public, max-age=31536000, immutable';
 export async function r2Put(c: R2Config, key: string, body: Body, type: string, idleMs?: number): Promise<void> { await ask(c, 'PUT', key, { body, idleMs, headers: { 'content-type': type, 'cache-control': FOREVER } }); }
+/** Where a browser puts one file of this size and kind itself, and the headers it must send with it. */
+export function r2PutUrl(c: R2Config, key: string, type: string, size: number, seconds = 3600, now = new Date()): { url: string; headers: Record<string, string> } {
+  const headers = { 'content-type': type, 'cache-control': FOREVER }; return { url: presign({ method: 'PUT', host: `${c.account}.r2.cloudflarestorage.com`, path: `/${c.bucket}/${key}`, headers: { ...headers, 'content-length': String(size) }, seconds, now, accessKey: c.accessKey, secret: c.secret }), headers };
+}
+/** One file back out, as a stream. */
+export function r2Get(c: R2Config, key: string, idleMs = 60_000): Promise<{ size: number; stream: Readable }> {
+  return new Promise((resolve, reject) => {
+    const host = `${c.account}.r2.cloudflarestorage.com`; const s = sign({ method: 'GET', host, path: `/${c.bucket}/${key}`, payload: EMPTY, now: new Date(), accessKey: c.accessKey, secret: c.secret });
+    const req = https.request({ host, path: s.target, method: 'GET', headers: s.headers }, (res) => { const status = res.statusCode ?? 0; if (status === 200) { resolve({ size: Number(res.headers['content-length'] ?? 0), stream: res }); return; } res.resume(); reject(r2Error(status, '')); });
+    req.setTimeout(idleMs, () => req.destroy(new Error('timeout'))); req.on('error', reject); req.end();
+  });
+}
 /** Deleting what is not there is not an error (S3 answers 204 either way). */
 export async function r2Delete(c: R2Config, key: string): Promise<void> { await ask(c, 'DELETE', key, { idleMs: 30_000 }); }
 

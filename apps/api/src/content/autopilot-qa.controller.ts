@@ -1,5 +1,6 @@
 import { BadRequestException, Body, Controller, Get, HttpCode, Param, Post, Query, Res, UploadedFile, UseInterceptors } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
+import { BIG_UPLOAD, DropSpool, type InFile } from '../uploads/upload-spool';
 import type { Response } from 'express';
 import { UserRole } from '@prisma/client';
 import { Roles } from '../auth/decorators/roles.decorator';
@@ -72,10 +73,10 @@ export class AutopilotQaController {
   @Roles(SUPPORT_ROLE, UserRole.SUPER_ADMIN)
   @Post('autopilot-render/:id')
   @HttpCode(200)
-  @UseInterceptors(FileInterceptor('file', { limits: { fileSize: 130_000_000 } }))
+  @UseInterceptors(FileInterceptor('file', BIG_UPLOAD), DropSpool)
   renderDone(
     @CurrentUser() user: AuthenticatedUser, @Param('id') id: string,
-    @UploadedFile() file: { buffer: Buffer; mimetype?: string; originalname?: string } | undefined,
+    @UploadedFile() file: InFile | undefined,
     @Body() body: { skip?: string | boolean; opt?: string; slide?: string; size?: string; cut?: string },
   ) {
     const skip = body?.skip === true || body?.skip === 'true';

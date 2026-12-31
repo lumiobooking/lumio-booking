@@ -15,7 +15,7 @@ import { START_KEY, cleanStart, startSteps, weekOf, type StartStep } from './sho
 import { SocialPublishService } from './social-publish.service';
 
 type Row = any; // eslint-disable-line @typescript-eslint/no-explicit-any
-export interface StartView { state: 'new' | 'on' | 'off'; ready: boolean; week: { photos: number; videos: number } | null; steps: StartStep[] }
+export interface StartView { state: 'new' | 'on' | 'off'; /** rt748, a running shop: posts a month when its package is not by the week, and why no plan is being written (null = it is) */ perMonth?: number; stuck?: { vi: string; en: string; href: string } | null; ready: boolean; week: { photos: number; videos: number } | null; steps: StartStep[] }
 
 /** rt746 — starting a new shop (shop-start.ts). The Lumio team only; one shop at a time, always the one in the token. */
 @Injectable()
@@ -43,7 +43,11 @@ export class ShopStartService {
 
   private async viewOf(tenantId: string): Promise<StartView> {
     const state = await this.stateOf(tenantId);
-    if (state !== 'new') return { state, ready: false, week: null, steps: [] };
+    if (state === 'off') return { state, ready: false, week: null, steps: [] };
+    if (state === 'on') {
+      const g = await this.growth.startFacts(tenantId); const hold = g.gate.ok ? null : startSteps({ active: true, gate: g.gate, trade: g.trade, packageSet: true, channels: { facebook: false, instagram: false, google: false, tiktok: false }, logo: true, photos: 0, videos: 0 }).find((s) => s.key === 'trade')!;
+      return { state, ready: false, week: g.week, perMonth: g.perMonth, stuck: hold && { ...hold.note, href: hold.href! }, steps: [] };
+    }
     const [t, plan, channels, photos, videos] = await Promise.all([
       this.db.tenant.findUnique({ where: { id: tenantId }, select: { status: true, branding: true } }),
       this.growth.startFacts(tenantId), this.publisher.connectedNow(tenantId),

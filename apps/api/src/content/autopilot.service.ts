@@ -13,6 +13,7 @@ import { addDaysToKey, dayKeyTz, wallTimeToUtcTz } from '../common/salon-time';
 import { SocialPublishService } from './social-publish.service';
 import { PushService } from '../push/push.service';
 import { checkPost } from './post-kit';
+import { sizeOf, type InFile } from '../uploads/upload-spool';
 import { fixYears } from './post-year';
 import { UploadsService } from '../uploads/uploads.service';
 import { storagePathOf } from './media-retention';
@@ -1403,14 +1404,14 @@ export class AutopilotService {
   }
 
   /** The station's finished file: stored in the post's own salon folder, then put on the post. */
-  async stationDone(user: AuthenticatedUser, postId: string, file: { buffer: Buffer; mimetype?: string; originalname?: string } | undefined, skip: boolean, opt?: number, body: { slide?: unknown; size?: unknown; cut?: unknown } = {}) {
+  async stationDone(user: AuthenticatedUser, postId: string, file: InFile | undefined, skip: boolean, opt?: number, body: { slide?: unknown; size?: unknown; cut?: unknown } = {}) {
     const p: Row = await this.db.scheduledPost.findFirst({ where: { id: String(postId ?? ''), designState: 'todo', status: { in: ['draft', 'scheduled'] } }, select: { id: true, tenantId: true, media: true, designSpec: true } });
     if (!p) throw new NotFoundException('Bài không còn chờ thiết kế.');
     if (skip) {
       await this.db.scheduledPost.updateMany({ where: { id: p.id, tenantId: p.tenantId }, data: { designState: 'skipped' } });
       return { ok: true };
     }
-    if (!file?.buffer?.length || !this.uploads) throw new BadRequestException('Thiếu file đã thiết kế.');
+    if (!file || !sizeOf(file) || !this.uploads) throw new BadRequestException('Thiếu file đã thiết kế.');
     const up = await this.uploads.uploadFile(p.tenantId, file);
     const part = partOf(body);
     await this.applyDesigned(p, up.url, Number(opt), part);

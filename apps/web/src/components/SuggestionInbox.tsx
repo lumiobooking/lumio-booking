@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { useLive, fresh } from '../lib/live';
+import { thumbOf } from '../lib/media-thumb';
 import { apiFetch } from '../lib/api';
 import { ind } from '../lib/ui-industry';
 
@@ -467,7 +468,7 @@ function DetailModal({ s, vi, onClose }: { s: TeamSuggestion; vi: boolean; onClo
         {s.media.length > 0 && (
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(120px, 100%), 1fr))', gap: 8 }}>
             {s.media.map((m, i) => {
-              const src = m.thumbUrl ?? (m.kind === 'image' ? m.url : null);
+              const src = thumbOf(m);
               return (
                 <a key={i} href={m.driveUrl ?? m.url} target="_blank" rel="noopener noreferrer" style={{ position: 'relative', display: 'block', aspectRatio: '1 / 1', borderRadius: 8, overflow: 'hidden', background: 'var(--c1e293b)' }}>
                   {src
@@ -501,7 +502,7 @@ function Thumb({ media, vi, small }: { media: MediaItem[]; vi: boolean; small?: 
     ? { width: 56, height: 56, borderRadius: 7, flex: '0 0 auto', overflow: 'hidden', position: 'relative', background: 'var(--c1e293b)' }
     : { width: '100%', aspectRatio: '4 / 3', overflow: 'hidden', position: 'relative', background: 'var(--c1e293b)' };
   if (!first) return <div style={box} />;
-  const src = first.thumbUrl ?? (first.kind === 'image' ? first.url : null);
+  const src = thumbOf(first);
   return (
     <a href={first.driveUrl ?? first.url} target="_blank" rel="noopener noreferrer" style={{ ...box, display: 'block' }} title={T('Mở file gốc', 'Open the original')}>
       {src ? (

@@ -1,4 +1,5 @@
 // Thin client for the Lumio Booking backend API.
+import { directable, sendDirect } from './store-direct';
 import { blockText, outsideHoursText } from './desk-hours';
 import { writeKind, successText, cacheable, cacheKey, GetCache, SLOW_NOTICE_MS, slowText, preservesCache } from './api-feedback';
 import { notify, notifyOnce } from './feedback';
@@ -254,6 +255,19 @@ export function apiUpload(
   /** rt293: the person pressed "Huỷ" — the request is aborted and rejects with UPLOAD_CANCELLED. */
   signal?: AbortSignal,
 ): Promise<{ url: string; kind: 'image' | 'video'; guard?: unknown }> {
+  const server = () => uploadThroughServer(path, file, token, onProgress, fields, signal);
+  if (!directable(path, file)) return server();
+  // rt749: a clip goes straight to the media store when it can
+  return sendDirect(directApi(token), file, { signal, phash: fields?.phash, onProgress: onProgress && ((n, all) => onProgress(Math.round((n / all) * 100))) }).then((r) => {
+    if (r === 'cancelled') throw new ApiError(UPLOAD_CANCELLED, 0, null);
+    return r ?? server();
+  });
+}
+const directApi = (token: string | null) => ({ post: <T,>(path: string, body: unknown) => apiFetch<T>(path, { method: 'POST', token, body, quiet: true }) });
+
+function uploadThroughServer(
+  path: string, file: File, token: string | null, onProgress?: (pct: number) => void, fields?: Record<string, string | null | undefined>, signal?: AbortSignal,
+): Promise<{ url: string; kind: 'image' | 'video'; guard?: unknown }> {
   return new Promise((resolve, reject) => {
     if (signal?.aborted) { reject(new ApiError(UPLOAD_CANCELLED, 0, null)); return; }
     const form = new FormData();
@@ -298,6 +312,15 @@ export function apiUploadForm<T = unknown>(
   /** rt339: a 100 MB clip on shop wifi needs longer than the default two minutes. */
   timeoutMs = 120_000,
 ): Promise<T> {
+  const server = () => formThroughServer<T>(path, form, token, onProgress, signal, timeoutMs); const file = path === '/uploads/post-video' ? form.get('file') : null;
+  if (!directable(path, file)) return server();
+  return sendDirect(directApi(token), file, { signal, phash: (form.get('phash') as string | null) ?? null, onProgress, timeoutMs: Math.max(timeoutMs, 10 * 60_000) }).then((r) => {
+    if (r === 'cancelled') throw new ApiError('cancelled', 0, null);
+    return r ? (r as T) : server();
+  });
+}
+
+function formThroughServer<T>(path: string, form: FormData, token: string | null, onProgress: ((loaded: number, total: number) => void) | undefined, signal: AbortSignal | undefined, timeoutMs: number): Promise<T> {
   return new Promise((resolve, reject) => {
     if (signal?.aborted) { reject(new ApiError('cancelled', 0, null)); return; }
     const xhr = new XMLHttpRequest();

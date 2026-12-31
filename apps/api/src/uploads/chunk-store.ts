@@ -53,15 +53,15 @@ export async function haveChunks(tenantId: string, uploadId: string): Promise<nu
   } catch { return []; }
 }
 
-/** All pieces in order, as one buffer, or null if any is missing. */
-export async function assemble(tenantId: string, uploadId: string, total: number): Promise<Buffer | null> {
+/** All pieces in order, joined on disk one after the other (rt749: never in memory), or null if any is missing. Goes away with the pieces. */
+export async function assemble(tenantId: string, uploadId: string, total: number): Promise<{ path: string; size: number } | null> {
   const dir = dirOf(tenantId, uploadId);
   if (!dir) return null;
   const have = new Set(await haveChunks(tenantId, uploadId));
   for (let i = 0; i < total; i += 1) if (!have.has(i)) return null;
-  const parts: Buffer[] = [];
-  for (let i = 0; i < total; i += 1) parts.push(await fs.readFile(path.join(dir, String(i))));
-  return Buffer.concat(parts);
+  const whole = path.join(dir, 'whole'); await fs.rm(whole, { force: true });
+  for (let i = 0; i < total; i += 1) await fs.appendFile(whole, await fs.readFile(path.join(dir, String(i))));
+  return { path: whole, size: (await fs.stat(whole)).size };
 }
 
 /**
@@ -88,7 +88,7 @@ export async function dropPieces(tenantId: string, uploadId: string): Promise<vo
   const dir = dirOf(tenantId, uploadId);
   if (!dir) return;
   const names = await fs.readdir(dir).catch(() => [] as string[]);
-  for (const n of names) if (/^\d+(\.part)?$/.test(n)) await fs.rm(path.join(dir, n), { force: true }).catch(() => undefined);
+  for (const n of names) if (/^(\d+(\.part)?|whole)$/.test(n)) await fs.rm(path.join(dir, n), { force: true }).catch(() => undefined);
 }
 
 export async function dropChunks(tenantId: string, uploadId: string): Promise<void> {

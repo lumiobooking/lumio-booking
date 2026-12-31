@@ -42,7 +42,7 @@ describe('rt746 the button', () => {
       autopilotAsset: { count: async ({ where }: R) => { reads.push(where); return 0; } },
       user: { findUnique: async () => ({ supportTeam: o.team ?? null, supportLevel: o.level ?? 'full', supportCaps: null }) },
     };
-    const growth = { startFacts: jest.fn(async () => ({ gate: o.gate ?? { ok: true }, trade: 'NAIL', packageSet: o.packageSet ?? false, week: null })), setPostsPerMonth: jest.fn(async () => ({})), fillPlanFor: jest.fn(async (_t: string, _m: string, _w: string) => { if (o.fail) throw new Error('no'); return { added: o.added ?? 4, linked: 0 }; }) };
+    const growth = { startFacts: jest.fn(async () => ({ gate: o.gate ?? { ok: true }, trade: 'NAIL', packageSet: o.packageSet ?? false, week: null, perMonth: 15 })), setPostsPerMonth: jest.fn(async () => ({})), fillPlanFor: jest.fn(async (_t: string, _m: string, _w: string) => { if (o.fail) throw new Error('no'); return { added: o.added ?? 4, linked: 0 }; }) };
     const drafts = { startShop: jest.fn(async (_t: string) => 4) }; const log = jest.fn(async (_x: R) => undefined);
     const publisher = { connectedNow: jest.fn(async (_t: string) => ({ facebook: false, instagram: false, google: false, tiktok: false })) };
     return { svc: new ShopStartService(db as never, growth as never, drafts as never, publisher as never, { log } as never), growth, drafts, publisher, settings, reads, log };
@@ -81,5 +81,9 @@ describe('rt746 the button', () => {
   it('rt747 a shop no team has yet is seen by every team, another team\'s never', async () => {
     const w = world({ team: 'T1', loose: true }); const support: any = { userId: 's', email: 's@lumio', role: 'SUPPORT' }; // eslint-disable-line @typescript-eslint/no-explicit-any
     expect((await w.svc.waiting(support)).items.map((x) => [x.id, x.unassigned])).toEqual([['A', false], ['D', true]]); expect((await world({ team: null, loose: true }).svc.waiting(support)).items.map((x) => x.id)).toEqual(['D']);
+  });
+  it('rt748 a running shop says its package, and why when no plan can be written', async () => {
+    const settings = () => [{ tenantId: 'A', key: START_KEY, value: { state: 'on' } }];
+    expect(await world({ settings: settings() }).svc.view(team('A'))).toMatchObject({ state: 'on', perMonth: 15, stuck: null }); expect((await world({ settings: settings(), gate: { ok: false, reason: 'unclear' } }).svc.view(team('A'))).stuck).toMatchObject({ href: '/salon/settings?tab=company' });
   });
 });

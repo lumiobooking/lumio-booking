@@ -1,4 +1,5 @@
 import { BadRequestException, ForbiddenException, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { sizeOf, type InFile } from '../uploads/upload-spool';
 import { StaffRole, UserRole } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { AuditService } from '../audit/audit.service';
@@ -842,11 +843,11 @@ export class AiVideoService {
     return out;
   }
 
-  async addFootage(user: AuthenticatedUser, id: string, file: { buffer: Buffer; mimetype?: string; originalname?: string } | undefined, meta: Record<string, unknown>) {
+  async addFootage(user: AuthenticatedUser, id: string, file: InFile | undefined, meta: Record<string, unknown>) {
     const tenantId = this.scope(user);
     const p = await this.project(tenantId, id);
     if (p.status !== 'draft' && p.status !== 'failed') throw new BadRequestException('Video đã dựng — tạo video mới nếu muốn dùng footage khác.');
-    if (!file?.buffer?.length) throw new BadRequestException('Chưa chọn được file.');
+    if (!file || !sizeOf(file)) throw new BadRequestException('Chưa chọn được file.');
     const name = String(file.originalname ?? '').slice(0, 200) || 'clip.mp4';
     const ext = (name.match(/\.([a-z0-9]{2,5})$/i)?.[1] ?? '').toLowerCase();
     const mime = MEDIA_MIME[ext] ?? (String(file.mimetype ?? '').startsWith('video/') || String(file.mimetype ?? '').startsWith('image/') ? String(file.mimetype) : '');
@@ -855,12 +856,12 @@ export class AiVideoService {
     if (existing.length >= 20) throw new BadRequestException('Tối đa 20 file footage cho 1 video.');
     const settings = avSettings();
     const used = existing.reduce((n, f) => n + Number(f.sizeBytes || 0), 0);
-    if (used + file.buffer.length > settings.maxFootageMb * 1024 * 1024) throw new BadRequestException(`Tổng footage vượt ${settings.maxFootageMb} MB cho 1 video.`);
-    const up = await this.uploads.uploadFile(tenantId, { buffer: file.buffer, mimetype: mime, originalname: name });
+    if (used + sizeOf(file) > settings.maxFootageMb * 1024 * 1024) throw new BadRequestException(`Tổng footage vượt ${settings.maxFootageMb} MB cho 1 video.`);
+    const up = await this.uploads.uploadFile(tenantId, { buffer: file.buffer, path: file.path, size: file.size, mimetype: mime, originalname: name });
     const n = (k: string, hi: number) => Math.min(hi, Math.max(0, Math.round(Number(meta?.[k]) || 0)));
     const f: Row = await this.db.avFootage.create({
       data: {
-        tenantId, projectId: p.id, idx: existing.length, fileName: name, url: up.url, mime, sizeBytes: file.buffer.length,
+        tenantId, projectId: p.id, idx: existing.length, fileName: name, url: up.url, mime, sizeBytes: sizeOf(file),
         durationMs: mime.startsWith('image/') ? 0 : n('durationMs', 3_600_000), width: n('width', 10000), height: n('height', 10000), uploadedBy: user.userId,
       },
     });
@@ -1249,17 +1250,17 @@ export class AiVideoService {
    * 'media' task from Ngọc in the owner's approval tray. Nothing is posted:
    * approving only files it in the media library for Mây.
    */
-  async addRender(user: AuthenticatedUser, id: string, file: { buffer: Buffer; mimetype?: string; originalname?: string } | undefined, meta: Record<string, unknown>) {
+  async addRender(user: AuthenticatedUser, id: string, file: InFile | undefined, meta: Record<string, unknown>) {
     const tenantId = this.scope(user);
     const p = await this.project(tenantId, id);
     if (!EDITABLE.includes(p.status) || p.currentVersion <= 0) throw new BadRequestException('Video chưa có bản dựng để xuất.');
     const version = Math.round(Number(meta?.version) || 0);
     if (version !== p.currentVersion) throw new BadRequestException('Kịch bản đã đổi — tải lại trang rồi xuất lại.');
-    if (!file?.buffer?.length) throw new BadRequestException('Chưa nhận được file MP4.');
+    if (!file || !sizeOf(file)) throw new BadRequestException('Chưa nhận được file MP4.');
     const isWebm = /webm/i.test(String(file.mimetype ?? '')) || /\.webm$/i.test(String(file.originalname ?? ''));
-    const up = await this.uploads.uploadFile(tenantId, { buffer: file.buffer, mimetype: isWebm ? 'video/webm' : 'video/mp4', originalname: isWebm ? 'video.webm' : 'video.mp4' });
+    const up = await this.uploads.uploadFile(tenantId, { buffer: file.buffer, path: file.path, size: file.size, mimetype: isWebm ? 'video/webm' : 'video/mp4', originalname: isWebm ? 'video.webm' : 'video.mp4' });
     const durationMs = Math.min(900_000, Math.max(0, Math.round(Number(meta?.durationMs) || 0)));
-    await this.db.avRender.create({ data: { tenantId, projectId: p.id, version, url: up.url, sizeBytes: file.buffer.length, durationMs, createdBy: user.userId } });
+    await this.db.avRender.create({ data: { tenantId, projectId: p.id, version, url: up.url, sizeBytes: sizeOf(file), durationMs, createdBy: user.userId } });
     await this.addUsage(tenantId, { projectId: p.id, kind: 'render', quantity: 1, unit: 'renders', costUsd: 0, meta: { version }, createdBy: user.userId });
     const task: Row = await this.db.aiTask.create({
       data: {

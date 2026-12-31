@@ -1,5 +1,6 @@
 import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Query, Req, Res, UploadedFile, UseGuards, UseInterceptors } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
+import { BIG_UPLOAD, DropSpool, type InFile } from '../uploads/upload-spool';
 import { UserRole } from '@prisma/client';
 import { Readable } from 'stream';
 import type { Request, Response } from 'express';
@@ -44,8 +45,8 @@ export class AiVideoController {
 
   /** Footage: a clip or a photo, multipart (same 130 MB bound as the other media uploads). */
   @Post('projects/:id/footage')
-  @UseInterceptors(FileInterceptor('file', { limits: { fileSize: 130_000_000 } }))
-  footage(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string, @UploadedFile() file: Upload, @Body() body: Record<string, unknown>) {
+  @UseInterceptors(FileInterceptor('file', BIG_UPLOAD), DropSpool)
+  footage(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string, @UploadedFile() file: InFile, @Body() body: Record<string, unknown>) {
     return this.svc.addFootage(user, id, file, body ?? {});
   }
 
@@ -140,8 +141,8 @@ export class AiVideoController {
 
   /** The MP4 the browser encoded → media host → Ngọc's task in the approval tray. */
   @Post('projects/:id/render')
-  @UseInterceptors(FileInterceptor('file', { limits: { fileSize: 130_000_000 } }))
-  render(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string, @UploadedFile() file: Upload, @Body() body: Record<string, unknown>) {
+  @UseInterceptors(FileInterceptor('file', BIG_UPLOAD), DropSpool)
+  render(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string, @UploadedFile() file: InFile, @Body() body: Record<string, unknown>) {
     return this.svc.addRender(user, id, file, body ?? {});
   }
 }

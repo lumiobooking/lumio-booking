@@ -1017,13 +1017,13 @@ export class GrowthService {
   }
 
   /** rt746: what the "Bắt đầu vận hành" card asks of the plan — may it be written, for which trade, and has a package been chosen. */
-  async startFacts(tenantId: string): Promise<{ gate: PlanGate; trade: string; packageSet: boolean; week: { photos: number; videos: number } | null }> {
+  async startFacts(tenantId: string): Promise<{ gate: PlanGate; trade: string; packageSet: boolean; week: { photos: number; videos: number } | null; perMonth: number }> {
     const t = await this.tenant(tenantId);
     const [r, row] = await Promise.all([
       this.routePlan(tenantId, dayKeyTz(new Date(), t.tz).slice(0, 7)),
       this.db.setting.findUnique({ where: { tenantId_key: { tenantId, key: POSTS_PER_MONTH_KEY } }, select: { value: true } }) as Promise<Row>,
     ]);
-    return { gate: r.gate, trade: String(r.trade), packageSet: !!row, week: row ? cleanPackage(row.value).week : null };
+    return { gate: r.gate, trade: String(r.trade), packageSet: !!row, week: row ? cleanPackage(row.value).week : null, perMonth: cleanPackage(row?.value ?? {}).perMonth };
   }
 
   /** rt547 — how many posts a month this salon's package gets (default 15). */

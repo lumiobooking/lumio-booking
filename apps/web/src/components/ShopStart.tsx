@@ -8,7 +8,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { apiFetch } from '../lib/api';
 
 export interface StartStep { key: string; ok: boolean; must: boolean; label: { vi: string; en: string }; note: { vi: string; en: string }; href: string | null }
-export interface StartView { state: 'new' | 'on' | 'off'; ready: boolean; week: { photos: number; videos: number } | null; steps: StartStep[] }
+export interface StartView { state: 'new' | 'on' | 'off'; perMonth?: number; stuck?: { vi: string; en: string; href: string } | null; ready: boolean; week: { photos: number; videos: number } | null; steps: StartStep[] }
 type Week = { photos: number | null; videos: number | null };
 
 /** the package chosen on the card is whole: both numbers picked, 1 to 7 posts a week */
@@ -59,6 +59,19 @@ export function ShopStartCard({ view, vi, week, setWeek, busy, error, onStart, o
   );
 }
 
+export function ShopRunning({ view, vi, onOpenPlan }: { view: StartView; vi: boolean; onOpenPlan: () => void }) {
+  const T = (v: string, e: string) => (vi ? v : e); const w = view.week; const ink = view.stuck ? 'var(--ink-warn)' : 'var(--ink-good)';
+  const pack = w ? [w.photos ? T(`${w.photos} bài ảnh`, `${w.photos} photo posts`) : '', w.videos ? T(`${w.videos} video`, `${w.videos} videos`) : ''].filter(Boolean).join(' + ') + T(' mỗi tuần', ' a week') : view.perMonth ? T(`${view.perMonth} bài mỗi tháng`, `${view.perMonth} posts a month`) : '';
+  return (
+    <div style={{ marginBottom: 12, padding: '4px 14px', minHeight: 44, borderRadius: 12, border: '1px solid var(--line)', background: 'var(--c111827)', display: 'flex', flexWrap: 'wrap', gap: '2px 12px', alignItems: 'center' }}>
+      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontSize: 14, fontWeight: 600, color: ink }}><span aria-hidden="true" style={{ width: 9, height: 9, borderRadius: 999, background: ink }} />{view.stuck ? T('Đã bắt đầu, nhưng chưa lên được plan', 'Started, but no plan is being written') : T('Đang vận hành', 'Running')}</span>
+      <span style={{ flex: '1 1 160px', fontSize: 13, color: 'var(--c94a3b8)' }}>{view.stuck ? (vi ? view.stuck.vi : view.stuck.en) : pack}</span>
+      {view.stuck ? <a href={view.stuck.href} style={{ ...btn, display: 'inline-flex', alignItems: 'center', padding: '0 4px', color: 'var(--ink-link)', fontSize: 13, textDecoration: 'none' }}>{T('Bổ sung', 'Fix it')}</a>
+        : <button type="button" onClick={onOpenPlan} style={{ ...btn, padding: '0 4px', border: 'none', background: 'none', color: 'var(--ink-link)', fontSize: 13 }}>{T('Đổi gói trong Plan tháng', 'Change the package in Month plan')}</button>}
+    </div>
+  );
+}
+
 export function ShopStart({ token, vi, onStarted, onOpenPlan }: { token: string | null; vi: boolean; onStarted: () => void; onOpenPlan: () => void }) {
   const [view, setView] = useState<StartView | null>(null); const [week, setWeek] = useState<Week>({ photos: null, videos: null });
   const [busy, setBusy] = useState(false); const [error, setError] = useState<string | null>(null); const [days, setDays] = useState<number | null>(null);
@@ -89,6 +102,8 @@ export function ShopStart({ token, vi, onStarted, onOpenPlan }: { token: string 
       {error && <span role="alert" style={{ color: 'var(--ink-bad)' }}> {error}</span>}
     </div>
   );
+  // rt748: a running shop says so in the same place, so nobody looks for a button that has done its work
+  if (view?.state === 'on') return <ShopRunning view={view} vi={vi} onOpenPlan={onOpenPlan} />;
   if (view?.state !== 'new') return null;
   return <ShopStartCard view={view} vi={vi} week={week} setWeek={setWeek} busy={busy} error={error} onOff={() => void off(true)}
     onStart={() => void run(async () => {

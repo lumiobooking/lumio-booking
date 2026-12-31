@@ -15,7 +15,7 @@
 // everything to the signed-in salon) — no second booking path to keep in step.
 // ---------------------------------------------------------------------------
 
-import { askContactText, askForContact, skipContactText, splitTyped } from '../lib/desk-contact';
+import { askContactText, askForContact, phoneModeOf, skipContactText, splitTyped, type PhoneMode } from '../lib/desk-contact';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { apiFetch } from '../lib/api';
 import { uiLocale, wallToInstantISO } from '../lib/datetime';
@@ -195,10 +195,10 @@ export function QuickBookSheet({ token, vi, services, staff, bookings, initial, 
   const hereNow = hereAllowed && (hereChoice ?? hereAuto);
 
   // rt580: the salon may require a phone for a new client booked at the desk (Settings → Booking rules)
-  const [phoneRequired, setPhoneRequired] = useState(false);
+  const [phoneMode, setPhoneMode] = useState<PhoneMode>('ask'); const phoneRequired = phoneMode === 'require';
   useEffect(() => {
     if (!token) return;
-    apiFetch<{ booking?: { requirePhoneDesk?: boolean } }>('/settings', { token }).then((r) => setPhoneRequired(r?.booking?.requirePhoneDesk === true)).catch(() => undefined);
+    apiFetch<{ booking?: { requirePhoneDesk?: boolean; askPhoneDesk?: boolean } }>('/settings', { token }).then((r) => setPhoneMode(phoneModeOf(r?.booking))).catch(() => undefined);
   }, [token]);
   const phoneMissing = mode === 'new' && phoneRequired && cust.phone.replace(/\D/g, '').length < 8;
   const hasWho = mode === 'picked' ? !!cust.id : mode === 'new' ? !!cust.firstName.trim() && !phoneMissing : false;
@@ -217,7 +217,7 @@ export function QuickBookSheet({ token, vi, services, staff, bookings, initial, 
     if (!startLocal) { setError(L('Chọn giờ hẹn.', 'Pick a time.')); return; }
     if (outside) { setError(hoursMessage(startLocal, hoursCheck, vi)); return; }
     if (tooOld) { setError(L('Giờ này đã qua hơn 12 tiếng — kiểm tra lại ngày và sáng/chiều.', 'That time is more than 12 hours ago — check the date and AM/PM.')); return; }
-    if (askForContact({ phone: cust.phone, email: cust.email, hereNow, answered: anyway || noPhone === 'ok' })) { setNoPhone('ask'); return; }
+    if (askForContact({ mode: phoneMode, phone: cust.phone, email: cust.email, hereNow, answered: anyway || noPhone === 'ok' })) { setNoPhone('ask'); return; }
     if (anyway) setNoPhone('ok');
     setSubmitting(true);
     try {

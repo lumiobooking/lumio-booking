@@ -3253,9 +3253,14 @@ export class BookingsService {
     });
   }
 
+  /** rt752: does this salon want to be told about a booking with no phone number? (Settings → Booking rules; on unless turned off) */
+  private async minds(tenantId: string): Promise<boolean> {
+    const r = await Promise.resolve(this.settings?.getBookingRules?.(tenantId)).catch(() => null); return r?.askPhoneDesk !== false || r?.requirePhoneDesk === true;
+  }
+
   /** rt750: the next 30 days' bookings with no phone and no email anywhere in the party (./no-contact). */
   async noContact(user: AuthenticatedUser) {
-    const tenantId = this.tenantId(user); const now = new Date();
+    const tenantId = this.tenantId(user); const now = new Date(); if (!(await this.minds(tenantId))) return [];
     const rows = await this.prisma.appointment.findMany({
       where: { tenantId, startTime: { gte: now, lte: addMinutes(now, 30 * 24 * 60) }, status: { notIn: [AppointmentStatus.CANCELLED, AppointmentStatus.NO_SHOW, AppointmentStatus.COMPLETED] } },
       select: { id: true, groupId: true, startTime: true, customer: { select: { firstName: true, lastName: true, phone: true, email: true } }, service: { select: { name: true } } },
@@ -3276,7 +3281,7 @@ export class BookingsService {
       select: { user: { select: { firstName: true, lastName: true, tenantId: true } } },
     });
     const u = log?.user; const by = !u ? null : u.tenantId === tenantId ? [u.firstName, u.lastName].filter(Boolean).join(' ').trim() || null : 'Lumio';
-    return { at: appt.createdAt.toISOString(), by, contact: contactOf(appt, party) };
+    return { at: appt.createdAt.toISOString(), by, contact: contactOf(appt, party), remind: await this.minds(tenantId) };
   }
 
   async getById(user: AuthenticatedUser, id: string) {

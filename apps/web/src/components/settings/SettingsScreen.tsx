@@ -1,5 +1,7 @@
 'use client';
 
+import { DeskPhoneChoice } from './DeskPhoneChoice';
+import { phoneModeOf, phoneModePatch } from '../../lib/desk-contact';
 import { DesignPriceCard } from '../DesignPriceCard';
 import { expandRange, groupRanges, rangeLabel, MAX_RANGE_DAYS } from '../../lib/days-off';
 import { buttonLook } from '../../lib/booking-buttons';
@@ -34,7 +36,7 @@ interface Booking {
   selfCancelEnabled?: boolean; selfCancelNoticeHours?: number;
   /** Rest / clean-up minutes kept free between a technician's appointments. */
   bufferMinutes?: number;
-  allowCustomerChooseStaff: boolean; showPricesOnBooking?: boolean; requirePhoneOnline?: boolean; requirePhoneDesk?: boolean; assignmentMode: 'none' | 'auto'; groupPolicy?: 'strict' | 'flexible'; staffMustAccept?: boolean; autoConfirm?: boolean; currency: string;
+  allowCustomerChooseStaff: boolean; showPricesOnBooking?: boolean; requirePhoneOnline?: boolean; requirePhoneDesk?: boolean; askPhoneDesk?: boolean; assignmentMode: 'none' | 'auto'; groupPolicy?: 'strict' | 'flexible'; staffMustAccept?: boolean; autoConfirm?: boolean; currency: string;
   currencySymbol: string; symbolPosition: 'before' | 'after'; priceDecimals: number; defaultPaymentMethod: 'online' | 'onsite';
   onlinePaymentEnabled: boolean; payLaterEnabled: boolean;
   businessHours: DayHours[]; daysOff: string[];
@@ -528,8 +530,7 @@ function RulesSection({ data, onSave }: { data: SettingsData; onSave: SaveFn }) 
         <div style={{ fontSize: 12, color: 'var(--c94a3b8)', marginTop: 4, lineHeight: 1.5, paddingLeft: 2 }}>{t('se.ru.phoneOnlineHint')}</div>
       </div>
       <div style={{ marginTop: 10 }}>
-        <Toggle on={f.requirePhoneDesk === true} onChange={(v) => setF({ ...f, requirePhoneDesk: v })} label={t('se.ru.phoneDesk')} />
-        <div style={{ fontSize: 12, color: 'var(--c94a3b8)', marginTop: 4, lineHeight: 1.5, paddingLeft: 2 }}>{t('se.ru.phoneDeskHint')}</div>
+        <DeskPhoneChoice value={phoneModeOf(f)} vi={lang === 'vi'} label={t('se.ru.phoneDesk')} onChange={(m) => setF({ ...f, ...phoneModePatch(m) })} />
       </div>
 
       {/* WHAT THE BOTS MAY DO TO A BOOKING THAT ALREADY EXISTS.

@@ -13,7 +13,7 @@
  */
 
 export interface DayHoursLike { closed?: boolean; openMinutes?: number; closeMinutes?: number; intervals?: { open: number; close: number }[] | null }
-export interface HoursRules { businessHours?: DayHoursLike[] | null; daysOff?: string[] | null }
+export interface HoursRules { businessHours?: DayHoursLike[] | null; daysOff?: string[] | null; requirePhoneDesk?: boolean; askPhoneDesk?: boolean }
 
 export function windowsForDay(day: DayHoursLike | null | undefined): { open: number; close: number }[] {
   if (!day || day.closed) return [];

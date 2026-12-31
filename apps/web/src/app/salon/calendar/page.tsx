@@ -1074,7 +1074,7 @@ function BookingDetail({ booking: b, all, tz, onClose, onAction, onReload, onRef
             <button type="button" onClick={() => { setEditing((x) => !x); setSwitching(false); }} style={linkBtn}>✎ {tr('wi.editInfo', lang)}</button>
           )}
         </div>
-        {made?.contact === 'none' && active && !editing && !switching && <NoContactLine vi={lang === 'vi'} onAdd={() => setEditing(true)} />}
+        {made?.contact === 'none' && made.remind !== false && active && !editing && !switching && <NoContactLine vi={lang === 'vi'} onAdd={() => setEditing(true)} />}
         {switching && token && (
           <SwitchCustomer token={token} bookingId={b.id} vi={lang === 'vi'}
             onCancel={() => setSwitching(false)}

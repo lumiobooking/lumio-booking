@@ -7,7 +7,7 @@
 // leaving the day being looked at.
 // ---------------------------------------------------------------------------
 
-import { askContactText, askForContact, skipContactText } from '../lib/desk-contact';
+import { askContactText, askForContact, phoneModeOf, skipContactText } from '../lib/desk-contact';
 import { useEffect, useState, FormEvent } from 'react';
 import { apiFetch } from '../lib/api';
 import { wallToInstantISO } from '../lib/datetime';
@@ -314,6 +314,7 @@ export function CreateBookingForm({
     setError(null);
     if (serviceIds.length === 0) { setError(t('bk.pickAtLeastOne')); return; }
     if (!form.customerFirstName.trim() && !customerId) { setError(vi ? 'Chọn khách cũ hoặc nhập tên khách mới.' : 'Pick a customer or type a new name.'); return; }
+    if (!customerId && phoneModeOf(hours) === 'require' && form.customerPhone.replace(/\D/g, '').length < 8) { setError(vi ? 'Tiệm đã đặt: khách mới cần số điện thoại.' : 'This salon requires a phone number for a new client.'); return; }
     if (!form.startLocal) { setError(vi ? 'Chọn giờ hẹn.' : 'Pick a time.'); return; }
     // A guest with no service would silently be booked on the booker's, which
     // is how a pedicure turns into a gel set at the till.
@@ -339,7 +340,7 @@ export function CreateBookingForm({
         : `${staffName(busyGuest.p.staffId)} is booked at that time — pick another technician for ${nameOf(busyGuest.i)} (or “Pick automatically”).`);
       return;
     }
-    if (askForContact({ phone: form.customerPhone, email: form.customerEmail, hereNow, answered: anyway || noPhone === 'ok' })) { setNoPhone('ask'); return; }
+    if (askForContact({ mode: phoneModeOf(hours), phone: form.customerPhone, email: form.customerEmail, hereNow, answered: anyway || noPhone === 'ok' })) { setNoPhone('ask'); return; }
     if (anyway) setNoPhone('ok');
     setSubmitting(true);
     // form.startLocal is the SALON's wall clock — the receptionist typed the

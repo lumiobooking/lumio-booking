@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { apiFetch } from '../lib/api';
+import { useAuth } from '../lib/auth';
 import { uiLocale } from '../lib/datetime';
 import type { MadeView } from '../lib/desk-contact';
 
@@ -37,7 +38,7 @@ export function madeText(m: MadeView, tz: string | undefined, vi: boolean): stri
 interface Row { id: string; name: string; startTime: string; service: string | null }
 /** On the calendar: the coming bookings nobody can call. Nothing to say, nothing shown. */
 export function NoContactStrip({ token, vi, tz, stamp, onOpen }: { token: string | null; vi: boolean; tz?: string; stamp: unknown; onOpen: (id: string) => void }) {
-  const [rows, setRows] = useState<Row[]>([]); const [open, setOpen] = useState(false);
+  const owner = useAuth().user?.role !== 'STAFF'; const [rows, setRows] = useState<Row[]>([]); const [open, setOpen] = useState(false);
   useEffect(() => {
     if (!token) return; let live = true;
     apiFetch<Row[]>('/bookings/no-contact', { token, quiet: true }).then((r) => { if (live) setRows(Array.isArray(r) ? r : []); }).catch(() => undefined);
@@ -57,6 +58,9 @@ export function NoContactStrip({ token, vi, tz, stamp, onOpen }: { token: string
           <span style={{ flexShrink: 0, fontSize: 13, color: 'var(--c94a3b8)' }}>{when(r.startTime)}</span>
         </button>
       ))}
+      {open && owner && (
+        <a href="/salon/settings?tab=rules" style={{ display: 'flex', alignItems: 'center', minHeight: 44, padding: '0 14px', borderTop: '1px solid var(--c1f2937)', fontSize: 13, fontWeight: 600, color: 'var(--ink-link)', textDecoration: 'none' }}>{vi ? 'Tắt hoặc đổi cách nhắc' : 'Turn this off or change it'}</a>
+      )}
     </div>
   );
 }

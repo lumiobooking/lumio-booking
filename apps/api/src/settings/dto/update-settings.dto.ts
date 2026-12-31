@@ -37,6 +37,7 @@ export class UpdateBookingRulesDto {
   @IsOptional() @IsBoolean() showPricesOnBooking?: boolean;
   @IsOptional() @IsBoolean() requirePhoneOnline?: boolean;
   @IsOptional() @IsBoolean() requirePhoneDesk?: boolean;
+  @IsOptional() @IsBoolean() askPhoneDesk?: boolean;
   @IsOptional() @IsIn(['none', 'auto']) assignmentMode?: 'none' | 'auto';
   @IsOptional() @IsString() @MaxLength(3) currency?: string;
   // These four are part of BookingRules and are sent by the settings screen on

@@ -623,6 +623,8 @@ export interface BookingRules {
   requirePhoneOnline?: boolean;
   /** rt580: the desk's "New booking" needs a phone for a new client. Default false (walk-ins, phone calls). */
   requirePhoneDesk?: boolean;
+  /** rt752: when the desk books without a phone or email, ask once and mark the booking. false = say nothing. Default true. */
+  askPhoneDesk?: boolean;
   // What happens when a customer booking has no technician chosen:
   //  'none' = leave unassigned for the salon to handle manually
   //  'auto' = auto-assign via the engine (fair round-robin + history rules)
@@ -764,6 +766,7 @@ export const DEFAULT_BOOKING_RULES: BookingRules = {
   showPricesOnBooking: true,
   requirePhoneOnline: true,
   requirePhoneDesk: false,
+  askPhoneDesk: true,
   assignmentMode: 'auto',
   currency: 'USD',
   currencySymbol: '',

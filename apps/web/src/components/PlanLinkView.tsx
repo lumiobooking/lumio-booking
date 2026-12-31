@@ -340,9 +340,9 @@ export function PlanLinkView({ api, vi, langToggle }: { api: ReviewApi; vi: bool
         )}
 
         {/* rt734: the phone opens on the plan; what waits for a yes is one tap away and says its full name */}
-        {phone && plays && tab !== 'programs' && (!plays.decision || plays.changed) && (
+        {phone && plays && tab !== 'programs' && (!plays.decision || plays.changed || plays.plays.some((p) => p.edit?.state === 'offer')) && (
           <button type="button" onClick={() => { pick('programs'); window.scrollTo({ top: 0 }); }} style={{ width: '100%', margin: '12px 0', padding: '10px 14px', minHeight: 56, display: 'flex', alignItems: 'center', gap: 12, textAlign: 'left', font: 'inherit', color: INK, background: D.warnBg, border: '1px solid #e6d6a8', borderRadius: 3, cursor: 'pointer' }}>
-            <span style={{ flex: 1, minWidth: 0 }}><b style={{ display: 'block', fontSize: 15, lineHeight: 1.35 }}>{T('Chương trình kéo khách', 'Client programs')}</b><span style={{ fontSize: 14, lineHeight: 1.4, color: SOFT }}>{plays.changed ? T('Vừa cập nhật, mời xem lại', 'Just updated, please look again') : T('Đang chờ anh/chị chọn và chốt', 'Waiting for you to choose')}</span></span>
+            <span style={{ flex: 1, minWidth: 0 }}><b style={{ display: 'block', fontSize: 15, lineHeight: 1.35 }}>{T('Chương trình kéo khách', 'Client programs')}</b><span style={{ fontSize: 14, lineHeight: 1.4, color: SOFT }}>{plays.plays.some((p) => p.edit?.state === 'offer') ? T('Lumio đã trả lời, mời anh/chị xem', 'Lumio answered, please look') : plays.changed ? T('Vừa cập nhật, mời xem lại', 'Just updated, please look again') : T('Đang chờ anh/chị chọn và chốt', 'Waiting for you to choose')}</span></span>
             <span style={{ fontSize: 14, fontWeight: 700, whiteSpace: 'nowrap' }}>{T('Xem', 'Open')} ›</span>
           </button>
         )}
@@ -357,7 +357,7 @@ export function PlanLinkView({ api, vi, langToggle }: { api: ReviewApi; vi: bool
                   style={{ minHeight: 46, padding: 0, border: 0, borderBottom: `2px solid ${on ? INK : 'transparent'}`, marginBottom: -1, background: 'transparent', color: on ? INK : SOFT, font: 'inherit', fontSize: 15, fontWeight: on ? 700 : 500, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 6, whiteSpace: 'nowrap' }}>
                   {tabLabel(k)}
                   {n > 0 && <span style={{ fontSize: 12, fontWeight: 700, color: D.bad, fontVariantNumeric: 'tabular-nums' }}>{n}</span>}
-                  {k === 'programs' && plays && (!plays.decision || plays.changed) && <span style={{ fontSize: 12, fontWeight: 600, color: D.warn }}>{T('· chờ chốt', '· to confirm')}</span>}
+                  {k === 'programs' && plays && (!plays.decision || plays.changed || plays.plays.some((p) => p.edit?.state === 'offer')) && <span style={{ fontSize: 12, fontWeight: 600, color: D.warn }}>{T('· chờ chốt', '· to confirm')}</span>}
                   {k === 'ads' && ads && !ads.decision && <span style={{ fontSize: 12, fontWeight: 600, color: D.warn }}>{T('· mới', '· new')}</span>}
                 </button>
               );
@@ -689,7 +689,8 @@ export function PlanLinkView({ api, vi, langToggle }: { api: ReviewApi; vi: bool
         )}
         {tab === 'programs' && plays && (
           <OwnerPlays view={plays} vi={vi} phone={phone} withName={withName}
-            onAnswer={async (a, name) => { const r = await api.programsAnswer!(a, name); setPlays(r.plays); }} />
+            onAnswer={async (a, name) => { const r = await api.programsAnswer!(a, name); setPlays(r.plays); }}
+            onEdit={api.programsEdit ? async (b, name) => { const r = await api.programsEdit!(b, name); if (r.plays !== undefined) setPlays(r.plays); return r.preview ?? null; } : undefined} />
         )}
         {tab === 'programs' && !plays && programs && (
           <div style={{ background: PAPER, border: `1px solid ${LINE}`, borderRadius: 3, padding: phone ? '18px 16px' : '28px 32px' }}>

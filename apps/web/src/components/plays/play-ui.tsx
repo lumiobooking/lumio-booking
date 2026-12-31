@@ -23,7 +23,15 @@ export interface PlayFace {
   key: string; type: 1 | 2; kind: 'rush' | 'main' | 'card' | 'extra' | 'item'; when?: string; pair?: [string, string];
   title: string; head: string; sub: string; big: string; cta: string; why: string; worst: string; rules: string;
 }
-export interface OwnerPlay extends PlayFace { state: 'pick' | 'setup' | 'running' | 'ended'; day: number | null }
+/** rt753: a line the owner may change, and where that stands (api content/program-edit). */
+export type FieldKey = 'quiet' | 'days' | 'two' | 'visit' | 'tenth' | 'back' | 'away' | 'card' | 'hood' | 'pre' | 'fix' | 'refill' | 'gain' | 'trio' | 'soon' | 'duo' | 'tries' | 'redo';
+export interface LineField { key: FieldKey; unit: 'percent' | 'money' | 'days' | 'week' | 'people'; min: number; max: number; value: number | number[] }
+export type LineSet = Partial<Record<FieldKey, number | number[]>>;
+export interface LineWords { title: Two; sub: Two; worst: Two; rules: Two; head: string; big: string }
+export interface LineEdit { kind: 'change' | 'stop' | 'start'; state: 'new' | 'offer' | 'done' | 'kept'; by: string; at: string; want: string; reply: string; ask: LineWords | null; offer: LineWords | null; /** which offer this is: a newer one is never agreed to by mistake */ seen?: string | null }
+export interface EditPreview { words: LineWords; loss: boolean; most: string | null; shared: Two[]; same: boolean }
+export type EditBody = { action: 'preview' | 'send' | 'cancel' | 'accept'; key: string; kind?: LineEdit['kind']; set?: LineSet; want?: string; seen?: string | null };
+export interface OwnerPlay extends PlayFace { state: 'pick' | 'setup' | 'running' | 'ended'; day: number | null; edit?: LineEdit | null; fields?: LineField[]; /** agreed at a new level, not switched over yet */ due?: boolean; did?: Two | null }
 export interface OwnerPlaysView {
   group: PlayGroup; tradeWord: string; shopKind: { vi: string; en: string }; /** rt732: the trades of a beauty shop, the main one first */ trades?: { key: string; name: { vi: string; en: string } }[]; advice: string; market: 'VN' | 'EN'; plays: OwnerPlay[]; auto: { type: 1 | 2; short: string; when: string; does: string; on: boolean }[];
   /** nail: one program in four parts */ board?: boolean;

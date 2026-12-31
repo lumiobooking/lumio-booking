@@ -32,6 +32,7 @@ import { loadWaiting, waitingHtml, waitingLines, waitingText } from '../customer
 import { toE164, dialCodeFor } from '../common/phone';
 import { fitsBusinessHours, describeWindows, windowsForDay } from '../settings/business-hours';
 import { NO_SHOW_BLOCK_MESSAGE, NO_SHOW_POLICY_KEY, NoShowPolicy, cleanNoShowPolicy, noShowVerdict, windowStart, UNMARK_DAYS } from './no-show-policy';
+import { reminderVi } from './reminder-vi';
 import { rebookCopy, recallDue, recallMonthsOf } from './recall';
 import { buildPreOrder, preOrderText } from './pre-order';
 import { skilledFor } from '../assignment/assignment.util';
@@ -2285,9 +2286,10 @@ export class BookingsService {
     const fmtT = (dd: Date) => dd.toLocaleTimeString(loc, { hour: 'numeric', minute: '2-digit', timeZone: tz });
     const fmtD = (dd: Date) => dd.toLocaleDateString(loc, { weekday: 'short', month: 'long', day: 'numeric', timeZone: tz });
     const salon = tenant?.name ?? 'Our salon';
-    const cust = appt.customer?.firstName ?? 'there';
-    const svc = appt.service?.name ?? 'your appointment';
-    const when = `${fmtD(appt.startTime)} at ${fmtT(appt.startTime)}`;
+    const vi = loc.startsWith('vi');
+    const cust = appt.customer?.firstName ?? (vi ? 'bạn' : 'there');
+    const svc = appt.service?.name ?? (vi ? 'dịch vụ' : 'your appointment');
+    const when = vi ? `${fmtT(appt.startTime)}, ${fmtD(appt.startTime)}` : `${fmtD(appt.startTime)} at ${fmtT(appt.startTime)}`;
     const contact = tenant?.contactPhone || tenant?.contactEmail || '';
     // One-tap self-service link (Confirm / Cancel) — no login needed.
     // The Confirm / Cancel link only when the salon turned it on (default off since 10/11/2026).
@@ -2296,11 +2298,12 @@ export class BookingsService {
     const smsActionUrl = this.buildApptSmsUrl(appt.id);
     const address = ((await this.settings.getCompanyExtra(tenantId).catch(() => ({ address: '' } as { address?: string })))?.address ?? '').trim();
     const phone = (tenant?.contactPhone ?? '').trim();
-    const subject = `Reminder: your ${svc} at ${salon} — ${when}`;
-    const text = withLink
+    const mail = vi ? reminderVi({ cust, svc, salon, when, address, phone, actionUrl: withLink ? actionUrl : null }) : null;
+    const subject = mail?.subject ?? `Reminder: your ${svc} at ${salon} — ${when}`;
+    const text = mail ? mail.text : withLink
       ? `Hi ${cust}, a friendly reminder of your ${svc} at ${salon} on ${when}. Confirm or cancel: ${actionUrl}` + (contact ? ` — or call ${contact}.` : '') + ' See you soon!'
       : `Hi ${cust}, a friendly reminder of your ${svc} at ${salon} on ${when}.` + (address ? ` Address: ${address}.` : '') + (phone ? ` Need to change it? Please call ${phone}.` : '') + ' See you soon!';
-    const html = `<p>Hi ${cust},</p><p>This is a friendly reminder of your <strong>${svc}</strong> at <strong>${salon}</strong>:</p><p style="font-size:16px"><strong>${when}</strong></p>`
+    const html = mail ? mail.html : `<p>Hi ${cust},</p><p>This is a friendly reminder of your <strong>${svc}</strong> at <strong>${salon}</strong>:</p><p style="font-size:16px"><strong>${when}</strong></p>`
       + (withLink
         ? `<p style="margin:18px 0"><a href="${actionUrl}" style="background:#16a34a;color:#fff;text-decoration:none;padding:10px 18px;border-radius:8px;font-weight:600;margin-right:8px">✓ Confirm</a> <a href="${actionUrl}" style="background:#fff;color:#dc2626;border:1px solid #dc2626;text-decoration:none;padding:10px 18px;border-radius:8px;font-weight:600">Can't make it?</a></p>`
           + (contact ? `<p style="color:#64748b;font-size:13px">Or call us at ${contact}.</p>` : '')
@@ -2339,12 +2342,12 @@ export class BookingsService {
           const linked = await this.referral.ensureLinkForCustomer(tenantId, custId);
           if (linked) {
             const parts: string[] = [];
-            if (refs.referrerPoints > 0) parts.push(`you'll earn ${refs.referrerPoints} points`);
-            if (refs.refereePoints > 0) parts.push(`they'll get ${refs.refereePoints} to start`);
-            const sub = parts.length
+            if (refs.referrerPoints > 0) parts.push(vi ? `bạn được ${refs.referrerPoints} điểm` : `you'll earn ${refs.referrerPoints} points`);
+            if (refs.refereePoints > 0) parts.push(vi ? `bạn của bạn được ${refs.refereePoints} điểm` : `they'll get ${refs.refereePoints} to start`);
+            const sub = vi ? `Gửi link của bạn cho người quen.${parts.length ? ` Khi họ đến lần đầu, ${parts.join(' và ')}.` : ''}` : parts.length
               ? `Share your personal link. When a friend books their first visit, ${parts.join(' and ')}.`
               : 'Share your personal link with friends who would love this salon.';
-            const invite = { link: linked.link, headline: `Love ${salon}? Refer a friend`, sub };
+            const invite = { link: linked.link, headline: vi ? 'Rủ bạn đến tiệm' : `Love ${salon}? Refer a friend`, sub, ...(vi ? { button: 'Mời bạn', linkLabel: 'Link của bạn' } : {}) };
             refHtml = referralBlockHtml(invite, '#4f46e5');
             refText = `\n\n${referralBlockText(invite)}`;
           }
@@ -2653,10 +2656,12 @@ export class BookingsService {
     const custEmail = tgt.email;
     const custPhone = tgt.phone;
     if (!custEmail && !custPhone) return false;
-    // rt726: their points, gift card and next reward go with the nudge (in English, like the rest of this message)
-    const waiting = rb.email && custEmail && tgt.customerId ? waitingLines(await loadWaiting(this.prisma, tenantId, tgt.customerId), 'en-US', true) : [];
+    // rt726: their points, gift card and next reward go with the nudge, in the language of the message
     const n = await this.settings.getNotificationSettings(tenantId);
-    const tenant = await this.prisma.tenant.findUnique({ where: { id: tenantId }, select: { name: true, slug: true, branding: true } });
+    const tenant = await this.prisma.tenant.findUnique({ where: { id: tenantId }, select: { name: true, slug: true, branding: true, timezone: true } });
+    // rt753: a salon in Vietnam writes to its clients in Vietnamese; everywhere else nothing changes
+    const loc = (await this.customerLocale(tenantId, tenant?.timezone)).startsWith('vi') ? 'vi-VN' : 'en-US';
+    const waiting = rb.email && custEmail && tgt.customerId ? waitingLines(await loadWaiting(this.prisma, tenantId, tgt.customerId), loc, true) : [];
     const salon = tenant?.name ?? 'our salon';
     const cust = tgt.firstName ?? 'there';
     const bookUrl = tenant?.slug ? `${publicWebBase()}/${tenant.slug}` : publicWebBase();
@@ -2674,13 +2679,13 @@ export class BookingsService {
       + `<div style="background:#fff;padding:26px 24px;border:1px solid #eef1f6;border-top:none;border-radius:0 0 16px 16px;text-align:center">`
       + `<p style="font-size:17px;color:#0f2a52;margin:6px 0 6px;font-weight:800">Hi ${cust}, it's been a few weeks!</p>`
       + `<p style="font-size:14px;color:#5b6b85;line-height:1.65;margin:0 0 22px">Your nails are probably ready for a little refresh${svcLine}. Book your next visit in a few taps — we'd love to pamper you again. 💅</p>`
-      + waitingHtml(waiting, 'en-US')
+      + waitingHtml(waiting, loc)
       + `<a href="${bookUrl}" style="display:inline-block;background:${accent};color:#fff;text-decoration:none;padding:15px 30px;border-radius:999px;font-weight:800;font-size:15px">Book my next visit</a>`
       + `<p style="font-size:12px;color:#94a3b8;margin-top:18px">See you soon! ✨</p></div></div>`;
     const text = `Hi ${cust}! It's been a few weeks — your nails are probably ready for a refresh${svcLine}. Book your next visit at ${salon}: ${bookUrl} — see you soon! 💅`;
     const smsText = `${salon}: Hi ${cust}! 💅 Ready for a refresh? Book your next visit in a few taps: ${bookUrl} Reply STOP to opt out.`;
     // Not a nail salon: the trade's own words (a clinic's check-up, a neutral next visit).
-    const copy = rebookCopy(trade.industry, { salon, cust, service: tgt.service, months: trade.months, url: bookUrl });
+    const copy = rebookCopy(trade.industry, { salon, cust, service: tgt.service, months: trade.months, url: bookUrl }, loc);
     const esc = (x: string) => x.replace(/[&<>"]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch] as string));
     const mail = copy
       ? {
@@ -2692,7 +2697,7 @@ export class BookingsService {
           + `<div style="background:#fff;padding:26px 24px;border:1px solid #eef1f6;border-top:none;border-radius:0 0 16px 16px;text-align:center">`
           + `<p style="font-size:17px;color:#0f2a52;margin:6px 0 6px;font-weight:800">${esc(copy.headline)}</p>`
           + `<p style="font-size:14px;color:#5b6b85;line-height:1.65;margin:0 0 22px">${esc(copy.body)}</p>`
-          + waitingHtml(waiting, 'en-US')
+          + waitingHtml(waiting, loc)
           + `<a href="${bookUrl}" style="display:inline-block;background:${accent};color:#fff;text-decoration:none;padding:15px 30px;border-radius:999px;font-weight:800;font-size:15px">${esc(copy.button)}</a></div></div>`,
       }
       : { subject, text, sms: smsText, html };
@@ -2712,7 +2717,7 @@ export class BookingsService {
 
     const jobs: Promise<unknown>[] = [];
     if (rb.email && custEmail) {
-      jobs.push(this.notifications.send({ tenantId, channel: NotificationChannel.EMAIL, recipient: custEmail, subject: mail.subject, body: mail.text + waitingText(waiting, 'en-US'), html: mail.html, smtp, brevo, gmail, mailService: n.mailService, senderName, replyTo, ...related }));
+      jobs.push(this.notifications.send({ tenantId, channel: NotificationChannel.EMAIL, recipient: custEmail, subject: mail.subject, body: mail.text + waitingText(waiting, loc), html: mail.html, smtp, brevo, gmail, mailService: n.mailService, senderName, replyTo, ...related }));
     }
     if (rb.sms && custPhone) {
       jobs.push(this.notifications.send({ tenantId, channel: NotificationChannel.SMS, kind: 'marketing', recipient: custPhone, body: mail.sms, twilio: n.twilio, ...related }));

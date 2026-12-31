@@ -618,6 +618,11 @@ export class ContentController {
   @Post('programs/lines')
   switchProgramLines(@CurrentUser() user: AuthenticatedUser) { return this.playsOr().switchAll(user); }
 
+  // rt753: Lumio's answer to a change the owner asked for
+  @Caps('marketing')
+  @Post('programs/edit')
+  decideProgramEdit(@CurrentUser() user: AuthenticatedUser, @Body() body: Record<string, unknown>) { return this.playsOr().decideEdit(user, body ?? {}); }
+
   @Caps('marketing')
   @Post('programs/neighbors')
   saveProgramNeighbors(@CurrentUser() user: AuthenticatedUser, @Body() body: { zips?: unknown }) { return this.playsOr().setHoodZips(user, body ?? {}); }

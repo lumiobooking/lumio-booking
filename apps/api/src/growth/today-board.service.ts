@@ -27,7 +27,11 @@ const DAY = 86_400_000;
 export function programsWaiting(v: Row): TodayFacts['programs'] {
   if (v?.sent !== true) return null;
   if (v.ask?.note && v.ask.at) return { kind: 'ask', by: String(v.ask.by ?? 'Tiệm'), at: String(v.ask.at), note: String(v.ask.note) };
+  // rt753: a line they want changed, or a level agreed and not switched over yet
+  const open = (Object.values(v.edits ?? {}) as Row[]).filter((e) => e?.state === 'new' && e.at).sort((a, b) => String(b.at).localeCompare(String(a.at)));
+  if (open.length) return { kind: 'ask', by: String(open[0].by ?? 'Tiệm'), at: String(open[0].at), note: open[0].want ? String(open[0].want) : `${open.length} yêu cầu thay đổi chương trình` };
   const d = v.decision; if (!d?.at) return null;
+  if (Array.isArray(v.due) && v.due.length) return { kind: 'agreed', by: String(d.by ?? 'Tiệm'), at: String(d.at), note: '' };
   if (Array.isArray(d.picks)) return boardWaiting(d.picks.map(String), v.run).length ? { kind: 'agreed', by: String(d.by ?? 'Tiệm'), at: String(d.at), note: '' } : null; // rt722: the nail board
   // rt713: the first 7 days run alone; the offer for new clients starts after them, so it is not late yet
   const rush: string[] = Array.isArray(d.rush) ? d.rush : [];

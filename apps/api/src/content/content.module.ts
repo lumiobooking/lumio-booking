@@ -40,6 +40,7 @@ import { GoogleSetupService } from './google-setup.service';
 import { SiteArticlesController, SiteArticlesPluginController } from './site-articles.controller';
 import { SeoReportService } from './seo-report.service';
 import { ClientEvalService } from './client-eval.service';
+import { FeedbackModule } from '../feedback/feedback.module';
 import { GrowthModule } from '../growth/growth.module';
 import { ClientEvalController, ClientEvalLinkController } from './client-eval.controller';
 import { SeoReportController, SeoReportPublicController } from './seo-report.controller';
@@ -64,17 +65,19 @@ import { PromoRunController, PromoRunPublicController } from './promo-run.contro
 import { PlanDraftScheduler } from './plan-draft.scheduler';
 import { ShopStartController, ShopStartListController } from './shop-start.controller';
 import { ShopStartService } from './shop-start.service';
+import { ProgramDeskController } from './program-desk.controller';
+import { ProgramDeskService } from './program-desk.service';
 
 @Module({
   // GoogleReviewsModule: the calendar posts to the Business Profile through
   // the same grant the reviews screen holds.
-  imports: [SettingsModule, NotificationsModule, UploadsModule, GoogleReviewsModule, TikTokModule, IgDirectModule, PushModule, MessengerModule, GrowthModule, ReferralModule, CampaignsModule, GiftCardsModule],
-  controllers: [ShopStartController, ShopStartListController, PromoRunController, PromoRunPublicController, PlanDraftController, MediaInboxController, PublicMediaController, MusicLibraryController, MusicBytesController, DesignTemplatesController, DesignTemplatesStationController, PhotoDropController, PhotoDropPublicController, ContentController, ContentAdminController, PublicReviewController, PinterestController, AutopilotController, AutopilotQaController, AiAnswersController, SiteArticlesController, SiteArticlesPluginController, SeoReportController, SeoReportPublicController, ClientEvalController, ClientEvalLinkController],
+  imports: [SettingsModule, NotificationsModule, UploadsModule, GoogleReviewsModule, TikTokModule, IgDirectModule, PushModule, MessengerModule, GrowthModule, ReferralModule, CampaignsModule, GiftCardsModule, FeedbackModule],
+  controllers: [ProgramDeskController, ShopStartController, ShopStartListController, PromoRunController, PromoRunPublicController, PlanDraftController, MediaInboxController, PublicMediaController, MusicLibraryController, MusicBytesController, DesignTemplatesController, DesignTemplatesStationController, PhotoDropController, PhotoDropPublicController, ContentController, ContentAdminController, PublicReviewController, PinterestController, AutopilotController, AutopilotQaController, AiAnswersController, SiteArticlesController, SiteArticlesPluginController, SeoReportController, SeoReportPublicController, ClientEvalController, ClientEvalLinkController],
   providers: [PlanPinGuard, 
     ContentService, ContentAdminService, ContentChatService, SocialPublishService, ContentScheduler, TrendFeedService, TrendPicksService, AdsProposalService, ProgramPlaysService, ClientProgramsService, PinterestConnectService, PostReviewService,
     SuggestionsService,
     // rt504: the plan's day panel makes the post.
-    PlanDraftService, PromoRunService, PlanDraftScheduler, ShopStartService, DesignTemplatesService, DirectUploadService,
+    PlanDraftService, PromoRunService, PlanDraftScheduler, ShopStartService, ProgramDeskService, DesignTemplatesService, DirectUploadService,
     PlacesService,
     // rt357: the content autopilot (bin → read → judged → two weeks of posts).
     AutopilotService, MusicLibraryService, PhotoDropService, AutopilotScheduler, RecipeLearnService, BookButtonsService, AiAnswersService, SiteArticlesService, SeoReportService, GoogleSetupService, ClientEvalService, ApiKeyGuard,

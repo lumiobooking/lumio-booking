@@ -37,6 +37,7 @@ import { useIsMobile } from '../../lib/responsive';
 import { groupInbox, groupSummary, type InboxItem } from '../../lib/inbox-groups';
 import { ApprovalAlert } from '../../components/ApprovalAlert';
 import { ShopsToStart } from '../../components/ShopStart';
+import { ProgramDesk } from '../../components/plays/ProgramDesk';
 import { LumioLogo } from '../../components/LumioLogo';
 import { ThemeToggle } from '../../components/ThemeToggle';
 import { TeamBell, noticesByTenant, noticeSummary, ago as agoShort, type RowNotice, type TeamNotice } from '../../components/TeamBell';
@@ -723,6 +724,9 @@ export default function AgencyPage() {
 
         {/* rt746: working shops nobody has pressed "Bắt đầu vận hành" for */}
         <ShopsToStart token={token} onOpen={(s) => { void enter(rows.find((x) => x.id === s.id) ?? { id: s.id, name: s.name, slug: '', status: 'ACTIVE', createdAt: s.since }, '/salon/content?tab=queue'); }} />
+
+        {/* rt753: owners who asked to change a program, and what is agreed and not switched on yet */}
+        <ProgramDesk token={token} onOpen={(s) => { void enter(rows.find((x) => x.id === s.id) ?? { id: s.id, name: s.name, slug: '', status: 'ACTIVE', createdAt: '' }, '/salon/marketing/programs'); }} />
 
         {/* The bench: two people running thirty clients answer "what now" more often than "open which salon". */}
         <div className="ag-scroll" style={{ display: 'flex', gap: 8, marginBottom: 14, overflowX: 'auto' }}>

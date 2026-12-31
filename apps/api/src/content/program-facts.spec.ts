@@ -81,7 +81,7 @@ describe('rt723 the plan of one shop', () => {
   it('no service on the booking page: the first week is for getting ready, and says so', () => {
     const x = road(shop([0, 0, 0, 0, 0, 0, 0], { bookable: false, booked60: 0, google: false, chat: false, pay: false, reviews: null, menu: [] }));
     expect(x.r.steps[0]).toMatchObject({ key: 'first', lines: [], note: { vi: 'Hoàn tất phần cần chuẩn bị' } });
-    expect(x.r.needs.map((n) => n.key)).toEqual(['services', 'google', 'chat', 'pay']); expect(x.r.thin).toBe(true); expect(x.r.facts).toEqual([]);
+    expect(x.r.needs.map((n) => n.key)).toEqual(['services', 'google', 'chat']); expect(x.r.thin).toBe(true); expect(x.r.facts).toEqual([]);
   });
   it('a shop that has just started can switch things on, but is told what makes them count', () => {
     const x = road(shop([0, 0, 0, 0, 0, 0, 0], { booked60: 0 })); expect(x.r.blocked).toMatchObject({ visits: 'take', back: 'take' }); expect(x.r.blocked.off).toBeUndefined();

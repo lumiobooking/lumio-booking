@@ -99,6 +99,8 @@ export interface ReviewApi {
   programsView?: () => Promise<{ programs: { title: string; intro: string; rows: { name: string; offer: string; why: string }[] } | null; plays?: import('./plays/play-ui').OwnerPlaysView | null }>;
   /** rt712: the owner picks the programs and says yes, or asks for a change */
   programsAnswer?: (body: import('./plays/OwnerPlays').PlaysAnswer, name: string) => Promise<{ plays: import('./plays/play-ui').OwnerPlaysView | null }>;
+  /** rt753: one line changed, an offer answered, or a preview of what a change comes to */
+  programsEdit?: (body: import('./plays/play-ui').EditBody, name?: string) => Promise<{ plays?: import('./plays/play-ui').OwnerPlaysView | null; preview?: import('./plays/play-ui').EditPreview }>;
   adsDecide?: AdsApi['adsDecide'];
   adsVoiceUrl?: AdsApi['adsVoiceUrl'];
   pickSample?: SampleApi['pickSample'];

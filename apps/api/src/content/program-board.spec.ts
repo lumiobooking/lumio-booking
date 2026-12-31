@@ -202,15 +202,17 @@ describe('rt722 service', () => {
   it('friends need points first; gift cards need payments; the owner and staff cannot press it', async () => {
     await ready('a'); await expect(svc.switchLine(team('a'), { key: 'invite', on: true })).rejects.toThrow(/tích điểm trước/);
     const all: any = await svc.getForUser(team('a')); await svc.answerFromLink('a', { choice: 'yes', name: 'Chị Hoa', picks: all.plays.map((x: any) => x.key) });
-    await expect(svc.switchLine(team('a'), { key: 'gc', on: true })).rejects.toThrow(/thanh toán online/);
+    // rt753: without online payments the card is sold at the desk; it still runs
+    expect((await svc.switchLine(team('a'), { key: 'gc', on: true }) as any).board.on.gc).toBe('on'); await svc.switchLine(team('a'), { key: 'gc', on: false });
+    await expect(svc.switchLine(team('a'), { key: 'rev', on: true })).rejects.toThrow(/Google/); await expect(svc.switchLine(team('a'), { key: 'ans', on: true })).rejects.toThrow(/Facebook/);
     for (const role of [UserRole.SALON_ADMIN, UserRole.STAFF]) await expect(svc.switchLine({ userId: 'o', role, tenantId: 'a' } as any, { key: 'off', on: true })).rejects.toBeInstanceOf(ForbiddenException);
     await expect(svc.makeEvent({ userId: 'o', role: UserRole.SALON_ADMIN, tenantId: 'a' } as any, { key: 'evHeart' })).rejects.toBeInstanceOf(ForbiddenException);
     await expect(svc.runPlay(team('a'), { play: 'off', on: true })).rejects.toThrow(/nút bật riêng/);
-    await svc.runPlay(team('a'), { play: 'ans', on: true }); expect(((await svc.getForUser(team('a'))) as any).run.ans.to).toBeNull();
+    await svc.runPlay(team('a'), { play: 'hqr', on: true }); expect(((await svc.getForUser(team('a'))) as any).run.hqr.to).toBeNull();
   });
   it('what already runs as agreed counts as running at the yes', async () => {
     store.set('a:group_discount', { enabled: true, tiers: [{ minSize: 2, percent: 10 }, { minSize: 3, percent: 15 }] }); await ready('a');
-    expect(Object.keys(store.get('a:client_plays').run)).toEqual(['two']);
+    expect(Object.keys(store.get('a:client_plays').run)).toEqual(['two', 'photo']);
   });
   it('an event becomes a promotion of that shop; a category the clients cannot read is left out', async () => {
     await ready('a'); await svc.makeEvent(team('a'), { key: 'evHeart' });

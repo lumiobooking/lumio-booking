@@ -14,6 +14,7 @@ import { apiFetch } from '../../lib/api';
 import { useIsMobile } from '../../lib/responsive';
 import { PlanLinkButton } from '../PlanLinkButton';
 import { OwnerPlays } from './OwnerPlays';
+import { TeamEdits, type EditAnswer, type TeamEdit } from './TeamEdits';
 import { HoodZips, LevelFields, TeamBoardDo, TeamBoardRead, type BoardInfo, type Levels, type ReadInfo } from './TeamBoard';
 import { bodyTrade, HeadCard, PlayFacts, Poster, Tag, daysOf, playColor, type OwnerPlaysView, type PlayFace, type PlayGroup, type Road } from './play-ui';
 
@@ -40,6 +41,8 @@ export interface TeamPlaysData {
   changed: string[]; done: Record<string, Record<string, { at: string; by: string }>>; run: Record<string, { from: string; to: string | null; day: number | null }>;
   /** what the client's link shows now; `auto` = this page in the old table's place, with menu prices nobody checked yet */
   link?: 'sent' | 'auto' | 'hold' | 'none'; linkWhy?: string | null; /** rt733: no price of its own yet, the sums use a usual one */ usual?: boolean; /** rt734: what one press switched on, and what still waits */ bulk?: { on: number; skipped: { title: string; why: string }[] };
+  /** rt753: what the owner asked to change, the running lines whose new level is not applied yet, and why one could not be */
+  edits?: TeamEdit[]; due?: string[]; late?: string | null;
   stage: 'draft' | 'sent' | 'ask' | 'setup' | 'running'; preview: OwnerPlaysView | null;
 }
 type Tab = 'read' | 'client' | 'do';
@@ -150,14 +153,15 @@ export function TeamPlays() {
   if (!d) return <div style={{ padding: 20, ...mute }}>{err || 'Đang mở…'}</div>;
   return <TeamPlaysView d={d} err={err} busy={busy} shareLink={<PlanLinkButton token={token} vi salonName={d.salon} label="Lấy link gửi chủ" />}
     onSave={(b) => call('', 'PATCH', b, 'save')} onZips={(zips) => call('/neighbors', 'POST', { zips }, 'save')} onSend={(on, b) => call('/send', 'POST', { on, ...b }, 'send')} onTrade={(trade, extra) => call('/trade', 'POST', { trade, extra }, 'trade')} onTick={(play, task, done) => call('/tick', 'POST', { play, task, done }, `${play}:${task}`)} onRun={(play, on) => call('/run', 'POST', { play, on }, `run:${play}`)}
+    onEdit={(a) => call('/edit', 'POST', a, `edit:${a.key}`)}
     onAll={() => call('/lines', 'POST', {}, 'all')} onLine={(key, on) => call('/line', 'POST', { key, on }, `line:${key}`)} onEvent={async (key) => { const ok = await call('/event', 'POST', { key }, `event:${key}`); if (ok) window.location.assign('/salon/content?tab=queue&promo=1'); return ok; }} onBoard={() => call('/board', 'POST', {}, 'board')} />;
 }
 
-export function TeamPlaysView({ d, err, busy, shareLink, onSave, onZips, onSend, onTrade, onTick, onRun, onLine, onAll, onEvent, onBoard, startTab }: {
+export function TeamPlaysView({ d, err, busy, shareLink, onSave, onZips, onSend, onTrade, onTick, onRun, onLine, onAll, onEvent, onBoard, onEdit, startTab }: {
   d: TeamPlaysData; err: string; busy: string; shareLink?: ReactNode; startTab?: Tab;
   onZips?: (zips: string) => Promise<boolean>; onSave: (b: { nums: Nums; off: string[]; text: Texts }) => Promise<boolean>; onSend: (on: boolean, b?: { nums: Nums; off: string[]; text: Texts }) => Promise<boolean>; onTrade: (k: string, extra: string[]) => Promise<boolean>;
   onTick: (play: string, task: string, done: boolean) => Promise<boolean>; onRun: (play: string, on: boolean) => Promise<boolean>;
-  onLine?: (key: string, on: boolean) => Promise<boolean>; onAll?: () => Promise<boolean>; onEvent?: (key: string) => Promise<boolean>; onBoard?: () => Promise<boolean>;
+  onLine?: (key: string, on: boolean) => Promise<boolean>; onAll?: () => Promise<boolean>; onEvent?: (key: string) => Promise<boolean>; onBoard?: () => Promise<boolean>; onEdit?: (a: EditAnswer) => Promise<boolean>;
 }) {
   const phone = useIsMobile(820);
   const agreed = !!d.decision && d.stage !== 'draft';
@@ -260,7 +264,7 @@ export function TeamPlaysView({ d, err, busy, shareLink, onSave, onZips, onSend,
   const offAuto = d.auto.filter((a) => a.on === false && (a.key !== 'giftshop' || !!d.decision?.card));
   const boardDo = !!d.board && agreed && !!d.decision!.picks;
   const setup = boardDo ? (
-    <TeamBoardDo word={word} plays={d.plays} road={d.road} info={d.board!} picks={d.decision!.picks!} run={d.run} stale={d.changed} by={d.decision!.by} at={d.decision!.at} busy={busy} phone={phone}
+    <TeamBoardDo word={word} plays={d.plays} road={d.road} info={d.board!} picks={d.decision!.picks!} run={d.run} stale={d.changed} due={d.due ?? []} by={d.decision!.by} at={d.decision!.at} busy={busy} phone={phone}
       bulk={d.bulk} onAll={() => void onAll?.()} onLine={(k, on) => void onLine?.(k, on)} onDone={(k, on) => void onRun(k, on)} onEvent={(k) => void onEvent?.(k)} />
   ) : !agreed || d.board ? (
     <div style={{ ...card, display: 'grid', gap: 8 }}>
@@ -326,6 +330,7 @@ export function TeamPlaysView({ d, err, busy, shareLink, onSave, onZips, onSend,
           {seen && <button type="button" disabled={!!busy} style={plain} onClick={() => void onSend(false)}>Ẩn khỏi link</button>}
         </div>
       </section>
+      <TeamEdits edits={d.edits ?? []} fieldsOf={(k) => d.preview?.plays.find((p) => p.key === k)?.fields ?? []} vnd={vnd} phone={phone} busy={busy} late={d.late} onAnswer={async (a) => (await onEdit?.(a)) ?? false} />
       <ol style={{ listStyle: 'none', margin: 0, padding: 0, display: 'grid', gridTemplateColumns: `repeat(${phone ? 2 : 4}, minmax(0, 1fr))`, gap: 8 }}>
         {STEPS.map((s, i) => {
           const past = i < at || d.stage === 'running'; const now = i === at && d.stage !== 'running';

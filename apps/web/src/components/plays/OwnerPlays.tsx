@@ -11,7 +11,7 @@
  */
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { OwnerBoard } from './OwnerBoard';
-import { GiftPair, HeadCard, PlayFacts, Poster, Tag, daysOf, playColor, rushColor, type OwnerPlay, type OwnerPlaysView } from './play-ui';
+import { GiftPair, HeadCard, PlayFacts, Poster, Tag, daysOf, playColor, rushColor, type EditBody, type EditPreview, type OwnerPlay, type OwnerPlaysView } from './play-ui';
 
 const C = { ink: '#1c1917', mute: '#57534e', line: '#d6d3d1', page: '#f9f7f3', go: '#1f6b45', goBg: '#eaf4ee', warn: '#8a3d12', warnBg: '#fdeadd' };
 const box: CSSProperties = { background: '#fff', borderRadius: 14, padding: 16, minWidth: 0 };
@@ -25,6 +25,8 @@ export interface OwnerPlaysProps {
   preview?: boolean;
   withName?: (run: (name: string) => void) => void;
   onAnswer?: (a: PlaysAnswer, name: string) => Promise<void>;
+  /** rt753: change one line. A preview comes back; anything else redraws the page. */
+  onEdit?: (b: EditBody, name?: string) => Promise<EditPreview | null>;
 }
 /** The nail salon's page is the one board; every other trade keeps the four pages. */
 export function OwnerPlays(p: OwnerPlaysProps) { return p.view.board ? <OwnerBoard {...p} /> : <OwnerPages {...p} />; }

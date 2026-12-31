@@ -3,6 +3,7 @@
 import { Fragment, useCallback, useEffect, useState, FormEvent } from 'react';
 import { SalonShell } from '../../../components/SalonShell';
 import { useAuth } from '../../../lib/auth';
+import { CardExtra, useCardExtra } from '../../../components/GiftCardExtra';
 import { apiFetch } from '../../../lib/api';
 import { ui, formatPrice, toMinorUnits, fromMinorUnits } from '../../../lib/ui';
 import { useLang, tr } from '../../../lib/i18n';
@@ -251,7 +252,8 @@ function IssueForm({ token, onDone, currency = 'USD', theme, shop, cardVi }: { t
   const { lang } = useLang();
   const t = (k: string) => tr(k, lang);
   const [form, setForm] = useState({ amount: '', code: '', recipientName: '', recipientContact: '', purchaserName: '', paymentMethod: 'CASH' as 'CASH' | 'CARD' | 'OTHER', note: '', expiresAt: '', giftMessage: '' });
-  const [notify, setNotify] = useState(true);
+  const [notify, setNotify] = useState(true); const vnd = currency.toUpperCase() === 'VND';
+  const extra = useCardExtra(token, form.amount, currency);
   const [scan, setScan] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -265,7 +267,7 @@ function IssueForm({ token, onDone, currency = 'USD', theme, shop, cardVi }: { t
       const card = await apiFetch<GiftCard>('/gift-cards', {
         method: 'POST', token,
         body: {
-          amountCents,
+          amountCents, ...(extra.use ? { withBonus: true } : {}),
           code: form.code.trim() || undefined,
           paymentMethod: form.paymentMethod,
           recipientName: form.recipientName || undefined,
@@ -288,7 +290,7 @@ function IssueForm({ token, onDone, currency = 'USD', theme, shop, cardVi }: { t
     <form onSubmit={submit} style={{ ...ui.card, marginBottom: 16, display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(320px, 100%), 1fr))', gap: 22, alignItems: 'start' }}>
      <div style={{ display: 'flex', flexDirection: 'column', gap: 14, minWidth: 0 }}>
       <div role="group" aria-label={t('gc.amount')} style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-        {[50, 100, 150, 200].map((n) => {
+        {(vnd ? [300_000, 500_000, 1_000_000, 2_000_000] : [50, 100, 150, 200]).map((n) => {
           const on = Number(form.amount) === n;
           return <button key={n} type="button" aria-pressed={on} onClick={() => setForm({ ...form, amount: String(n) })}
             style={{ padding: '7px 14px', borderRadius: 999, fontWeight: 700, fontSize: 13, cursor: 'pointer', border: on ? '2px solid var(--ink-link)' : '1px solid var(--c334155)', background: on ? 'var(--ink-link)' : 'transparent', color: on ? '#fff' : 'inherit' }}>{formatPrice(n * 100, currency)}</button>;
@@ -304,6 +306,7 @@ function IssueForm({ token, onDone, currency = 'USD', theme, shop, cardVi }: { t
             <option value="OTHER">{t('gc.mOther')}</option>
           </select></label>
       </div>
+      <CardExtra x={extra} currency={currency} vi={lang === 'vi'} />
 
       <div>
         <span style={ui.label}>{t('gc.code')}</span>
@@ -343,7 +346,7 @@ function IssueForm({ token, onDone, currency = 'USD', theme, shop, cardVi }: { t
       <button type="submit" disabled={saving} style={ui.primaryBtn}>{saving ? t('gc.issuing') : t('gc.issueBtn')}</button>
      </div>
      <div style={{ minWidth: 0, position: 'sticky', top: 12 }}>
-      <GiftCardFace theme={theme} shop={shop || 'Gift Card'} amount={formatPrice(Math.max(0, toMinorUnits(form.amount || '0', currency)), currency)}
+      <GiftCardFace theme={theme} shop={shop || 'Gift Card'} amount={formatPrice(extra.worth, currency)}
         code={form.code.trim() || null} label={cardVi ? 'Giá trị' : 'Value'} vi={cardVi}
         sub={form.recipientName.trim() ? `${cardVi ? 'Tặng' : 'For'} ${form.recipientName.trim()}` : null} />
       {form.giftMessage.trim() && (
@@ -546,15 +549,15 @@ function ShareGift({ token, id, vi }: { token: string; id: string; vi: boolean }
 function OnlineSale({ token, vi }: { token: string; vi: boolean }) {
   const L = (v: string, e: string) => (vi ? v : e);
   const [open, setOpen] = useState(false);
-  const [s, setS] = useState<{ enabled: boolean; amounts: number[]; bonusPercent: number; message: string; shopUrl: string | null; paymentReady?: boolean } | null>(null);
+  const [s, setS] = useState<{ enabled: boolean; amounts: number[]; bonusPercent: number; message: string; shopUrl: string | null; paymentReady?: boolean; currency?: string } | null>(null); const cur = s?.currency || 'USD'; const show = (list: number[], c: string) => list.map((a) => (c === 'VND' ? String(a) : String(a / 100))).join(', ');
   const [amounts, setAmounts] = useState('');
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState('');
   // rt563: loaded up front so the header says whether the shop is really selling.
   useEffect(() => {
     if (s) return;
-    apiFetch<{ enabled: boolean; amounts: number[]; bonusPercent: number; message: string; shopUrl: string | null; paymentReady?: boolean }>('/gift-cards/sale', { token })
-      .then((r) => { setS(r); setAmounts(r.amounts.map((a) => String(a / 100)).join(', ')); }).catch(() => setMsg(L('Không tải được cài đặt.', 'Could not load the settings.')));
+    apiFetch<{ enabled: boolean; amounts: number[]; bonusPercent: number; message: string; shopUrl: string | null; paymentReady?: boolean; currency?: string }>('/gift-cards/sale', { token })
+      .then((r) => { setS(r); setAmounts(show(r.amounts, r.currency || 'USD')); }).catch(() => setMsg(L('Không tải được cài đặt.', 'Could not load the settings.')));
   }, [s, token]); // eslint-disable-line react-hooks/exhaustive-deps
   const live = !!s && s.enabled && !!s.paymentReady;
   const status = !s ? null
@@ -565,9 +568,9 @@ function OnlineSale({ token, vi }: { token: string; vi: boolean }) {
     if (!s) return;
     setBusy(true); setMsg('');
     try {
-      const list = amounts.split(/[,\s]+/).map((x) => Math.round(parseFloat(x) * 100)).filter((x) => x > 0);
+      const list = amounts.split(/[,\s]+/).map((x) => (cur === 'VND' ? Math.round(Number(x.replace(/\./g, '')) || 0) : Math.round(parseFloat(x) * 100))).filter((x) => x > 0);
       const r = await apiFetch<typeof s>('/gift-cards/sale', { method: 'PATCH', token, body: { enabled: s.enabled, amounts: list, bonusPercent: s.bonusPercent, message: s.message } });
-      setS(r); setAmounts(r!.amounts.map((a) => String(a / 100)).join(', ')); setMsg(L('✓ Đã lưu', '✓ Saved'));
+      setS(r); setAmounts(show(r!.amounts, r!.currency || cur)); setMsg(L('✓ Đã lưu', '✓ Saved'));
     } catch (e) { setMsg(e instanceof Error ? e.message : 'Save failed'); }
     finally { setBusy(false); }
   }
@@ -596,11 +599,11 @@ function OnlineSale({ token, vi }: { token: string; vi: boolean }) {
             <input type="checkbox" checked={s.enabled} onChange={(e) => setS({ ...s, enabled: e.target.checked })} /> {L('Bật bán online', 'Sell online')}
           </label>
           <label style={{ display: 'block' }}>
-            <span style={ui.label}>{L('Các mệnh giá khách được chọn ($, cách nhau bằng dấu phẩy)', 'Amounts customers can buy ($, comma-separated)')}</span>
-            <input style={ui.input} value={amounts} onChange={(e) => setAmounts(e.target.value)} placeholder="50, 100, 150" />
+            <span style={ui.label}>{cur === 'VND' ? L('Các mệnh giá khách được chọn (đồng, cách nhau bằng dấu phẩy)', 'Amounts customers can buy (đồng, comma-separated)') : L('Các mệnh giá khách được chọn ($, cách nhau bằng dấu phẩy)', 'Amounts customers can buy ($, comma-separated)')}</span>
+            <input style={ui.input} value={amounts} onChange={(e) => setAmounts(e.target.value)} placeholder={cur === 'VND' ? '300000, 500000, 1000000' : '50, 100, 150'} />
           </label>
           <label style={{ display: 'block' }}>
-            <span style={ui.label}>{L('Tặng thêm (%) — ví dụ 15: trả $100 được dùng $115', 'Bonus (%) — e.g. 15: pay $100, get $115')}</span>
+            <span style={ui.label}>{cur === 'VND' ? L('Tặng thêm (%), ví dụ 15: trả 500.000đ được dùng 575.000đ', 'Bonus (%), e.g. 15: pay 500,000đ, get 575,000đ') : L('Tặng thêm (%) — ví dụ 15: trả $100 được dùng $115', 'Bonus (%) — e.g. 15: pay $100, get $115')}</span>
             <input style={{ ...ui.input, maxWidth: 140 }} type="number" min={0} max={50} value={s.bonusPercent} onChange={(e) => setS({ ...s, bonusPercent: parseInt(e.target.value, 10) || 0 })} />
           </label>
           <label style={{ display: 'block' }}>

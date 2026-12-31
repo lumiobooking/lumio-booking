@@ -80,15 +80,15 @@ export function TeamBoardRead({ plays, off, phone, road, controls, group, trades
 
 const EVENT_WORD: Record<string, string> = { draft: 'Đang soạn bài', waiting: 'Chờ chủ đồng ý', running: 'Đang chạy', busy: 'Đang có khuyến mãi khác', stopped: 'Đã dừng' };
 
-export function TeamBoardDo({ bulk, onAll, word, plays, info, road, picks, run, stale, by, at, busy, phone, onLine, onDone, onEvent }: {
-  bulk?: { on: number; skipped: { title: string; why: string }[] }; onAll: () => void; word: string; plays: Line[]; info: BoardInfo; road?: Road | null; picks: string[]; run: Record<string, { from: string; to: string | null }>; stale: string[]; by: string; at: string; busy: string; phone: boolean;
+export function TeamBoardDo({ bulk, onAll, word, plays, info, road, picks, run, stale, due = [], by, at, busy, phone, onLine, onDone, onEvent }: {
+  bulk?: { on: number; skipped: { title: string; why: string }[] }; onAll: () => void; word: string; plays: Line[]; info: BoardInfo; road?: Road | null; picks: string[]; run: Record<string, { from: string; to: string | null }>; stale: string[]; /** rt753: agreed at a new level, the old one still runs */ due?: string[]; by: string; at: string; busy: string; phone: boolean;
   onLine: (key: string, on: boolean) => void; onDone: (key: string, on: boolean) => void; onEvent: (key: string) => void;
 }) {
   const [stop, setStop] = useState<string | null>(null); const [sure, setSure] = useState(false);
   const mine = plays.filter((p) => picks.includes(p.key)); const live = (k: string) => !!run[k] && !run[k].to;
   const hands = mine.filter((p) => p.board?.how === 'switch' || p.board?.how === 'open'); const left = hands.filter((p) => !live(p.key)).length;
   /** what one press can start: agreed as it reads now, and nothing to prepare first */
-  const ripe = mine.filter((p) => p.board?.how === 'switch' && !stale.includes(p.key) && !live(p.key) && info.on[p.key] !== 'other' && !(road?.blocked[p.key] && road.blocked[p.key] !== 'take'));
+  const ripe = mine.filter((p) => p.board?.how === 'switch' && !stale.includes(p.key) && (!live(p.key) || due.includes(p.key)) && (info.on[p.key] !== 'other' || due.includes(p.key)) && !(road?.blocked[p.key] && road.blocked[p.key] !== 'take'));
   const row = (p: Line, i: number) => {
     const how = p.board!.how; const k = p.key; const s = info.on[k]; const wait = busy === `line:${k}` || busy === `run:${k}` || busy === `event:${k}`; const old = stale.includes(k);
     const ev = info.events[k];
@@ -96,8 +96,10 @@ export function TeamBoardDo({ bulk, onAll, word, plays, info, road, picks, run, 
     let word = ''; let good = false; let act: ReactNode = null; const open = p.board!.href ? <Link href={p.board!.href} style={link}>Mở</Link> : null;
     if (how === 'ready') { word = 'Có sẵn'; good = true; }
     else if (how === 'event') {
-      word = ev === 'later' ? `Làm bài trước ${info.ahead} ngày` : ev === 'make' ? 'Đến lúc làm bài' : EVENT_WORD[ev] ?? ''; good = ev === 'running';
+      word = ev === 'later' ? `Nhắc làm bài trước ${info.ahead} ngày` : ev === 'make' ? 'Đến lúc làm bài' : EVENT_WORD[ev] ?? ''; good = ev === 'running';
       act = ev === 'make' ? <button type="button" disabled={!!busy || old} style={{ ...main, opacity: busy || old ? 0.6 : 1 }} onClick={() => onEvent(k)}>{wait ? 'Đang tạo…' : 'Tạo'}</button> : ev === 'draft' || ev === 'waiting' || ev === 'running' || ev === 'busy' ? <Link href="/salon/content?tab=queue&promo=1" style={link}>Mở</Link> : null;
+    } else if (how === 'switch' && due.includes(k)) {
+      word = 'Mức mới chưa áp dụng'; act = <button type="button" disabled={!!busy || old} style={{ ...main, opacity: busy || old ? 0.6 : 1 }} onClick={() => onLine(k, true)}>{wait ? 'Đang áp dụng…' : 'Áp dụng'}</button>;
     } else if (how === 'switch') {
       good = s === 'on' && live(k); word = s === 'other' ? 'Tiệm đang chạy mức khác' : good ? 'Đang bật' : s === 'on' ? 'Đã bật sẵn' : live(k) ? 'Đã bị tắt trong Cài đặt' : 'Chưa bật';
       act = s === 'other' ? open : good
@@ -117,7 +119,7 @@ export function TeamBoardDo({ bulk, onAll, word, plays, info, road, picks, run, 
           {(info.used?.[k] ?? 0) > 0 && <span style={{ display: 'block', fontSize: 14, fontWeight: 600, lineHeight: 1.4, color: 'var(--ink-good)' }}>{info.used![k]} lịch hẹn trong 30 ngày.</span>}
           {old && <span style={{ display: 'block', fontSize: 14, fontWeight: 600, color: 'var(--ink-warn)' }}>Giá hoặc nội dung đã đổi sau khi chủ chốt. Nhờ chủ xem và chốt lại.</span>}
         </div>
-        <span style={{ fontSize: 14, fontWeight: 600, color: good ? 'var(--ink-good)' : s === 'other' || ev === 'make' || need ? 'var(--ink-warn)' : mute, marginRight: phone ? 'auto' : 0, textAlign: phone ? 'left' : 'right' }}>{word}</span>
+        <span style={{ fontSize: 14, fontWeight: 600, color: good ? 'var(--ink-good)' : s === 'other' || ev === 'make' || need || due.includes(k) ? 'var(--ink-warn)' : mute, marginRight: phone ? 'auto' : 0, textAlign: phone ? 'left' : 'right' }}>{word}</span>
         <div style={{ display: 'flex', gap: 12, alignItems: 'center', justifyContent: 'flex-end', minWidth: phone ? 0 : 76 }}>{act}</div>
       </div>
     );

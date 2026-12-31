@@ -25,6 +25,8 @@ export class IssueGiftCardDto {
   // Count this sale as revenue (default true). Set false to just register a card
   // without recording money in (e.g. a comp / promo card).
   @IsOptional() @IsBoolean() recordSale?: boolean;
+  /** rt753: add the gift card programme's extra on top of what is paid. */
+  @IsOptional() @IsBoolean() withBonus?: boolean;
 
   @IsOptional() @IsString() @MaxLength(120) purchaserName?: string;
   @IsOptional() @IsString() @MaxLength(120) recipientName?: string;

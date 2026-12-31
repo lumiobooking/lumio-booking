@@ -196,7 +196,6 @@ export function buildRoad(plays: Play[], f: ShopFacts, on: Record<string, BoardS
   if (beauty && f.bookable && !f.completes && f.total > 0) for (const k of ['refill', 'long', 'thanks', 'hood', 'fix', 'pre']) blocked[k] = 'finish';
   if (!f.google) { blocked.rev = 'google'; }
   if (!f.chat && !f.voice) blocked.ans = 'chat';
-  if (!f.pay) blocked.gc = 'pay';
   const NEED: Record<Need['key'], Omit<Need, 'key'>> = {
     services: { vi: 'Đưa dịch vụ lên trang đặt lịch để khách đặt được online', en: 'Put your services on the booking page so clients can book online', href: '/salon/services' },
     take: { vi: 'Nhận lịch hẹn hoặc ghi khách tại quầy trên Lumio, để hệ thống đếm được lần đến', en: 'Take bookings or check clients in on Lumio, so visits can be counted', href: '/salon/calendar' },
@@ -219,6 +218,8 @@ export function buildRoad(plays: Play[], f: ShopFacts, on: Record<string, BoardS
     if (all >= 10 && f.new30 / all < 0.25) say('off', 90, `30 ngày qua chỉ có ${f.new30} khách mới trong ${all} lượt khách biết tên`, `Only ${f.new30} of ${all} known visits in the last 30 days were new clients`);
     else say('off', 74, `30 ngày qua có ${f.new30} khách mới`, `${f.new30} new client${f.new30 === 1 ? '' : 's'} in the last 30 days`);
   }
+  // rt753: sold at the desk from the first day; the web shop opens once online payments are connected
+  if (!f.pay) say('gc', 32, 'Bán tại quầy được ngay. Muốn bán trên mạng thì kết nối thanh toán online', 'Sold at the desk right away. To sell on the web, connect online payments');
   // rt729: a shop with hardly anyone in it needs people today, before anything that works on those it has
   const empty = f.total < ENOUGH_VISITS; if (empty && beauty) Object.assign(score, { gain: 98, soon: 97, try1: 96, trio: 94, duo: 82, art: 81 });
   if (f.returned) {

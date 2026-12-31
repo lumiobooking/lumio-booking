@@ -19,7 +19,9 @@ import { IssueGiftCardDto, AdjustGiftCardDto, UpdateGiftCardDto } from './dto/gi
 import { GIFT_THEME_KEY, cleanGiftTheme } from './gift-card-theme';
 import { cleanGiftMessage, giftPage, isShareToken, newShareToken } from './gift-share';
 import { publicWebBase } from '../common/public-url.util';
-import { DEFAULT_GIFT_SALE, GIFT_SALE_KEY, PENDING, cleanSale } from './gift-shop';
+import { GIFT_SALE_KEY, PENDING, cleanSale, giftSaleOf, valueFor } from './gift-shop';
+import { loadPromos, salonDay } from '../promotions/promo-read';
+import { cardBonus } from '../promotions/promo-run';
 import { ForbiddenException } from '@nestjs/common';
 
 /**
@@ -142,6 +144,14 @@ export class GiftCardsService {
       .map(({ recipientContact: _rc, ...g }) => g);
   }
 
+  /** The extra a card sold today carries, in percent; 0 = the programme is off. A dated promotion raises it for its days, the better of the two. */
+  private async deskBonus(tenantId: string): Promise<number> {
+    const row = await (this.prisma as any).setting.findUnique({ where: { tenantId_key: { tenantId, key: GIFT_SALE_KEY } } }).catch(() => null); const sale = cleanSale(row?.value ?? {});
+    if (!sale.enabled) return 0;
+    const promos = await loadPromos(this.prisma as never, tenantId).catch(() => null); const extra = promos?.runs.some((r) => r.status === 'running' && r.kind === 'card') ? cardBonus(promos, await salonDay(this.prisma as never, tenantId, new Date())) : 0;
+    return Math.max(sale.bonusPercent, extra);
+  }
+
   async issue(user: AuthenticatedUser, dto: IssueGiftCardDto) {
     const tenantId = this.tenantId(user);
     const amount = Math.round(dto.amountCents);
@@ -159,6 +169,8 @@ export class GiftCardsService {
     const currency = rules.currency || 'USD';
     const recordSale = dto.recordSale !== false;
     const method = dto.paymentMethod;
+    // rt753: the gift card programme runs at the desk too: what is paid is the sale, what the card holds is that plus the extra
+    const bonus = dto.withBonus === true && recordSale ? await this.deskBonus(tenantId) : 0; const worth = valueFor(amount, bonus);
     const provider = method === 'CASH' ? 'pos-cash' : method === 'CARD' ? 'pos-card' : 'pos-transfer';
 
     const card = await this.prisma.$transaction(async (tx) => {
@@ -166,8 +178,8 @@ export class GiftCardsService {
         data: {
           tenantId,
           code,
-          initialCents: amount,
-          balanceCents: amount,
+          initialCents: worth,
+          balanceCents: worth,
           currency,
           purchaserName: dto.purchaserName?.trim() || null,
           recipientName: dto.recipientName?.trim() || null,
@@ -181,7 +193,7 @@ export class GiftCardsService {
         } as never,
       });
       await tx.giftCardTransaction.create({
-        data: { tenantId, giftCardId: c.id, kind: 'ISSUE', amountCents: amount, createdByUserId: user.userId },
+        data: { tenantId, giftCardId: c.id, kind: 'ISSUE', amountCents: worth, createdByUserId: user.userId },
       });
       if (recordSale) {
         // Mirror into the Payment ledger so the sale shows in dashboard revenue.
@@ -207,7 +219,7 @@ export class GiftCardsService {
       action: 'giftcard.issued',
       resourceType: 'gift_card',
       resourceId: card.id,
-      metadata: { code, amountCents: amount, recordSale },
+      metadata: { code, amountCents: amount, recordSale, ...(worth !== amount ? { valueCents: worth, bonusPercent: bonus } : {}) },
     });
     return card;
   }
@@ -407,23 +419,25 @@ export class GiftCardsService {
   async getSale(user: AuthenticatedUser) {
     const tenantId = this.tenantId(user);
     const row = await (this.prisma as any).setting.findUnique({ where: { tenantId_key: { tenantId, key: GIFT_SALE_KEY } } }).catch(() => null);
-    return { ...cleanSale(row?.value ?? {}, DEFAULT_GIFT_SALE), shopUrl: await this.shopUrl(tenantId), paymentReady: await this.paymentReady(tenantId) };
+    const cur = await this.currency(tenantId);
+    return { ...cleanSale(row?.value ?? {}, giftSaleOf(cur), { vnd: cur === 'VND' }), currency: cur, shopUrl: await this.shopUrl(tenantId), paymentReady: await this.paymentReady(tenantId) };
   }
 
   async setSale(user: AuthenticatedUser, raw: unknown) {
     if (user.role === 'STAFF') throw new ForbiddenException('Only the salon owner can change online gift card sales.');
     const tenantId = this.tenantId(user);
     const cur = await this.getSale(user);
-    const { shopUrl: _u, paymentReady: _p, ...was } = cur; void _u; void _p;
-    const value = cleanSale(raw, was);
+    const { shopUrl: _u, paymentReady: _p, currency, ...was } = cur; void _u; void _p;
+    const value = cleanSale(raw, was, { vnd: currency === 'VND' });
     await (this.prisma as any).setting.upsert({
       where: { tenantId_key: { tenantId, key: GIFT_SALE_KEY } },
       update: { value }, create: { tenantId, key: GIFT_SALE_KEY, value },
     });
     await this.audit.log({ tenantId, userId: user.userId, action: 'giftcard.sale_updated', resourceType: 'setting', resourceId: GIFT_SALE_KEY, metadata: value as never });
-    return { ...value, shopUrl: await this.shopUrl(tenantId), paymentReady: await this.paymentReady(tenantId) };
+    return { ...value, currency, shopUrl: await this.shopUrl(tenantId), paymentReady: await this.paymentReady(tenantId) };
   }
 
+  private async currency(tenantId: string): Promise<string> { return String((await Promise.resolve(this.settings.getBookingRules?.(tenantId)).catch(() => null))?.currency || 'USD').toUpperCase(); }
   private async shopUrl(tenantId: string): Promise<string | null> {
     const t = await (this.prisma as any).tenant.findUnique({ where: { id: tenantId }, select: { slug: true } }).catch(() => null);
     return t?.slug ? `${publicWebBase()}/gift-shop/${t.slug}` : null;

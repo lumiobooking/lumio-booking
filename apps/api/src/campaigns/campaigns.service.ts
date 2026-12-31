@@ -20,6 +20,7 @@ import {
   LapsedCampaign,
   campaignRelatedType,
   offerLabel,
+  offerMoney,
   offerTeaser,
   CampaignOffer,
   DEFAULT_OFFER,
@@ -61,8 +62,8 @@ function campaignLink(slug: string | null | undefined, key: CampaignKey, o?: Cam
 // The expiry date lands in a marketing text the SALON's customer reads, so it
 // is written in the salon's language. Defaulted to en-US, so any caller that
 // does not say otherwise sends exactly what it sent before.
-function offerVars(o: CampaignOffer | undefined | null, locale = 'en-US', tz?: string): Record<string, string> {
-  const label = offerLabel(o);
+function offerVars(o: CampaignOffer | undefined | null, locale = 'en-US', tz?: string, currency = 'USD'): Record<string, string> {
+  const say = { locale, currency }; const vi = locale.startsWith('vi'); const label = offerLabel(o, say);
   if (!o?.enabled || !label) {
     return { offer: '', offer_code: '', offer_expiry: '', offer_block: '', offer_sms: '', offer_subject: '' };
   }
@@ -70,16 +71,16 @@ function offerVars(o: CampaignOffer | undefined | null, locale = 'en-US', tz?: s
   const expiry = o.expiryDays > 0
     ? new Date(Date.now() + o.expiryDays * 24 * 60 * 60 * 1000).toLocaleDateString(locale, { month: 'long', day: 'numeric', ...(tz ? { timeZone: tz } : {}) })
     : '';
-  const codeLine = code ? ` Show the code ${code} at the salon.` : '';
-  const expiryLine = expiry ? ` Valid through ${expiry}.` : '';
+  const codeLine = code ? (vi ? ` Đưa mã ${code} tại tiệm.` : ` Show the code ${code} at the salon.`) : '';
+  const expiryLine = expiry ? (vi ? ` Dùng đến hết ${expiry}.` : ` Valid through ${expiry}.`) : '';
   return {
     offer: label,
     offer_code: code,
     offer_expiry: expiry,
-    offer_block: `Your welcome back gift: ${label}.${codeLine}${expiryLine}\n\n`,
+    offer_block: `${vi ? 'Tiệm tặng bạn' : 'Your welcome back gift'}: ${label}.${codeLine}${expiryLine}\n\n`,
     // Subject-line teaser: an offer nobody sees before opening does not exist.
-    offer_subject: ` — ${offerTeaser(o)}`,
-    offer_sms: `${label}${code ? ` (code ${code})` : ''}${expiry ? `, until ${expiry}` : ''}. `,
+    offer_subject: `${vi ? ', ' : ' — '}${offerTeaser(o, say)}`,
+    offer_sms: vi ? `Tặng bạn: ${label}${code ? ` (mã ${code})` : ''}${expiry ? `, đến hết ${expiry}` : ''}. ` : `${label}${code ? ` (code ${code})` : ''}${expiry ? `, until ${expiry}` : ''}. `,
   };
 }
 
@@ -95,8 +96,8 @@ function bodyToHtml(text: string): string {
 }
 
 /** The offer, as a box the eye lands on — code included, ready to read out at the counter. */
-function offerBoxHtml(o: CampaignOffer | undefined | null, accent: string, locale = 'en-US', tz?: string): string {
-  const label = offerLabel(o);
+function offerBoxHtml(o: CampaignOffer | undefined | null, accent: string, locale = 'en-US', tz?: string, currency = 'USD'): string {
+  const say = { locale, currency }; const vi = locale.startsWith('vi'); const label = offerLabel(o, say);
   if (!o?.enabled || !label) return '';
   const code = (o.code || '').trim().toUpperCase();
   const expiry = o.expiryDays > 0
@@ -104,17 +105,18 @@ function offerBoxHtml(o: CampaignOffer | undefined | null, accent: string, local
     : '';
   // The headline is the value itself (5% OFF), because that is the only line a
   // skimming reader is guaranteed to see.
-  const big = o.kind === 'percent' ? `${Math.max(0, Math.min(90, o.value))}% OFF`
-    : o.kind === 'amount' ? `$${(Math.max(0, o.value) / 100).toFixed(0)} OFF`
-    : 'A GIFT FOR YOU';
-  const sub = o.kind === 'gift' ? label : `on your next visit`;
+  const pc = Math.max(0, Math.min(90, o.value));
+  const big = o.kind === 'percent' ? (vi ? `Giảm ${pc}%` : `${pc}% OFF`)
+    : o.kind === 'amount' ? (vi ? `Giảm ${offerMoney(o.value, say)}` : `${offerMoney(o.value, say)} OFF`)
+    : vi ? 'Quà cho bạn' : 'A GIFT FOR YOU';
+  const sub = o.kind === 'gift' ? label : vi ? 'cho lần tới' : `on your next visit`;
   return `<table style="width:100%;border-collapse:collapse;margin:4px 0 20px;"><tr><td style="border:2px dashed ${escapeHtml(accent)};border-radius:14px;padding:20px;background:#fbfbff;text-align:center;">
-    <div style="font-size:12px;letter-spacing:1.4px;text-transform:uppercase;color:#8b93a7;">Just for you</div>
+    <div style="font-size:12px;letter-spacing:1.4px;text-transform:uppercase;color:#8b93a7;">${vi ? 'Dành riêng cho bạn' : 'Just for you'}</div>
     <div style="font-size:34px;font-weight:800;color:${escapeHtml(accent)};line-height:1.15;margin:6px 0 2px;">${escapeHtml(big)}</div>
     <div style="font-size:15px;color:#374151;line-height:1.5;">${escapeHtml(sub)}</div>
     ${code ? `<div style="margin-top:14px;"><span style="display:inline-block;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:19px;font-weight:700;letter-spacing:3px;color:#111827;background:#ffffff;border:1px solid #e5e7eb;border-radius:10px;padding:10px 20px;">${escapeHtml(code)}</span></div>
-      <div style="font-size:12.5px;color:#6b7280;margin-top:8px;">Book with the button below and it is applied automatically — or show this code at the salon.</div>` : ''}
-    ${expiry ? `<div style="font-size:13px;color:#b45309;font-weight:600;margin-top:12px;">Valid through ${escapeHtml(expiry)}</div>` : ''}
+      <div style="font-size:12.5px;color:#6b7280;margin-top:8px;">${vi ? 'Đặt lịch bằng nút bên dưới là được áp dụng tự động, hoặc đưa mã này tại tiệm.' : 'Book with the button below and it is applied automatically — or show this code at the salon.'}</div>` : ''}
+    ${expiry ? `<div style="font-size:13px;color:#b45309;font-weight:600;margin-top:12px;">${vi ? 'Dùng đến hết' : 'Valid through'} ${escapeHtml(expiry)}</div>` : ''}
   </td></tr></table>`;
 }
 
@@ -123,7 +125,7 @@ function offerBoxHtml(o: CampaignOffer | undefined | null, accent: string, local
  * %offer_block% sits, and one clear Book button — instead of the flat wall of
  * plain text these campaigns used to send.
  */
-function campaignBodyHtml(template: string, pct: Record<string, string>, offer: CampaignOffer | undefined, accent: string, bookingLink: string, locale = 'en-US', tz?: string, waiting = ''): string {
+function campaignBodyHtml(template: string, pct: Record<string, string>, offer: CampaignOffer | undefined, accent: string, bookingLink: string, locale = 'en-US', tz?: string, waiting = '', currency = 'USD'): string {
   const MARK = '@@LUMIO_OFFER@@';
   const filled = fillPct(template, { ...pct, offer_block: MARK + '\n\n' });
   const paras = filled
@@ -131,7 +133,7 @@ function campaignBodyHtml(template: string, pct: Record<string, string>, offer: 
     .filter((p) => p.trim())
     .map((p) => `<p style="margin:0 0 14px;color:#374151;font-size:15px;line-height:1.7;">${escapeHtml(p).replace(/\n/g, '<br>')}</p>`)
     .join('');
-  const withOffer = paras.replace(new RegExp(`<p[^>]*>${MARK}</p>`), offerBoxHtml(offer, accent, locale, tz));
+  const withOffer = paras.replace(new RegExp(`<p[^>]*>${MARK}</p>`), offerBoxHtml(offer, accent, locale, tz, currency));
   const cta = bookingLink
     ? `<table style="width:100%;border-collapse:collapse;margin:6px 0 4px;"><tr><td align="center">
         <a href="${escapeHtml(bookingLink)}" style="display:inline-block;background:${escapeHtml(accent)};color:#ffffff;text-decoration:none;font-size:15px;font-weight:700;padding:13px 30px;border-radius:10px;">${locale.startsWith('vi') ? 'Đặt lịch' : 'Book my visit'}</a>
@@ -288,7 +290,7 @@ export class CampaignsService {
       booking_link: campaignLink(tenant.slug, dto.campaign, msg.offer),
       customer_name: 'Test',
       tz: tenant.timezone || '',
-      ...offerVars(msg.offer, locale, tenant.timezone || undefined),
+      ...offerVars(msg.offer, locale, tenant.timezone || undefined, await this.currencyOf(tenantId)),
     };
     const out = { email: 'skipped', sms: 'skipped' };
 
@@ -368,6 +370,7 @@ export class CampaignsService {
       accent_color: this.settings.brandingFrom(tenant.branding).accentColor || '#6366f1',
       // …and the language its customers read, for the dates inside the offer.
       locale: await this.customerLocale(tenantId),
+      currency: await this.currencyOf(tenantId),
     };
     // Offer wording differs per campaign, so it is merged in per send below.
     let used = 0; const trade = await this.tradeOf(tenantId);
@@ -555,7 +558,7 @@ export class CampaignsService {
         code: o.code.toUpperCase(),
         kind: o.kind,
         value: o.value,
-        label: offerLabel(o),
+        label: offerLabel(o, { locale: await this.customerLocale(tenantId), currency: await this.currencyOf(tenantId) }),
         // A gift is handed over, not deducted — the till must not discount it.
         appliesDiscount: o.kind !== 'gift',
       };
@@ -576,9 +579,9 @@ export class CampaignsService {
     const locale = basePct.locale || 'en-US';
     const pct: Record<string, string> = {
       ...basePct,
-      customer_name: c.firstName || 'there',
+      customer_name: c.firstName || (locale.startsWith('vi') ? 'bạn' : 'there'),
       booking_link: campaignLink(basePct.salon_slug, key, msg.offer),
-      ...offerVars(msg.offer, locale, basePct.tz),
+      ...offerVars(msg.offer, locale, basePct.tz, basePct.currency),
     };
     const related = { relatedType: campaignRelatedType(key), relatedId: c.id };
 
@@ -621,7 +624,7 @@ export class CampaignsService {
           salon: pct.salon_name,
           accent: pct.accent_color || '#6366f1',
           contact: pct.salon_contact,
-          bodyText: campaignBodyHtml(msg.body, pct, msg.offer, pct.accent_color || '#6366f1', pct.booking_link, locale, pct.tz, waitingHtml(waiting, locale)) + refHtml,
+          bodyText: campaignBodyHtml(msg.body, pct, msg.offer, pct.accent_color || '#6366f1', pct.booking_link, locale, pct.tz, waitingHtml(waiting, locale), pct.currency) + refHtml,
         }),
         smtp: transport.smtp, brevo: transport.brevo, gmail: transport.gmail,
         mailService: n.mailService, senderName: transport.senderName, replyTo: transport.replyTo, ...related,
@@ -648,6 +651,10 @@ export class CampaignsService {
       const [t, row] = await Promise.all([this.prisma.tenant.findUnique({ where: { id: tenantId }, select: { businessType: true } }), this.prisma.setting.findFirst({ where: { tenantId, key: INDUSTRY_KEY }, select: { value: true } })]);
       return resolveIndustry(row?.value ?? null, t?.businessType);
     } catch { return 'NAIL'; }
+  }
+  /** The money this salon bills in, for the amount in its letters. */
+  private async currencyOf(tenantId: string): Promise<string> {
+    try { return String((await this.settings.getBookingRules(tenantId))?.currency || 'USD').toUpperCase(); } catch { return 'USD'; }
   }
   private async customerLocale(tenantId: string): Promise<string> {
     try {

@@ -26,10 +26,14 @@ export interface GiftSale {
 
 export const DEFAULT_GIFT_SALE: GiftSale = { enabled: false, amounts: [5000, 10000, 15000], bonusPercent: 0, message: '' };
 
-export function cleanSale(raw: unknown, cur: GiftSale = DEFAULT_GIFT_SALE): GiftSale {
+/** The same shop in Vietnam: whole đồng. */
+export const DEFAULT_GIFT_SALE_VND: GiftSale = { ...DEFAULT_GIFT_SALE, amounts: [300_000, 500_000, 1_000_000] };
+export const giftSaleOf = (currency: string | null | undefined): GiftSale => (String(currency ?? '').toUpperCase() === 'VND' ? DEFAULT_GIFT_SALE_VND : DEFAULT_GIFT_SALE);
+
+export function cleanSale(raw: unknown, cur: GiftSale = DEFAULT_GIFT_SALE, o: { vnd?: boolean } = {}): GiftSale {
   const r = (raw && typeof raw === 'object' ? raw : {}) as Partial<GiftSale>;
   const amounts = Array.isArray(r.amounts)
-    ? [...new Set(r.amounts.map((a) => Math.round(Number(a) || 0)).filter((a) => a >= 500 && a <= 200_000))].sort((a, b) => a - b).slice(0, 6)
+    ? [...new Set(r.amounts.map((a) => Math.round(Number(a) || 0)).filter((a) => a >= 500 && a <= (o.vnd ? 20_000_000 : 200_000) && (!o.vnd || a >= 10_000)))].sort((a, b) => a - b).slice(0, 6)
     : cur.amounts;
   return {
     enabled: typeof r.enabled === 'boolean' ? r.enabled : cur.enabled,

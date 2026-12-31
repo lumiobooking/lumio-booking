@@ -137,7 +137,7 @@ export function buildBoard(k: Kit): Play[] {
   add('pre', 3, 'switch', '/salon/content', { title: `Đặt sẵn lần tới, được ${m(v.pre)}`, sub: 'Đặt trước khi về, hoặc trong hai ngày sau', head: L(`Book your next visit now, get ${m(v.pre)}`, `Đặt sẵn lần tới, được ${m(v.pre)}`),
     worst: `${m(v.pre)} bằng điểm, chỉ khi khách đã đến và làm xong lần đặt sẵn đó.`, rules: 'Hệ thống tự cộng điểm khi hoàn tất lần hẹn. Tiệm cần bật tích điểm trước.', say: 'Khách đã có lịch với mình rồi thì không còn lý do tìm tiệm khác.',
     en: { title: `Book the next visit early, get ${m(v.pre)}`, sub: 'Before leaving, or within two days', worst: `${m(v.pre)} in points, only once they have come for that visit.`, rules: 'Points are added when the visit is completed. Points have to be switched on first.' } });
-  add('ans', 3, 'open', '/salon/voice', { title: 'Gọi, nhắn lúc nào cũng có trả lời', sub: 'Hỏi giá, đặt lịch được cả buổi tối và ngày nghỉ', head: L('Call or text anytime. We answer', 'Gọi hoặc nhắn lúc nào cũng có trả lời'),
+  add('ans', 3, 'switch', '/salon/voice', { title: 'Gọi, nhắn lúc nào cũng có trả lời', sub: 'Hỏi giá, đặt lịch được cả buổi tối và ngày nghỉ', head: L('Call or text anytime. We answer', 'Gọi hoặc nhắn lúc nào cũng có trả lời'),
     worst: 'Không giảm giá. Tính theo gói dịch vụ tiệm đang dùng.', rules: 'Cần bật tổng đài tự động và kết nối Facebook hoặc Instagram của tiệm.', say: 'Khách gọi mà không ai nghe thì họ gọi tiệm khác. Mình trả lời thay lúc tiệm bận hoặc đã đóng cửa.',
     en: { title: 'Every call and message gets an answer', sub: 'Prices and bookings, evenings and days off included', worst: 'No discount. It is part of the plan you are on.', rules: 'Needs the phone assistant switched on and your Facebook or Instagram connected.' } });
   add('price', 5, 'ready', '/salon/services', { title: 'Giá rõ ngay trên trang đặt lịch', sub: 'Khách biết giá trước khi đến', head: L('See the price before you come', 'Biết giá trước khi đến'),
@@ -146,7 +146,7 @@ export function buildBoard(k: Kit): Play[] {
   add('quiet', 4, 'switch', '/salon/services', { title: `${when.vi}, đặt online giảm ${v.quiet}%`, sub: 'Ngày tiệm thoáng, khách ít phải chờ', head: L(`${when.en}, ${v.quiet}% off online`, `${when.vi}, đặt online giảm ${v.quiet}%`),
     worst: `Mỗi khách tiệm ${k.left(off(v.quiet), cost)}.`, loss: k.lossOf(off(v.quiet), cost, 'Ưu đãi ngày vắng đang lỗ', lower), rules: `Chỉ áp dụng khi đặt lịch online, cho ngày hẹn vào ${mid}.`, say: `${when.vi} thợ thường ngồi chờ. Giảm nhẹ đúng những ngày đó, các ngày khác vẫn giữ nguyên giá.`,
     en: { title: `${when.en}, ${v.quiet}% off online bookings`, sub: 'Quieter days, less waiting', worst: `Per client, ${keeps(off(v.quiet))}.`, rules: `Online bookings only, for appointments on ${when.en}.` } });
-  add('rev', 3, 'open', '/salon/reviews-replies', { title: 'Đánh giá mới, câu nào cũng được trả lời', sub: 'Hỏi cảm nhận khách sau mỗi lần làm', head: L('Tell us how it went', 'Kể cho tiệm nghe cảm nhận của bạn'),
+  add('rev', 3, 'switch', '/salon/reviews-replies', { title: 'Đánh giá mới, câu nào cũng được trả lời', sub: 'Hỏi cảm nhận khách sau mỗi lần làm', head: L('Tell us how it went', 'Kể cho tiệm nghe cảm nhận của bạn'),
     worst: 'Không tốn chi phí.', rules: 'Khách tự nguyện viết. Câu trả lời cho nhận xét chưa tốt chờ chủ tiệm duyệt.', say: 'Trước khi đến, khách hay đọc nhận xét mới nhất. Tiệm nào trả lời tử tế thì họ tin hơn.',
     en: { title: 'Fresh reviews, and every one answered', sub: 'We ask how it went after each visit', worst: 'No cost.', rules: 'Clients write only if they want to. Replies to poor reviews wait for your approval.' } });
   // 2 — a reason to come in today (rt729). One offer a visit; `sup` = supplies for a visit, so what is left is after pay AND supplies
@@ -197,15 +197,15 @@ export function buildBoard(k: Kit): Play[] {
   };
   ofTrade(k.trade, P, k.min, v.sup, v, false);
   for (const x of k.more) { const s0 = startLevels(vn, x.trade); ofTrade(x.trade, x.P, x.min, s0.sup, s0, true); }
-  if (T.photo) add('photo', 5, 'open', '/salon/settings', { title: T.photo.title, sub: T.photo.sub, head: L(T.photo.head.en, T.photo.head.vi),
+  if (T.photo) add('photo', 5, 'switch', '/salon/settings', { title: T.photo.title, sub: T.photo.sub, head: L(T.photo.head.en, T.photo.head.vi),
     worst: 'Không giảm giá.', rules: T.photo.rules, say: T.photo.say,
     en: { title: T.photo.en.title, sub: T.photo.en.sub, worst: 'No discount.', rules: T.photo.en.rules } });
-  add('invite', 3, vn ? 'open' : 'switch', '/salon/marketing', { title: `Rủ bạn, mỗi người được ${m(v.back)}`, sub: 'Có thưởng sau khi bạn đến lần đầu', head: L(`Invite a friend. You both get ${m(v.back)}`, `Rủ bạn, mỗi người được ${m(v.back)}`),
+  add('invite', 3, 'switch', '/salon/marketing', { title: `Rủ bạn, mỗi người được ${m(v.back)}`, sub: 'Có thưởng sau khi bạn đến lần đầu', head: L(`Invite a friend. You both get ${m(v.back)}`, `Rủ bạn, mỗi người được ${m(v.back)}`),
     worst: `Chỉ phát sinh khi có khách mới đến. Mỗi khoản dùng cho lần sau, khi đó tiệm ${k.left(P - v.back, cost)}.`, loss: k.lossOf(P - v.back, cost, 'Thưởng rủ bạn đang lỗ', lower), rules: 'Cộng bằng điểm cho lần sau. Bạn được mời chưa từng đến tiệm và đặt qua link của người mời.', say: 'Chỉ khi có khách mới thật sự đến, tiệm mới thưởng. Không có khách mới thì không tốn gì.',
     en: { title: `Invite a friend, ${m(v.back)} each`, sub: 'Added after the friend’s first visit', worst: `Only when a new client comes. On the next visit, ${keeps(P - v.back)}.`, rules: 'Added as points for the next visit. The friend is new and books through the inviter’s link.' } });
   const C = vn ? 500_000 : 10_000; const worth = (pct: number) => (vn ? Math.round((C * (1 + pct / 100)) / 1000) * 1000 : C + Math.round((C * pct) / 100 / 100) * 100);
   const gcLoss = (pct: number, what: string) => k.lossOf(Math.round((P * C) / worth(pct)), cost, what, lower);
-  add('gc', 4, vn ? 'open' : 'switch', '/salon/gift-cards', { title: `Gift card: trả ${m(C)}, dùng ${m(worth(v.card))}`, sub: 'Người được tặng trở thành khách mới', head: L(`Pay ${m(C)}. Spend ${m(worth(v.card))}`, `Trả ${m(C)}, dùng ${m(worth(v.card))}`),
+  add('gc', 4, 'switch', '/salon/gift-cards', { title: `Gift card: trả ${m(C)}, dùng ${m(worth(v.card))}`, sub: 'Người được tặng trở thành khách mới', head: L(`Pay ${m(C)}. Spend ${m(worth(v.card))}`, `Trả ${m(C)}, dùng ${m(worth(v.card))}`),
     worst: `Tiệm thu ${m(C)} trước và phục vụ ${m(worth(v.card))}.`, loss: gcLoss(v.card, 'Gift card đang lỗ'), rules: 'Bán online cần kết nối thanh toán. Tiền bán thẻ là khoản khách trả trước, tiệm nên để riêng cho đến khi khách dùng.', say: 'Người mua là khách quen, người nhận thường là khách mới. Một thẻ mang đến hai lượt khách.',
     en: { title: `Gift card: pay ${m(C)}, spend ${m(worth(v.card))}`, sub: 'The person who gets it is a new client', worst: `You take ${m(C)} now and serve ${m(worth(v.card))}.`, rules: 'Selling online needs payments connected. Card money is prepaid: keep it aside until it is used.' } });
 
@@ -220,13 +220,13 @@ export function buildBoard(k: Kit): Play[] {
   add('same', 5, 'ready', '/salon/calendar', { title: 'Đúng thợ quen, đặt lại một chạm', sub: 'Đúng dịch vụ như lần trước', head: L('Your technician, your service, one tap', 'Đúng thợ quen, đặt lại một chạm'),
     worst: 'Không tốn chi phí.', rules: 'Thợ có làm trong ngày khách chọn.', say: 'Khách ở lại vì quen thợ. Mình để họ đặt lại đúng người đó chỉ với một chạm.',
     en: { title: 'Same technician, rebooked in one tap', sub: 'The same service as last time', worst: 'No cost.', rules: 'When the technician works on the day chosen.' } });
-  add('pts', 3, vn ? 'open' : 'switch', '/salon/settings', { title: vn ? 'Tích điểm bằng 5% mỗi lần làm' : 'Mỗi $1 được một điểm, 100 điểm là $5', sub: 'Khách xem điểm trên điện thoại', head: L('$1 is 1 point. 100 points are $5', 'Tích điểm 5% cho lần sau'),
+  add('pts', 3, 'switch', '/salon/settings', { title: vn ? 'Tích điểm bằng 5% mỗi lần làm' : 'Mỗi $1 được một điểm, 100 điểm là $5', sub: 'Khách xem điểm trên điện thoại', head: L('$1 is 1 point. 100 points are $5', 'Tích điểm 5% cho lần sau'),
     worst: 'Khoảng 5% cho khách quay lại, tính vào lần sau.', rules: vn ? 'Điểm dùng cho lần sau tại tiệm.' : 'Dùng từ 100 điểm, cho lần sau tại tiệm.', say: 'Khách thấy điểm của mình tăng thì tiếc nếu đổi tiệm.',
     en: { title: vn ? 'Points worth 5% on every visit' : '$1 is one point, 100 points are $5', sub: 'Clients see their points on their phone', worst: 'About 5% for returning clients, used next time.', rules: vn ? 'Points are used on a later visit here.' : 'Used from 100 points, on a later visit here.' } });
-  add('birth', 3, vn ? 'open' : 'switch', '/salon/marketing', { title: T.birth.title, sub: 'Quà dùng trong 30 ngày', head: L(T.birth.head.en, T.birth.head.vi),
+  add('birth', 3, 'switch', '/salon/marketing', { title: T.birth.title, sub: 'Quà dùng trong 30 ngày', head: L(T.birth.head.en, T.birth.head.vi),
     worst: `Khoảng ${T.birth.mins} phút công thợ, tương đương ${k.trial(T.birth.mins)}.`, rules: 'Hệ thống gửi email khi khách có ghi ngày sinh. Áp dụng khi khách đặt dịch vụ.', say: 'Ai cũng vui khi được nhớ ngày sinh nhật. Món quà nhỏ nhưng khách nhớ lâu.',
     en: { title: T.birth.en, sub: 'Good for 30 days', worst: `About ${T.birth.mins} minutes of the technician’s time, ${k.trial(T.birth.mins)}.`, rules: 'Sent by email when we have the birthday. With any service.' } });
-  add('back', 3, vn ? 'open' : 'switch', '/salon/marketing', { title: `Vắng ${v.away} ngày, ${m(v.back)} mời về`, sub: 'Dùng trong 21 ngày', head: L(`We miss you. ${m(v.back)} off`, `Tiệm nhớ bạn, tặng ${m(v.back)}`),
+  add('back', 3, 'switch', '/salon/marketing', { title: `Vắng ${v.away} ngày, ${m(v.back)} mời về`, sub: 'Dùng trong 21 ngày', head: L(`We miss you. ${m(v.back)} off`, `Tiệm nhớ bạn, tặng ${m(v.back)}`),
     worst: `Chỉ phát sinh khi khách quay lại. Khi đó tiệm ${k.left(P - v.back, cost)}.`, loss: k.lossOf(P - v.back, cost, 'Ưu đãi mời về đang lỗ', lower), rules: `Gửi một email cho khách đã ${v.away} ngày chưa quay lại và chưa có lịch hẹn.`, say: `Khách vắng ${v.away} ngày thường đang thử tiệm khác. Một lời mời đúng lúc dễ kéo họ về hơn tìm khách mới.`,
     en: { title: `Away ${v.away} days: ${m(v.back)} to come back`, sub: 'Good for 21 days', worst: `Only when they return. Then ${keeps(P - v.back)}.`, rules: `One email to clients who have not been in for ${v.away} days and have nothing booked.` } });
 
@@ -234,16 +234,16 @@ export function buildBoard(k: Kit): Play[] {
   add('thanks', 3, 'switch', '/salon/marketing', { title: 'Sau mỗi lần làm, gửi thư cảm ơn', sub: 'Báo số điểm và ưu đãi cho lần tới', head: L('Thank you for coming in', 'Cảm ơn bạn đã ghé tiệm'),
     worst: 'Không giảm giá.', rules: 'Gửi email vào ngày hôm sau, cho khách có để lại email và chưa có lịch hẹn tiếp theo. Nhiều nhất một thư trong 14 ngày.', say: 'Khách mới hay quên là lần hai được giảm. Thư này nhắc đúng lúc họ còn nhớ tiệm.',
     en: { title: 'A thank-you after each visit', sub: 'With their points and what waits next time', worst: 'No discount.', rules: 'By email the next day, to clients who left an email and have nothing booked. At most one in 14 days.' } });
-  add('remind', 3, vn ? 'open' : 'switch', '/salon/notifications', { title: 'Nhắc trước giờ hẹn', sub: 'Trước một ngày và trước ba giờ', head: L('A reminder before your visit', 'Nhắc trước giờ hẹn'),
+  add('remind', 3, 'switch', '/salon/notifications', { title: 'Nhắc trước giờ hẹn', sub: 'Trước một ngày và trước ba giờ', head: L('A reminder before your visit', 'Nhắc trước giờ hẹn'),
     worst: 'Không giảm giá. Tin nhắn tính vào gói của tiệm.', rules: 'Gửi cho lịch hẹn đã xác nhận, qua email hoặc tin nhắn theo cài đặt của tiệm.', say: 'Khách quên hẹn thì ghế trống. Hệ thống nhắc thay cho quầy.',
     en: { title: 'A reminder before each visit', sub: 'One day before, and three hours before', worst: 'No discount. Texts count toward your plan.', rules: 'For confirmed bookings, by email or text as you have it set.' } });
-  add('asked', 3, vn ? 'open' : 'switch', '/salon/marketing', { title: 'Hỏi mà chưa đặt, nhắc lại một lần', sub: 'Sau hai ngày, kèm link đặt lịch', head: L('Still thinking about it?', 'Bạn còn phân vân không?'),
+  add('asked', 3, 'switch', '/salon/marketing', { title: 'Hỏi mà chưa đặt, nhắc lại một lần', sub: 'Sau hai ngày, kèm link đặt lịch', head: L('Still thinking about it?', 'Bạn còn phân vân không?'),
     worst: 'Không giảm giá.', rules: 'Gửi email cho khách đã hỏi qua tin nhắn hoặc điện thoại và có để lại email. Mỗi lần hỏi chỉ nhắc một lần.', say: 'Nhiều khách hỏi giá rồi quên. Nhắc nhẹ sau hai ngày là đủ để họ quay lại đặt.',
     en: { title: 'Asked but did not book: one follow-up', sub: 'After two days, with a booking link', worst: 'No discount.', rules: 'By email, to people who asked by message or phone and left an email. Once for each time they ask.' } });
-  add('refill', 3, vn ? 'open' : 'switch', '/salon/settings', { title: T.due.title, sub: `Sau ${v.refill} ngày, đặt lại bằng một chạm`, head: L(T.due.head.en, T.due.head.vi),
+  add('refill', 3, 'switch', '/salon/settings', { title: T.due.title, sub: `Sau ${v.refill} ngày, đặt lại bằng một chạm`, head: L(T.due.head.en, T.due.head.vi),
     worst: 'Không giảm giá.', rules: 'Gửi một email mỗi kỳ cho khách chưa có lịch hẹn mới. Lần đầu bật, khách đã quá kỳ trong ba tháng gần đây cũng được nhắc một lần.', say: T.due.say,
     en: { title: T.due.en, sub: `After ${v.refill} days, rebooked in one tap`, worst: 'No discount.', rules: 'One email each cycle, to clients with nothing booked. The first time, clients already overdue in the last three months get one too.' } });
-  add('long', 3, vn ? 'open' : 'switch', '/salon/marketing', { title: `Vắng 120 ngày, mời thêm một lần`, sub: `Kèm ${m(v.back)}, dùng trong 21 ngày`, head: L(`Come back and see us. ${m(v.back)} off`, `Mời bạn quay lại, tặng ${m(v.back)}`),
+  add('long', 3, 'switch', '/salon/marketing', { title: `Vắng 120 ngày, mời thêm một lần`, sub: `Kèm ${m(v.back)}, dùng trong 21 ngày`, head: L(`Come back and see us. ${m(v.back)} off`, `Mời bạn quay lại, tặng ${m(v.back)}`),
     worst: `Chỉ phát sinh khi khách quay lại. Khi đó tiệm ${k.left(P - v.back, cost)}.`, loss: k.lossOf(P - v.back, cost, 'Ưu đãi mời khách vắng 120 ngày đang lỗ', lower), rules: 'Gửi một email cho khách đã 120 ngày chưa quay lại và chưa có lịch hẹn.', say: 'Đây là lời mời cuối. Sau đó hệ thống không gửi thêm để khách không thấy phiền.',
     en: { title: 'Away 120 days: one more invitation', sub: `With ${m(v.back)}, good for 21 days`, worst: `Only when they return. Then ${keeps(P - v.back)}.`, rules: 'One email to clients who have not been in for 120 days and have nothing booked.' } });
 
@@ -332,7 +332,7 @@ export function boardStates(plays: Play[], values: Map<string, V>, v: BoardLevel
     side[p.key] = base === 'off' ? (x.off.gift === p.head ? cutOn(p.key, x.off, 0) : 'off') : base === 'art' ? cutOn(p.key, x.art, 0) : base === 'duo' ? cutOn(p.key, x.duo, x.duo.cents) : base === 'try1' ? (x.tryNail.enabled && x.tryNail.perDay === s0.tries ? 'on' : 'off') : x.redo.enabled && x.redo.days === s0.redo ? 'on' : 'off';
   }
   return {
-    ...side, price: 'on', same: 'on', ans: null,
+    ...side, price: 'on', same: 'on', ans: values.has(CHANNELS) ? (values.get(CHANNELS)?.chat || values.get(CHANNELS)?.voice ? 'on' : 'off') : null,
     gain: cutOn('gain', no.gain, no.gain.each), trio: cutOn('trio', no.trio, no.trio.each), soon: cutOn('soon', no.soon, no.soon.cents), duo: cutOn('duo', no.duo, no.duo.cents), art: cutOn('art', no.art, 0),
     try1: no.tryNail.enabled && no.tryNail.perDay === v.tries ? 'on' : 'off', redo: no.redo.enabled && no.redo.days === v.redo ? 'on' : 'off',
     fix: np.fix.enabled && np.fix.only && np.fix.days === v.fix && np.fix.trade === (isBeauty(trade) ? trade : 'NAIL') ? 'on' : 'off',
@@ -347,7 +347,7 @@ export function boardStates(plays: Play[], values: Map<string, V>, v: BoardLevel
     pts: ly?.enabled !== true ? 'off' : Number(ly.earnPointsPerDollar ?? 1) === 1 && cents === 5 && Number(ly.minRedeemPoints ?? 100) <= 100 ? 'on' : 'other',
     invite: rf?.enabled !== true || ly?.enabled !== true ? 'off' : Number(rf.referrerPoints ?? 100) === pointsFor(v.back, cents) && Number(rf.refereePoints ?? 50) === pointsFor(v.back, cents) ? 'on' : 'other',
     gc: gs?.enabled !== true ? 'off' : Number(gs.bonusPercent) === v.card ? 'on' : 'other',
-    birth: camp(cs?.birthday, (o) => o.kind === 'gift' && (trade === 'NAIL' ? /art|vẽ/i.test(String(o.gift ?? '')) : [birthGift(trade, true), birthGift(trade, false)].includes(String(o.gift ?? '')))),
+    birth: camp(cs?.birthday, (o) => o.kind === 'gift' && (trade === 'NAIL' ? /art|vẽ/i.test(String(o.gift ?? '')) : [birthGift(trade, true), birthGift(trade, false)].includes(String(o.gift ?? ''))) || (!!o.gift && o.gift === plays.find((p) => p.key === 'birth')?.head)),
     thanks: cs?.thanks?.enabled === true ? 'on' : 'off',
     remind: values.get('reminder_settings')?.enabled === true ? 'on' : 'off', asked: cs?.askedNotBooked?.enabled === true ? 'on' : 'off',
     refill: values.get('rebooking_settings')?.enabled !== true ? 'off' : Number(values.get('rebooking_settings').daysAfter) === v.refill ? 'on' : 'other',
@@ -356,6 +356,8 @@ export function boardStates(plays: Play[], values: Map<string, V>, v: BoardLevel
     back: camp(cs?.winBack, (o) => o.kind === 'amount' && Number(o.value) === v.back && Number(cs.winBack.daysSince ?? 45) === v.away),
   };
 }
+/** rt753: not a setting — what answers messages and calls at this shop, read from its own connections. */
+export const CHANNELS = 'lumio_channels';
 /** The settings the states above are read from. */
 export const BOARD_SETTINGS = ['first_visit_discount', 'weekday_discounts', 'group_discount', 'loyalty_settings', 'referral_settings', 'gift_card_sale', 'campaign_settings', 'feedback_settings', 'googleReviews', 'design_photos', NEARBY_PERKS_KEY, NEW_OFFERS_KEY, HOUSE_KEY, 'reminder_settings', 'rebooking_settings', 'client_app'];
 

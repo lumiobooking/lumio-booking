@@ -339,8 +339,10 @@ export class CustomerAccountService {
       this.prisma.customer.count({ where: { tenantId: t.id, referredById: { in: person.ids }, referralRewardedAt: { not: null } } }),
       this.db.customer.findMany({ where: { tenantId: t.id, id: { in: person.ids } }, select: { email: true, phone: true, otherContacts: true, loyaltyPoints: true } }),
     ]);
+    // rt753: an offer reads in the salon's own money and its clients' language
+    const money = String((await Promise.resolve(this.settings.getBookingRules?.(t.id)).catch(() => null))?.currency ?? 'USD').toUpperCase(); const offerSay = { locale: money === 'VND' ? 'vi-VN' : 'en-US', currency: money };
     const offers = Object.fromEntries(CAMPAIGN_KEYS.map((k) => [campaignRelatedType(k), (campaignCfg as Row)[k]?.offer as CampaignOffer | undefined]));
-    const held = heldOffers((sentRows as Row[]).map((r) => ({ key: r.relatedType, at: new Date(r.createdAt) })), offers, (o) => offerLabel(o as CampaignOffer), now)
+    const held = heldOffers((sentRows as Row[]).map((r) => ({ key: r.relatedType, at: new Date(r.createdAt) })), offers, (o) => offerLabel(o as CampaignOffer, offerSay), now)
       .map((o) => ({ ...o, bookUrl: `${publicWebBase()}/book/${t.slug}?offer=${encodeURIComponent(o.code)}` }));
     const link = refCfg.enabled ? await this.referral.ensureLinkForCustomer(t.id, c.id).catch(() => null) : null;
     const mineCards = (cards as Row[]).filter((g) => (profiles as Row[]).some((x) => cardIsTheirs(g.recipientContact, x.phone, x.email)

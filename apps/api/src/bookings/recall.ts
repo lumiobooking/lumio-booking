@@ -32,9 +32,17 @@ export function recallMonthsOf(industryFields: unknown): number | null {
 
 export interface RebookCopy { subject: string; headline: string; tagline: string; body: string; button: string; text: string; sms: string }
 
+/** rt753: the same letter as a salon in Vietnam sends it. Every trade, nail included: the original one is English. */
+const DUE_VI: Record<string, string> = { NAIL: 'Bộ móng của bạn có lẽ đã đến lúc làm mới', HAIR: 'Mái tóc của bạn có lẽ đã đến lúc chăm lại', LASH: 'Hàng mi của bạn có lẽ đã đến lúc dặm lại', SPA: 'Làn da của bạn có lẽ đã đến lúc được chăm lại', WASH: 'Đã đến lúc dành cho mình một buổi gội thư giãn', MASSAGE: 'Đã đến lúc để vai gáy được nghỉ ngơi' };
+function rebookVi(k: string, o: { salon: string; cust: string; service: string | null; months: number | null; url: string }): RebookCopy {
+  const who = o.cust === 'there' ? 'bạn' : o.cust; const line = k === 'DENTAL' ? `Đã ${o.months ? `${o.months} tháng` : 'một thời gian'} kể từ lần khám gần nhất, đến lúc khám định kỳ` : DUE_VI[k] ?? 'Đã một thời gian kể từ lần gần nhất bạn ghé'; const svc = o.service && k !== 'DENTAL' ? ` Lần trước bạn làm ${o.service}.` : ''; const pick = 'Bạn chọn giờ phù hợp trên trang đặt lịch, chỉ mất một phút.';
+  return { subject: `${who === 'bạn' ? 'Bạn ơi' : who}, đã đến lúc đặt lịch lần tới`, headline: `Chào ${who}`, tagline: 'Hẹn gặp lại bạn', body: `${line}.${svc} ${pick}`, button: 'Đặt lịch lần tới', text: `Chào ${who}. ${line}.${svc} Đặt lịch tại ${o.salon}: ${o.url}`, sms: `${o.salon}: Chào ${who}. ${line}. Đặt lịch: ${o.url}` };
+}
+
 /** The words of the reminder, per trade. NAIL returns null = keep the original nail message. */
-export function rebookCopy(industry: string, o: { salon: string; cust: string; service: string | null; months: number | null; url: string }): RebookCopy | null {
+export function rebookCopy(industry: string, o: { salon: string; cust: string; service: string | null; months: number | null; url: string }, locale = 'en-US'): RebookCopy | null {
   const k = String(industry || 'NAIL').toUpperCase();
+  if (locale.startsWith('vi')) return rebookVi(k, o);
   if (k === 'NAIL') return null;
   if (k === 'DENTAL') {
     const since = o.months ? `${o.months} months` : 'a while';

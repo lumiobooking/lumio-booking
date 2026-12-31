@@ -24,17 +24,27 @@ export interface CampaignOffer {
 
 export const DEFAULT_OFFER: CampaignOffer = { enabled: false, kind: 'percent', value: 15, gift: '', code: '', expiryDays: 21 };
 
+/** rt753: the money and the language of the salon's customers. Left out = dollars and English, as before. */
+export interface OfferSay { locale: string; currency: string }
+const isVi = (s?: OfferSay) => !!s?.locale.startsWith('vi');
+/** "50.000đ" for a salon that bills in đồng, "$10" for one in dollars. */
+export const offerMoney = (minor: number, s: OfferSay): string => (s.currency.toUpperCase() === 'VND' ? `${Math.round(Math.max(0, minor)).toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.')}đ` : `$${(Math.max(0, minor) / 100).toFixed(0)}`);
+
 /** Short teaser for the subject line — what makes someone open the email at all. */
-export function offerTeaser(o?: CampaignOffer | null): string {
+export function offerTeaser(o?: CampaignOffer | null, s?: OfferSay): string {
   if (!o?.enabled) return '';
+  if (isVi(s)) return o.kind === 'gift' ? 'có quà cho bạn' : o.kind === 'amount' ? `tặng bạn ${offerMoney(o.value, s!)}` : `giảm ${Math.max(0, Math.min(90, o.value))}% cho bạn`;
+  if (s?.currency === 'VND' && o.kind === 'amount') return `${offerMoney(o.value, s)} off inside`;
   if (o.kind === 'gift') return 'a gift inside';
   if (o.kind === 'amount') return `$${(Math.max(0, o.value) / 100).toFixed(0)} off inside`;
   return `${Math.max(0, Math.min(90, o.value))}% off inside`;
 }
 
 /** Human wording for the offer, used for the %offer% placeholder. */
-export function offerLabel(o?: CampaignOffer | null): string {
+export function offerLabel(o?: CampaignOffer | null, s?: OfferSay): string {
   if (!o?.enabled) return '';
+  if (isVi(s) && o.kind !== 'gift') return o.kind === 'amount' ? `giảm ${offerMoney(o.value, s!)} cho lần tới` : `giảm ${Math.max(0, Math.min(90, o.value))}% cho lần tới`;
+  if (s?.currency === 'VND' && o.kind === 'amount') return `${offerMoney(o.value, s)} off your next visit`;
   if (o.kind === 'gift') return (o.gift || '').trim();
   if (o.kind === 'amount') return `$${(Math.max(0, o.value) / 100).toFixed(2)} off your next visit`;
   return `${Math.max(0, Math.min(90, o.value))}% off your next visit`;

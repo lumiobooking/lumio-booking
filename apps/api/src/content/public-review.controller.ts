@@ -173,6 +173,15 @@ export class PublicReviewController {
     return this.plays.answerFromLink(tenantId, body);
   }
 
+  /** rt753: the owner changes one line, answers Lumio's offer, or asks to pause it. A preview writes nothing. */
+  @Post(':token/programs/edit')
+  @RateLimit(20, 60_000)
+  async programsEdit(@Param('token') token: string, @Body() body: Record<string, unknown>) {
+    const tenantId = await this.tenantOf(token);
+    if (!this.plays) throw new NotFoundException('Chương trình này không còn hiệu lực. Anh/chị vui lòng nhắn đội Lumio.');
+    return this.plays.editFromLink(tenantId, body);
+  }
+
   /** rt381: the proposal read aloud (Vietnamese AI voice) — no voice needed on the owner's device. */
   @Get(':token/ads/voice')
   @RateLimit(6, 60_000)

@@ -124,6 +124,7 @@ export function PlanLinkPage() {
       adsView: () => call(`${base}/ads/view`),
       programsView: () => call(`${base}/programs/view`),
       programsAnswer: (body, name) => call(`${base}/programs/answer`, { method: 'POST', body: JSON.stringify({ ...body, name }) }),
+      programsEdit: (body, name) => call(`${base}/programs/edit`, { method: 'POST', body: JSON.stringify({ ...body, ...(name ? { name } : {}) }) }),
       adsVoiceUrl: (budget, lang) => `${API_URL}${base}/ads/voice?budget=${encodeURIComponent(String(budget))}&lang=${lang}&k=${encodeURIComponent(planKey)}`,
       adsDecide: (choice, plan, name) => call(`${base}/ads/decide`, { method: 'POST', body: JSON.stringify({ choice, plan, name }) }),
       pickSample: (id, name, note) => call(`${base}/samples/${encodeURIComponent(id)}/pick`, { method: 'POST', body: JSON.stringify({ name, note }) }),

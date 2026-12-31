@@ -13,7 +13,7 @@ import { CampaignsService } from '../campaigns/campaigns.service';
 import { GiftCardsService } from '../gift-cards/gift-cards.service';
 import { currentRun, readStore, PROMO_RUNS_KEY } from '../promotions/promo-run';
 import { PromoRunService } from './promo-run.service';
-import { birthGift, BOARD_SETTINGS, EVENT_AHEAD, RECALL_DAYS, boardStates, startLevels, eventAsk, giftWords, pointsFor, tiersOf, visitPatch, visitTiers, type BoardState } from './program-board';
+import { birthGift, BOARD_SETTINGS, CHANNELS, EVENT_AHEAD, RECALL_DAYS, boardStates, startLevels, eventAsk, giftWords, pointsFor, tiersOf, visitPatch, visitTiers, type BoardState } from './program-board';
 import { HOLDS, buildRoad, readFacts, seedLevels, type Need, type Road, type ShopFacts, type VisitRow } from './program-facts';
 import { GrowthService } from '../growth/growth.service';
 import { addDaysToKey, startOfDayTz } from '../common/salon-time';
@@ -27,13 +27,22 @@ import { TRADE_LINES } from './trade-lines';
 import { parseAddress } from './region-events';
 import { bookingReady } from '../support/booking-ready';
 import { publicWebBase } from '../common/public-url.util';
+import { cleanSet, cleanWords, moved, openEdit, shownEdit, type LineEdit } from './program-edit';
+import { FeedbackService } from '../feedback/feedback.service';
+import { GoogleReviewsService } from '../google-reviews/google-reviews.service';
+import { DESIGN_KEY } from '../designs/design-photos';
+import { LANG_NAME, phraseWrong } from './lang-guard';
+import { stripFlags } from './no-flags';
+import { isVnd } from '../growth/money';
 import {
-  CLIENT_PLAYS_KEY, NUM_HELP, autoConfig, autoRows, blockers, buildPlays, changedSince, chosenKeys, cleanAnswer, cleanPlays, clientView, guessFor, withUsual, guessFrom, lockedPlays, mainLabel, playGroup, runDay, seedNums, tradeShown, tradeState,
-  type AutoRow, type Play, type Priced, type PlaysConfig, type TradeState,
+  CLIENT_PLAYS_KEY, NUM_HELP, applyChange, playMoney, tryChange, wordsOf, wordsStop, autoConfig, autoRows, blockers, buildPlays, changedSince, chosenKeys, cleanAnswer, cleanPlays, clientView, guessFor, withUsual, guessFrom, lockedPlays, mainLabel, playGroup, runDay, seedNums, tradeShown, tradeState,
+  type AutoRow, type ClientLive, type Play, type Priced, type PlaysConfig, type TradeState,
 } from './program-plays';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type Row = any;
+/** The letters a line sends, as they are filed. */
+const LETTER: Record<string, string> = { thanks: 'campaign:thanks', back: 'campaign:winBack', long: 'campaign:reactivation', recall: 'campaign:reactivation', birth: 'campaign:birthday', asked: 'campaign:askedNotBooked', refill: 'rebooking' };
 /** One shop read once: `config` holds only what is known, `view` has a usual price where none is (never stored). */
 interface ForShop { config: PlaysConfig; view: PlaysConfig; usual: boolean; facts: ShopFacts | null; road: Road | null }
 interface Shop { slug: string; trade: string; currency: string; name: string; /** Australia: the seasons are the other way round */ south: boolean; /** somebody chose the trade; false = it is only the default */ picked: boolean; /** the industry on file: a head spa is filed as a spa (rt737) */ filed: string }
@@ -55,6 +64,7 @@ export class ProgramPlaysService {
     private readonly prisma: PrismaService, @Optional() private readonly chat?: ContentChatService,
     @Optional() private readonly settings?: SettingsService, @Optional() private readonly referral?: ReferralService, @Optional() private readonly campaigns?: CampaignsService,
     @Optional() private readonly giftCards?: GiftCardsService, @Optional() private readonly promos?: PromoRunService, @Optional() private readonly growth?: GrowthService,
+    @Optional() private readonly feedback?: FeedbackService, @Optional() private readonly google?: GoogleReviewsService,
   ) {}
   private get db(): Row { return this.prisma as Row; }
 
@@ -158,7 +168,7 @@ export class ProgramPlaysService {
       z(() => this.settings?.hasOnlineProvider(tenantId), false),
       z(() => this.db.customer.count({ where: { tenantId, birthDate: { not: null }, email: { not: null } } }) as Promise<number>, 0),
     ]);
-    const running = new Map<string, unknown>(sets.map((r) => [String(r.key), r.value]));
+    const running = new Map<string, unknown>(sets.map((r) => [String(r.key), r.value])); running.set(CHANNELS, { page: !!chat, chat: chat?.enabled === true, voice: voice > 0 });
     const hours = (running.get('booking_rules') as Row)?.businessHours;
     const pays = techs.map((x) => Number(x.commissionPercent)).filter((n) => n >= 20 && n <= 90).sort((a, b) => a - b);
     const shopPct = Number(t?.commissionPct); const own = Number.isFinite(shopPct) && shopPct >= 20 && shopPct <= 90;
@@ -248,10 +258,11 @@ export class ProgramPlaysService {
       board: c.board ? await this.boardOf(tenantId, s, mine.view, plays, today) : null, older: !c.board, road: mine.road, read: mine.facts ? { pct: mine.facts.pct, closed: mine.facts.closed, silent: mine.facts.silent, perDay: mine.facts.perDay, word: mine.facts.word } : null,
       link: link.on, linkWhy: link.why, usual: mine.usual,
       salon: s.name, trade: s.trade, tradeInfo: await this.tradeFor(tenantId, s, c), group, currency: s.currency, more: c.extra.map((t) => ({ key: t, vi: kitOf(t).name.vi, label: mainLabel(t) })), levels: isBeauty(s.trade), help: { main: c.extra.length ? mainLabel(s.trade) : help.main, side: help.side, pct: help.pct, gift: help.gift },
+      edits: this.editsFor(s, mine.view, plays, today), due: c.due,
       sent: c.sent, sentAt: c.sentAt, ready: c.ready, nums: c.nums, off: c.off, text: c.text, plays, locked: lockedPlays(s.trade), auto, menu, blockers: blockers(s.trade, s.currency, c),
       decision: c.decision ? { ...c.decision, terms: undefined } : null, ask: c.ask, changed, done: c.done, run: Object.fromEntries(Object.entries(c.run).map(([k, r]) => [k, { ...r, day: runDay(r, today) }])),
       stage: !c.sent ? 'draft' : c.ask ? 'ask' : !chosen.length || changed.length ? 'sent' : running.length ? 'running' : 'setup',
-      preview: this.withAccount(s, clientView(s.trade, s.currency, { ...mine.view, sent: true }, auto, await this.photoOf(tenantId, c), today, s.south, this.own(mine, c))),
+      preview: this.withAccount(s, clientView(s.trade, s.currency, { ...mine.view, sent: true }, auto, await this.photoOf(tenantId, c), today, s.south, this.own(mine, c), await this.liveOf(tenantId, s, mine.view, plays, today))),
       updatedAt: c.updatedAt, updatedBy: c.updatedBy,
     };
   }
@@ -370,8 +381,40 @@ export class ProgramPlaysService {
 
   private playsOf(s: Shop, c: PlaysConfig, today?: string): Play[] { return buildPlays(s.trade, s.currency, c.nums, c.text, { board: c.board, extra: c.extra, south: s.south, ...(today ? { today } : {}) }); }
   private async statesOf(tenantId: string, s: Shop, c: PlaysConfig, plays: Play[], today: string): Promise<Record<string, BoardState>> {
-    const rows: Row[] = await this.db.setting.findMany({ where: { tenantId, key: { in: BOARD_SETTINGS } }, select: { key: true, value: true } }).catch(() => []);
-    return boardStates(plays, new Map(rows.map((r) => [r.key, r.value])), c.nums.lv, today, s.trade);
+    const [rows, channels] = await Promise.all([this.db.setting.findMany({ where: { tenantId, key: { in: BOARD_SETTINGS } }, select: { key: true, value: true } }).catch(() => []) as Promise<Row[]>, this.channelsOf(tenantId)]);
+    return boardStates(plays, new Map([...rows.map((r) => [r.key, r.value] as [string, Row]), [CHANNELS, channels] as [string, Row]]), c.nums.lv, today, s.trade);
+  }
+  /** What answers messages and calls at this shop. */
+  private async channelsOf(tenantId: string): Promise<{ page: boolean; chat: boolean; voice: boolean }> {
+    const [chat, voice] = await Promise.all([Promise.resolve(this.db.messengerConnection?.findUnique({ where: { tenantId }, select: { enabled: true } })).catch(() => null) as Promise<Row>, Promise.resolve(this.db.voiceLine?.count({ where: { tenantId } })).catch(() => 0) as Promise<number>]);
+    return { page: !!chat, chat: chat?.enabled === true, voice: Number(voice) > 0 };
+  }
+  /**
+   * rt753: what each line did in the last 30 days, from this shop's own rows, and how many clients a letter can reach.
+   * Only for what can be counted honestly; the others show nothing.
+   */
+  private async didOf(tenantId: string, plays: Play[], run: PlaysConfig['run']): Promise<ClientLive['did']> {
+    const from = new Date(Date.now() - 30 * 86_400_000); const z = async <T>(f: () => Promise<T> | undefined, d: T): Promise<T> => { try { return (await f()) ?? d; } catch { return d; } };
+    const has = (k: string) => plays.some((p) => p.key === k); const live = (k: string) => !!run[k] && !run[k].to;
+    const [used, mail, cards, joined, friends, people, email] = await Promise.all([
+      this.usedOf(tenantId),
+      Object.keys(LETTER).some((k) => has(k) && live(k)) ? z(() => this.db.notification.groupBy({ by: ['relatedType'], where: { tenantId, relatedType: { in: Object.values(LETTER) }, status: { not: 'FAILED' }, createdAt: { gte: from } }, _count: { _all: true } }) as Promise<Row[]>, [] as Row[]) : ([] as Row[]),
+      live('gc') ? z(() => this.db.giftCard.count({ where: { tenantId, status: { not: 'VOID' }, createdAt: { gte: from } } }) as Promise<number>, 0) : 0,
+      live('hood') ? z(() => this.db.customer.count({ where: { tenantId, neighborAt: { gte: from } } }) as Promise<number>, 0) : 0,
+      live('invite') ? z(() => this.db.customer.count({ where: { tenantId, referralRewardedAt: { gte: from } } }) as Promise<number>, 0) : 0,
+      z(() => this.db.customer.count({ where: { tenantId } }) as Promise<number>, 0), z(() => this.db.customer.count({ where: { tenantId, AND: [{ email: { not: null } }, { email: { not: '' } }] } }) as Promise<number>, 0),
+    ]);
+    const out: ClientLive['did'] = {}; const say = (k: string, vi: string, en: string) => { out[k] = { vi, en }; };
+    for (const [k, n] of Object.entries(used)) if (n > 0) say(k, `${n} lịch hẹn trong 30 ngày`, `${n} booking${n === 1 ? '' : 's'} in 30 days`);
+    for (const [k, t] of Object.entries(LETTER)) {
+      if (!has(k)) continue; const n = Number(mail.find((r) => r.relatedType === t)?._count?._all) || 0;
+      if (live(k)) say(k, `Đã gửi ${n} thư trong 30 ngày`, `${n} message${n === 1 ? '' : 's'} sent in 30 days`);
+      else if (people > 0) say(k, `Gửi được cho ${email} trên ${people} khách có để lại email`, `Reaches ${email} of ${people} clients who left an email`);
+    }
+    if (live('gc')) say('gc', `Đã bán ${cards} thẻ trong 30 ngày`, `${cards} card${cards === 1 ? '' : 's'} sold in 30 days`);
+    if (live('hood')) say('hood', `${joined} thành viên mới trong 30 ngày`, `${joined} joined in 30 days`);
+    if (live('invite')) say('invite', `${friends} khách mới được giới thiệu trong 30 ngày`, `${friends} new client${friends === 1 ? '' : 's'} invited in 30 days`);
+    return out;
   }
   /** Each line's real state, and where each event stands. */
   private async boardOf(tenantId: string, s: Shop, c: PlaysConfig, plays: Play[], today: string) {
@@ -416,7 +459,7 @@ export class ProgramPlaysService {
     const skipped: { title: string; why: string }[] = []; let on = 0;
     for (const key of keys) {
       const p = plays.find((x) => x.key === key); if (p && p.board?.how !== 'switch') continue;
-      if (c.run[key] && !c.run[key].to && p && (await this.statesOf(tenantId, s, c, plays, today))[key] === 'on') continue;
+      if (c.run[key] && !c.run[key].to && p && !c.due.includes(key) && (await this.statesOf(tenantId, s, c, plays, today))[key] === 'on') continue;
       try { await this.turn(user, tenantId, s, c, key, true, today, road); on += 1; }
       catch (e) { if (!(e instanceof HttpException)) throw e; skipped.push({ title: p?.title ?? 'Một phần khách đã chọn', why: e.message }); }
     }
@@ -427,16 +470,17 @@ export class ProgramPlaysService {
     const plays = this.playsOf(s, c, today); const play = on ? this.agreed(s, c, key) : plays.find((p) => p.key === key);
     if (play?.board?.how !== 'switch') throw new BadRequestException('Chương trình này cần mở đúng mục để bật.');
     const state = (await this.statesOf(tenantId, s, c, plays, today))[key];
-    if (on && state === 'other') throw new BadRequestException(`Tiệm đang chạy mức khác cho “${play.title}”. Vui lòng bấm Mở để kiểm tra trước.`);
+    const due = c.due.includes(key);
+    if (on && state === 'other' && !due) throw new BadRequestException(`Tiệm đang chạy mức khác cho “${play.title}”. Vui lòng bấm Mở để kiểm tra trước.`);
     if (on && play.loss) throw new BadRequestException(play.loss);
     if (on && play.board.thin) throw new BadRequestException(`${play.board.thin}. Vui lòng kiểm tra giá, phần chia cho thợ và vật tư.`);
     // rt723: a reward counted by visits, where nobody marks a visit, would never come — or go to the wrong person
     if (on) { const k = road?.blocked[key]; if (k && HOLDS.includes(k)) throw new BadRequestException(`Cần chuẩn bị trước: ${road!.needs.find((n: Need) => n.key === k)?.vi ?? ''}.`); }
-    if (on ? state !== 'on' : state === 'on') await this.write(user, tenantId, s, c, plays, key, on, today);
+    if (on ? state !== 'on' || due : state === 'on' || due) await this.write(user, tenantId, s, c, plays, key, on, today);
     await this.change(tenantId, s, (now) => {
       const run = { ...now.run }; const r = run[key];
       if (on) { if (!r || r.to) run[key] = { from: today, to: null }; } else if (r) run[key] = { ...r, to: today };
-      return { ...now, run };
+      return { ...now, run, due: now.due.filter((k) => k !== key) };
     });
     await this.audit(tenantId, user.userId, on ? 'client_plays.line_on' : 'client_plays.line_off', { key });
   }
@@ -471,7 +515,7 @@ export class ProgramPlaysService {
     } else if (key === 'duo') {
       await offers({ duo: { enabled: on, cents: give.cents, min: give.min } });
     } else if (key === 'art') {
-      await offers({ art: { enabled: on, gift: vn ? kitOf(main).art.vi : kitOf(main).art.en, min: give.min } });
+      await offers({ art: { enabled: on, gift: c.text.art?.head ?? (vn ? kitOf(main).art.vi : kitOf(main).art.en), min: give.min } });
     } else if (key === 'redo') {
       await offers({ redo: { enabled: on, days: v.redo } });
     } else if (key === 'try1') {
@@ -492,13 +536,12 @@ export class ProgramPlaysService {
       } else await need(this.referral).updateSettings(user, { enabled: false });
     } else if (key === 'gc') {
       const sale = await need(this.giftCards).getSale(user);
-      if (on && !sale.paymentReady) throw new BadRequestException('Tiệm chưa kết nối thanh toán online nên chưa bán được gift card trên mạng.');
-      await need(this.giftCards).setSale(user, on ? { enabled: true, bonusPercent: v.card, amounts: [...new Set([...sale.amounts, give.cents || 10_000])] } : { enabled: false });
+      await need(this.giftCards).setSale(user, on ? { enabled: true, bonusPercent: v.card, amounts: [...new Set([...sale.amounts, give.cents || (vn ? 500_000 : 10_000)])] } : { enabled: false });
     } else if (key === 'birth' || key === 'back') {
       const field = key === 'birth' ? 'birthday' : 'winBack';
       // email only: a text needs the client's own consent, and that is switched on by hand on its own screen
       const code = on ? await this.codeOf(tenantId, field, key === 'back' ? 'BACK' : 'BDAY') : {};
-      await need(this.campaigns).updateSettings(user, { [field]: on ? { enabled: true, email: true, sms: false, ...(key === 'back' ? { daysSince: v.away } : {}), offer: key === 'back' ? { enabled: true, kind: 'amount', value: v.back, expiryDays: 21, ...code } : { enabled: true, kind: 'gift', gift: birthGift(s.trade, vn), expiryDays: 30, ...code } } : { enabled: false } } as never);
+      await need(this.campaigns).updateSettings(user, { [field]: on ? { enabled: true, email: true, sms: false, ...(key === 'back' ? { daysSince: v.away } : {}), offer: key === 'back' ? { enabled: true, kind: 'amount', value: v.back, expiryDays: 21, ...code } : { enabled: true, kind: 'gift', gift: c.text.birth?.head ?? birthGift(s.trade, vn), expiryDays: 30, ...code } } : { enabled: false } } as never);
     } else if (key === 'remind') {
       await need(set).updateReminderSettings(user, on ? { enabled: true, hoursBefore1: 24, hoursBefore2: 3 } : { enabled: false });
     } else if (key === 'refill') {
@@ -529,6 +572,18 @@ export class ProgramPlaysService {
       if (!l.enabled) throw new BadRequestException('Thưởng đặt sẵn được cộng bằng điểm. Vui lòng bật tích điểm trước.');
       const n = pointsFor(v.pre, l.redeemCentsPerPoint); if (!n) throw new BadRequestException('Điểm của tiệm chưa có giá trị quy đổi. Vui lòng mở Cài đặt để kiểm tra.');
       await need(set).updateNearbyPerks(user, { prebook: { enabled: true, points: n } });
+    } else if (key === 'rev') {
+      // both halves of the line, or neither: asking how it went, and answering what people write
+      const g: Row = await this.db.setting.findUnique({ where: { tenantId_key: { tenantId, key: 'googleReviews' } }, select: { value: true } }).catch(() => null);
+      if (on && g?.value?.connected !== true) throw new BadRequestException('Vui lòng kết nối trang Google của tiệm trước, để hệ thống đọc và trả lời được đánh giá.');
+      await need(this.feedback).updateSettings(user, { enabled: on }); if (g?.value?.connected === true) await need(this.google).updateSettings(user, { enabled: on });
+    } else if (key === 'ans') {
+      const ch = await this.channelsOf(tenantId);
+      if (on && !ch.page && !ch.voice) throw new BadRequestException('Vui lòng kết nối Facebook của tiệm hoặc gắn số tổng đài trước.');
+      if (ch.page) { await this.db.messengerConnection.updateMany({ where: { tenantId }, data: { enabled: on } }); await this.audit(tenantId, user.userId, on ? 'client_plays.replies_on' : 'client_plays.replies_off', {}); }
+    } else if (key === 'photo') {
+      const cur: Row = await this.db.setting.findUnique({ where: { tenantId_key: { tenantId, key: DESIGN_KEY } }, select: { value: true } }); const value = { ...(cur?.value && typeof cur.value === 'object' ? cur.value : {}), enabled: on };
+      await this.db.setting.upsert({ where: { tenantId_key: { tenantId, key: DESIGN_KEY } }, create: { tenantId, key: DESIGN_KEY, value }, update: { value } });
     } else if (key === 'thanks') {
       await need(this.campaigns).updateSettings(user, { thanks: on ? { enabled: true, email: true, sms: false, daysSince: 1 } : { enabled: false } } as never);
     } else throw new NotFoundException('Không tìm thấy chương trình này.');
@@ -597,6 +652,115 @@ export class ProgramPlaysService {
 
   private needGroup(s: Shop) { if (!playGroup(s.trade)) throw new BadRequestException('Ngành này chưa có bộ chương trình.'); }
 
+  // ------------------------------------------------------------ rt753: the owner changes a line
+
+  private async liveOf(tenantId: string, s: Shop, c: PlaysConfig, plays: Play[], today: string): Promise<ClientLive | null> {
+    if (!c.board) return null; const [on, did] = await Promise.all([this.statesOf(tenantId, s, c, plays, today), this.didOf(tenantId, plays, c.run)]); return { on, did };
+  }
+  /** The terms are the words read at a usual price where the shop has none, as when the owner said yes. */
+  private readable(s: Shop, c: PlaysConfig) { return this.playsOf(s, withUsual(c, s.trade, s.currency).config); }
+  /** Every request still open or just settled, with what stands now beside what is asked. */
+  private editsFor(s: Shop, c: PlaysConfig, plays: Play[], today: string) {
+    const now = Date.now(); const build = (x: PlaysConfig) => this.playsOf(s, x, today);
+    return Object.entries(c.edits).filter(([, e]) => shownEdit(e, now)).flatMap(([key, e]) => {
+      const p = plays.find((x) => x.key === key); if (!p) return [];
+      const asked = Object.keys(e.set).length ? tryChange(c, key, e.set, {}, s.trade, s.currency, build) : null; const offered = e.offer ? tryChange(c, key, e.offer.set, e.offer.words, s.trade, s.currency, build) : null;
+      return [{ key, kind: e.kind, state: e.state, by: e.by, at: e.at, want: e.want, reply: e.reply, repliedBy: e.repliedBy, running: !!c.run[key] && !c.run[key].to, now: wordsOf(p), ask: asked?.words ?? null, loss: asked?.loss ?? null, shared: asked?.shared ?? [], offer: offered?.words ?? null, set: e.set }];
+    }).sort((a, b) => Number(openEdit(c.edits[b.key])) - Number(openEdit(c.edits[a.key])) || b.at.localeCompare(a.at));
+  }
+
+  /**
+   * The owner, on the plan link. The salon is the link's, never the request's. It writes a request beside the program and
+   * changes no setting of the shop; saying yes to Lumio's offer changes the agreed words only.
+   */
+  async editFromLink(tenantId: string, body: unknown) {
+    const s = await this.shop(tenantId); const o = (body && typeof body === 'object' ? body : {}) as Record<string, unknown>; const key = String(o.key ?? ''); const act = String(o.action ?? '');
+    const gone = () => new NotFoundException('Chương trình này không còn hiệu lực. Anh/chị vui lòng nhắn đội Lumio.');
+    if (!playGroup(s.trade)) throw gone();
+    const shown = await this.shown(tenantId, s, await this.read(tenantId, s)); const seen = shown.config; if (!seen?.board) throw gone();
+    const today = await salonDay(this.prisma, tenantId, new Date()); const build = (x: PlaysConfig) => this.playsOf(s, x, today);
+    const line = build(seen).find((p) => p.key === key); const picked = chosenKeys(seen.decision).includes(key);
+    if (!line || line.board?.how === 'ready' || (!picked && (seen.off.includes(key) || shown.road?.hide[key] || line.board?.thin))) throw gone();
+    const vn = isVnd(s.currency); let set = moved(cleanSet(key, o.set, vn, s.trade), seen.nums.lv);
+    let t = tryChange(seen, key, set, {}, s.trade, s.currency, build)!;
+    // the price carries less than what was asked: the most it can carry is what is shown, and what is sent
+    if (t.most !== null) { const f = (['gain', 'trio', 'soon', 'duo'] as const).find((x) => set[x] !== undefined)!; set = moved({ ...set, [f]: t.most }, seen.nums.lv); t = { ...tryChange(seen, key, set, {}, s.trade, s.currency, build)!, most: t.most }; }
+    if (act === 'preview') return { preview: { words: t.words, loss: !!t.loss, most: t.most === null ? null : playMoney(t.most, s.currency), shared: t.shared, same: !Object.keys(set).length } };
+    const by = String(o.name ?? '').trim().slice(0, 60); if (by.length < 2) throw new BadRequestException('Anh/chị vui lòng cho em xin tên.');
+    const kind: LineEdit['kind'] = o.kind === 'stop' || o.kind === 'start' ? o.kind : 'change'; const want = stripFlags(String(o.want ?? '')).trim().slice(0, 300); const at = new Date().toISOString();
+    if (!['send', 'cancel', 'accept'].includes(act)) throw new BadRequestException('Em chưa nhận được lựa chọn của anh/chị.');
+    if (act === 'send' && kind === 'change' && !Object.keys(set).length && want.length < 2) throw new BadRequestException('Anh/chị chưa đổi gì. Vui lòng chỉnh con số hoặc ghi điều mong muốn.');
+    const next = await this.change(tenantId, s, (now) => {
+      const c = this.asShown(now, shown); if (!c) throw gone(); const e = c.edits[key]; const run = c.run[key]; const live = !!run && !run.to;
+      if (act === 'cancel') { const { [key]: _x, ...edits } = c.edits; return { ...c, edits }; }
+      if (act === 'accept') {
+        if (e?.state !== 'offer' || !e.offer) throw new BadRequestException('Đề nghị này vừa được cập nhật. Anh/chị vui lòng tải lại trang.');
+        // what is agreed is exactly what the page showed
+        if (typeof o.seen === 'string' && o.seen !== e.repliedAt) throw new BadRequestException('Đề nghị này vừa được cập nhật. Anh/chị vui lòng tải lại trang.');
+        return { ...applyChange(c, key, e.offer.set, e.offer.words, s.trade, s.currency, (x) => this.readable(s, x)), edits: { ...c.edits, [key]: { ...e, state: 'done', repliedAt: at } } };
+      }
+      if (kind === 'stop' && !live) throw new BadRequestException('Chương trình này hiện chưa chạy.');
+      if (kind === 'start' && (!run?.to || !picked)) throw new BadRequestException('Chương trình này không ở trạng thái tạm dừng.');
+      return { ...c, edits: { ...c.edits, [key]: { kind, set: kind === 'change' ? set : {}, want, by, at, state: 'new', offer: null, reply: '', repliedAt: null, repliedBy: null } } };
+    });
+    if (shown.on === 'auto') await this.closeOld(tenantId);
+    await this.audit(tenantId, null, act === 'send' ? 'client_plays.edit_asked' : act === 'accept' ? 'client_plays.edit_accepted' : 'client_plays.edit_withdrawn', { key, by, ...(act === 'send' ? { kind, set, want: want.slice(0, 200) } : {}) });
+    const say = act === 'accept' ? `Đồng ý mức mới: ${line.title}${next.due.includes(key) ? '. Cần bấm áp dụng' : ''}` : kind === 'stop' ? `Muốn tạm dừng: ${line.title}` : kind === 'start' ? `Muốn chạy lại: ${line.title}` : `Muốn đổi “${line.title}”${Object.keys(set).length ? ` thành “${t.words.title.vi}, ${t.words.sub.vi}”` : ''}${want ? `. ${want}` : ''}`;
+    if (act !== 'cancel') void this.chat?.alertTeam(tenantId, 'programs', say, by).catch(() => undefined);
+    return { plays: await this.viewForLink(tenantId) };
+  }
+  /** The stored program as the link shows it: standing in for the old table, it becomes the shop's own with the first word the owner sends. */
+  private asShown(now: PlaysConfig, shown: { on: string; config: PlaysConfig | null; usual?: boolean }): PlaysConfig | null {
+    const seen = shown.config; if (!seen) return null; const lv = { ...seen.nums.lv, own: true };
+    if (now.sent) return { ...now, nums: { ...now.nums, lv: now.nums.lv.own ? now.nums.lv : lv } };
+    // a usual price is only for reading: it is never kept as this shop's own
+    return shown.on === 'auto' ? { ...now, nums: { ...(shown.usual ? now.nums : seen.nums), lv }, off: seen.off, sent: true, sentAt: new Date().toISOString() } : null;
+  }
+
+  /**
+   * Lumio's answer to one request. agree = exactly what the owner asked in numbers; offer = other numbers, or the words
+   * of a wish, which go back for their yes; keep = as it is, with a reason. Agreed and already running = switched over now.
+   */
+  async decideEdit(user: AuthenticatedUser, body: { key?: unknown; action?: unknown; set?: unknown; words?: unknown; reply?: unknown }) {
+    const tenantId = this.team(user); const s = await this.shop(tenantId); this.needGroup(s); const key = String(body?.key ?? ''); const act = String(body?.action ?? ''); const reply = String(body?.reply ?? '').trim().slice(0, 300);
+    const vn = isVnd(s.currency); const at = new Date().toISOString(); const today = await salonDay(this.prisma, tenantId, new Date()); const by = user.email ?? user.userId;
+    const set = cleanSet(key, body?.set, vn, s.trade); const raw = cleanWords(body?.words); const words = Object.fromEntries(Object.entries(raw).map(([k, v]) => [k, stripFlags(v as string).trim()]).filter(([, v]) => v)) as typeof raw;
+    if (!['agree', 'offer', 'keep'].includes(act)) throw new BadRequestException('Chưa chọn cách trả lời.');
+    if (act === 'keep' && reply.length < 2) throw new BadRequestException('Vui lòng ghi lý do để chủ hiểu.');
+    const lang = vn ? 'vi' : 'en'; for (const x of [words.head, words.big]) if (x && phraseWrong(x, lang)) throw new BadRequestException(`Khách của tiệm đọc ${LANG_NAME[lang].vi}. Vui lòng ghi câu khách đọc bằng ${LANG_NAME[lang].vi}.`);
+    let kind = 'change' as LineEdit['kind'];
+    const after = await this.change(tenantId, s, (c) => {
+      const e = c.edits[key]; if (!e || e.state === 'done' || e.state === 'kept') throw new BadRequestException('Yêu cầu này đã được trả lời.'); kind = e.kind;
+      const put = (x: Partial<LineEdit>) => ({ ...c.edits, [key]: { ...e, reply, repliedAt: at, repliedBy: by, ...x } });
+      if (act === 'keep') return { ...c, edits: put({ state: 'kept', offer: null }) };
+      if (act === 'agree') {
+        if (e.kind !== 'change') return { ...c, edits: put({ state: 'done' }) };
+        if (e.state !== 'new') throw new BadRequestException('Đang chờ chủ trả lời đề nghị của Lumio.');
+        if (!Object.keys(e.set).length || e.want) throw new BadRequestException('Chủ có ghi mong muốn bằng lời. Vui lòng soạn lại nội dung và gửi chủ xem trước.');
+        this.canGive(s, c, key, e.set, {}, today);
+        return { ...applyChange(c, key, e.set, {}, s.trade, s.currency, (x) => this.readable(s, x)), edits: put({ state: 'done' }) };
+      }
+      const mine = moved(set, c.nums.lv); if (e.kind !== 'change') throw new BadRequestException('Yêu cầu này chỉ cần đồng ý hoặc giữ như cũ.');
+      if (!Object.keys(mine).length && !Object.keys(words).length) throw new BadRequestException('Đề nghị đang giống mức hiện tại. Vui lòng đổi con số hoặc nội dung, hoặc bấm Giữ như cũ.');
+      this.canGive(s, c, key, mine, words, today);
+      return { ...c, edits: put({ state: 'offer', offer: { set: mine, words } }) };
+    });
+    await this.audit(tenantId, user.userId, `client_plays.edit_${act === 'agree' ? 'agreed' : act === 'offer' ? 'offered' : 'kept'}`, { key, kind, ...(act === 'offer' ? { set, words: Object.keys(words) } : {}), reply: reply.slice(0, 200) });
+    let late: string | null = null;
+    if (act === 'agree') {
+      const todo = kind === 'change' ? after.due : [key]; const c = after; const road = kind === 'stop' ? null : (await this.forShop(tenantId, s, c, [], today)).road;
+      for (const k of todo) try { await this.turn(user, tenantId, s, c, k, kind !== 'stop', today, road); } catch (e) { if (!(e instanceof HttpException)) throw e; late = e.message; }
+    }
+    return { ...(await this.page(tenantId, s)), late };
+  }
+  /** No loss, nothing the price cannot carry, no promise and no gift for a review: the same rules as when the team writes it. */
+  private canGive(s: Shop, c: PlaysConfig, key: string, set: LineEdit['set'], words: ReturnType<typeof cleanWords>, today: string) {
+    const x = withUsual(c, s.trade, s.currency).config; const t = tryChange(x, key, set, words, s.trade, s.currency, (y) => this.playsOf(s, y, today));
+    if (!t) throw new BadRequestException('Không tìm thấy chương trình này.'); if (t.loss) throw new BadRequestException(t.loss);
+    if (t.most !== null) throw new BadRequestException(`Với giá của tiệm, mức cao nhất là ${playMoney(t.most, s.currency)}.`);
+    const bad = wordsStop(t.words); if (bad) throw new BadRequestException(bad);
+  }
+
   // ------------------------------------------------------------ the client's link
 
   /** This shop's trade has a program, so the old table has nothing to add on its link. */
@@ -609,7 +773,7 @@ export class ProgramPlaysService {
     const shown = saved && (await this.shown(tenantId, s, saved)); const c = shown?.config;
     if (!c) return null;
     const [auto, photo, today] = await Promise.all([this.autoOf(tenantId, s.trade), this.photoOf(tenantId, c), salonDay(this.prisma, tenantId, new Date())]);
-    return this.withAccount(s, clientView(s.trade, s.currency, c, auto, photo, today, s.south, this.own({ facts: shown?.facts ?? null, road: shown?.road ?? null, usual: shown?.usual }, c)));
+    return this.withAccount(s, clientView(s.trade, s.currency, c, auto, photo, today, s.south, this.own({ facts: shown?.facts ?? null, road: shown?.road ?? null, usual: shown?.usual }, c), await this.liveOf(tenantId, s, c, this.playsOf(s, c, today), today)));
   }
 
   async answerFromLink(tenantId: string, body: unknown) {

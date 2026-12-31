@@ -70,12 +70,15 @@ describe('rt732 service: switched on line by line, one tenant at a time', () => 
     tenant: { findUnique: async ({ where }: any) => ({ postalCode: '77002', nearbyZips: '77006', name: where.id, timezone: 'America/Chicago', market: MARKET[where.id] ?? 'US', businessType: TYPE[where.id] ?? 'SALON' }), update: async ({ where, data }: any) => { TYPE[where.id] = data.businessType; } },
     setting: { findUnique: async ({ where }: any) => (store.has(k(where)) ? { value: store.get(k(where)) } : null), findMany: async ({ where }: any) => [...store].filter(([key]) => where.key.in.some((x: string) => key === `${where.tenantId}:${x}`)).map(([key, value]) => ({ key: key.split(':')[1], value })), upsert: async ({ where, create }: any) => { store.set(k(where), create.value); }, updateMany: async () => undefined },
     service: { findMany: async ({ where }: any) => (menus[where.tenantId] ?? []).filter((x) => x.isActive !== false), findFirst: async ({ where }: any) => (menus[where.tenantId] ?? []).find((x) => x.id === where.id) ?? null, create: async ({ data }: any) => { const row = { id: `s${(menus[data.tenantId] ??= []).length}`, ...data }; menus[data.tenantId].push(row); return row; }, updateMany: async ({ where, data }: any) => { for (const x of menus[where.tenantId] ?? []) if (where.id?.in ? where.id.in.includes(x.id) : x.id === where.id) Object.assign(x, data); } },
+    messengerConnection: { findUnique: async ({ where }: any) => store.get(`${where.tenantId}:page`) ?? null, updateMany: async ({ where, data }: any) => { const x = store.get(`${where.tenantId}:page`); if (x) store.set(`${where.tenantId}:page`, { ...x, ...data }); return { count: x ? 1 : 0 }; } }, voiceLine: { count: async () => 0 },
     menuItem: { findMany: async () => [], findFirst: async () => null }, autopilotAsset: { findFirst: async () => null }, serviceCategory: { findMany: async () => [] }, auditLog: { create: async () => undefined }, $executeRaw: async () => 1, $transaction: async (fn: any) => fn(prisma),
   };
   const settings = new SettingsService(prisma, { log: async () => undefined } as any); (settings as any).get = async () => ({});
   const put = (key: string) => async (u: any, d: any) => { store.set(`${u.tenantId}:${key}`, { ...(store.get(`${u.tenantId}:${key}`) ?? {}), ...d }); };
   const sale: any = { paymentReady: true, amounts: [5000] };
-  const svc = new ProgramPlaysService(prisma, { alertTeam: async () => undefined } as any, settings, { updateSettings: put('referral_settings') } as any, { updateSettings: put('campaign_settings') } as any, { getSale: async () => sale, setSale: put('gift_card_sale') } as any);
+  const svc = new ProgramPlaysService(prisma, { alertTeam: async () => undefined } as any, settings, { updateSettings: put('referral_settings') } as any, { updateSettings: put('campaign_settings') } as any, { getSale: async () => sale, setSale: put('gift_card_sale') } as any, undefined, undefined, { updateSettings: put('feedback_settings') } as any, { updateSettings: put('googleReviews') } as any);
+  /** Google and a Facebook page connected, as a shop that can run everything. */
+  const wired = (id: string) => { store.set(`${id}:googleReviews`, { connected: true, enabled: false }); store.set(`${id}:page`, { enabled: false }); };
   const team = (tenantId: string): any => ({ userId: 'u', email: 'team@lumio', role: UserRole.SALON_ADMIN, tenantId, supportSession: { level: 'full' } });
   const row = (name: string, priceCents: number, durationMinutes = 60, cat = '') => ({ id: name, name, priceCents, durationMinutes, isActive: true, category: cat ? { name: cat } : null });
   const MENU: Record<string, any[]> = {
@@ -89,7 +92,7 @@ describe('rt732 service: switched on line by line, one tenant at a time', () => 
 
   it('every line with a switch really comes on, in every trade, and goes off again', async () => {
     for (const t of ALL) {
-      const p = await open(t, t); await yes(t, p.plays.map((x: any) => x.key)); const want = p.plays.filter((x: any) => x.board.how === 'switch' && !x.board.thin).map((x: any) => x.key); expect([t, want.length > 6]).toEqual([t, true]);
+      wired(t); const p = await open(t, t); await yes(t, p.plays.map((x: any) => x.key)); const want = p.plays.filter((x: any) => x.board.how === 'switch' && !x.board.thin).map((x: any) => x.key); expect([t, want.length > 6]).toEqual([t, true]);
       // points first: the neighbours' gift and the invitation are paid in points
       for (const key of [...want].sort((a, b) => Number(b === 'pts') - Number(a === 'pts') || Number(b === 'hood') - Number(a === 'hood'))) { const r: any = await svc.switchLine(team(t), { key, on: true }); expect([t, key, r.board.on[key], !!r.run[key]]).toEqual([t, key, 'on', true]); }
       for (const key of want.filter((x: string) => x !== 'pts' && x !== 'hood')) { const r: any = await svc.switchLine(team(t), { key, on: false }); expect([t, key, r.board.on[key]]).toEqual([t, key, 'off']); }
@@ -97,15 +100,15 @@ describe('rt732 service: switched on line by line, one tenant at a time', () => 
   });
   it('rt734 one press shows it, one press switches on all the owner chose and nothing else', async () => {
     for (const t of ALL) {
-      const id = `all${t}`; const p = await open(id, t); await expect(svc.switchAll(team(id))).rejects.toThrow(/chưa chốt/); const all = p.plays.filter((x: any) => x.board.how === 'switch' && !x.board.thin).map((x: any) => x.key); const left = all[all.length - 1];
+      const id = `all${t}`; wired(id); const p = await open(id, t); await expect(svc.switchAll(team(id))).rejects.toThrow(/chưa chốt/); const all = p.plays.filter((x: any) => x.board.how === 'switch' && !x.board.thin).map((x: any) => x.key); const left = all.filter((k: string) => k !== 'photo').pop()!;
       await yes(id, p.plays.map((x: any) => x.key).filter((k: string) => k !== left)); const r: any = await svc.switchAll(team(id));
-      expect([t, r.bulk]).toEqual([t, { on: all.length - 1, skipped: [] }]); expect([t, all.filter((k: string) => r.board.on[k] !== 'on')]).toEqual([t, [left]]); expect([t, !!r.run[left]]).toEqual([t, false]);
+      expect([t, r.bulk]).toEqual([t, { on: all.length - 1 - (all.includes('photo') ? 1 : 0), skipped: [] }]); expect([t, all.filter((k: string) => r.board.on[k] !== 'on')]).toEqual([t, [left]]); expect([t, !!r.run[left]]).toEqual([t, false]);
       expect((await svc.switchAll(team(id)) as any).bulk).toEqual({ on: 0, skipped: [] });
     }
     await expect(svc.switchAll({ userId: 'o', role: UserRole.SALON_ADMIN, tenantId: 'allNAIL' } as any)).rejects.toBeInstanceOf(ForbiddenException);
   });
   it('rt734 a line that cannot start says why and the rest go on; the other shop is untouched', async () => {
-    const p = await open('m', 'NAIL'); await open('n', 'NAIL'); await yes('m', p.plays.map((x: any) => x.key));
+    wired('m'); const p = await open('m', 'NAIL'); await open('n', 'NAIL'); await yes('m', p.plays.map((x: any) => x.key));
     // the price moved for the lines that hang on it: those wait for a new yes
     const c = store.get('m:client_plays'); store.set('m:client_plays', { ...c, nums: { ...c.nums, main: { ...c.nums.main, cents: 9000 } } }); const r: any = await svc.switchAll(team('m'));
     expect(r.bulk.on).toBeGreaterThan(5); expect(r.bulk.skipped.length).toBeGreaterThan(0); expect(r.bulk.skipped.every((x: any) => /đã thay đổi/.test(x.why) && x.title)).toBe(true); expect([...store.keys()].filter((k) => k.startsWith('n:')).sort()).toEqual(['n:client_plays', 'n:industry']);

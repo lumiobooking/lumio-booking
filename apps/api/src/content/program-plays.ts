@@ -31,6 +31,7 @@ import { isBeauty, KITS, type BeautyKey } from '../settings/trade-kit';
 import { WASH_LINE } from '../common/wash-house';
 import { BOARD_KEYS, buildBoard, cleanLevels, needsHand, startLevels, type BoardLevels, type BoardMeta } from './program-board';
 import type { Road } from './program-facts';
+import { FIELDS_OF, cleanEdits, fieldSpec, openEdit, sharedWith, shownEdit, type EditField, type EditWords, type FieldSpec, type LineEdit } from './program-edit';
 
 export const CLIENT_PLAYS_KEY = 'client_plays';
 
@@ -45,8 +46,8 @@ export const playGroup = (trade: string): PlayGroup | null => GROUP[String(trade
 
 export interface Priced { name: string; cents: number; min: number; /** the menu heading it sits under */ cat?: string }
 export interface PlayNums { main: Priced | null; side: Priced | null; pct: number; gift: number; cardPay: number; cardKeep: number; /** the most the owner agrees to spend on ads a day in the first 7 days; 0 = none (rt715: the start value, a paid ad is put to the owner on its own) */ ads: number; /** how much each line of the board gives */ lv: BoardLevels; /** rt732: the service each other trade of this shop sells most */ more: Record<string, Priced | null> }
-export type Editable = 'title' | 'head' | 'sub' | 'rules';
-export const EDITABLE: { key: Editable; max: number }[] = [{ key: 'title', max: 80 }, { key: 'head', max: 70 }, { key: 'sub', max: 180 }, { key: 'rules', max: 320 }];
+export type Editable = 'title' | 'head' | 'sub' | 'rules' | 'big';
+export const EDITABLE: { key: Editable; max: number }[] = [{ key: 'title', max: 80 }, { key: 'head', max: 70 }, { key: 'sub', max: 180 }, { key: 'rules', max: 320 }, /* rt753: the sentence under the headline of an offer the staff honour */ { key: 'big', max: 160 }];
 
 export interface PlayTask { key: string; text: string; href: string | null }
 export interface Play {
@@ -94,6 +95,8 @@ export interface PlaysConfig {
   decision: PlayDecision | null; ask: PlayAsk | null;
   done: Record<string, Record<string, { at: string; by: string }>>;
   run: Record<string, { from: string; to: string | null }>;
+  /** rt753: what the owner asked to change, line by line; and the running lines whose agreed level is not switched over yet */
+  edits: Record<string, LineEdit>; due: string[];
   updatedAt: string | null; updatedBy: string | null;
 }
 
@@ -505,7 +508,7 @@ export function cleanPlays(stored: unknown, trade: string, currency: string): Pl
     group: g, board, extra, tradeOk: str(o.tradeOk, 20) || null, asSpa: o.asSpa === true, sent: o.sent === true, sentAt: str(o.sentAt, 40) || null, ready: o.ready === true,
     nums: { main: priced(n.main), side: priced(n.side), pct: int(n.pct, 0, 90, base.pct), gift: int(n.gift, 0, cap, base.gift), cardPay: int(n.cardPay, 0, cap, base.cardPay), cardKeep: int(n.cardKeep, 0, cap, base.cardKeep), ads: int(n.ads, 0, isVnd(currency) ? 5_000_000 : 50_000, base.ads), lv: cleanLevels(n.lv, vnd, trade), more: Object.fromEntries(extra.map((t) => [t, priced(obj(n.more)[t])])) },
     off: Array.isArray(o.off) && !older ? [...new Set(o.off.map(String))].filter((k) => KEYS.has(k)) : [],
-    text, done, run,
+    text, done, run, edits: board && !older ? cleanEdits(o.edits, BOARD_KEYS, vnd, trade) : {}, due: Array.isArray(o.due) ? [...new Set(o.due.map(String))].filter((k) => run[k] && !run[k].to) : [],
     ask: str(q.note, 500) ? { note: str(q.note, 500), by: str(q.by, 80), at: str(q.at, 40) } : null,
     decision: str(d.at, 40) ? { ...(picks ? { picks } : {}), rush: Array.isArray(d.rush) ? RUSH.filter((k) => (d.rush as unknown[]).includes(k)) : [], first: str(d.first, 20) || null, keep: str(d.keep, 20) || null, card: d.card === true, auto: d.auto === true, note: str(d.note, 500), by: str(d.by, 80), at: str(d.at, 40), terms: Object.fromEntries(Object.entries(obj(d.terms)).filter(([k]) => KEYS.has(k)).map(([k, v]) => [k, str(v, 1500)])) } : null,
     updatedAt: str(o.updatedAt, 40) || null, updatedBy: str(o.updatedBy, 120) || null,
@@ -575,6 +578,45 @@ export function changedSince(plays: Play[], d: PlayDecision | null): string[] {
 /** rt735: "hàng xóm" is now said "khu vực". Same offer, same numbers, so a yes given to the old word still stands. */
 const sameWords = (s: string): string => s.toLowerCase().replace(/mã qr hàng xóm dán trước/g, 'mã qr thành viên khu vực đặt trước').replace(/hàng xóm gãy móng, ghé sửa/g, 'thành viên khu vực gãy móng, sửa')
   .replace(/thành viên khu vực|khách khu vực|cư dân khu vực|khách hàng xóm|hàng xóm/g, 'khu vực');
+
+// ------------------------------------------------------------------ rt753: a line the owner wants changed
+
+type Boarded = (c: PlaysConfig) => Play[];
+/** The program with other numbers or other words in one line. A sentence typed by hand that holds a number would keep the old one: it goes. */
+export function withChange(c: PlaysConfig, key: string, set: Partial<BoardLevels>, words: EditWords, trade: string, currency: string): PlaysConfig {
+  const text = { ...c.text }; const num = Object.keys(set).length > 0;
+  if (num) for (const k of [key, ...sharedWith(key, set)]) if (text[k]) { const left = Object.fromEntries(Object.entries(text[k]).filter(([, v]) => !/\d/.test(String(v)))); if (Object.keys(left).length) text[k] = left; else delete text[k]; }
+  if (Object.keys(words).length) text[key] = { ...text[key], ...words };
+  return { ...c, text, nums: num ? { ...c.nums, lv: cleanLevels({ ...c.nums.lv, ...set, own: true }, isVnd(currency), trade) } : c.nums };
+}
+export interface LineWords { title: { vi: string; en: string }; sub: { vi: string; en: string }; worst: { vi: string; en: string }; rules: { vi: string; en: string }; head: string; big: string }
+export const wordsOf = (p: Play): LineWords => { const e = p.board?.en ?? { title: p.title, sub: p.sub, worst: p.worst, rules: p.rules }; const two = (f: 'title' | 'sub' | 'worst' | 'rules') => ({ vi: p[f], en: e[f] }); return { title: two('title'), sub: two('sub'), worst: two('worst'), rules: two('rules'), head: p.head, big: p.big }; };
+/** Why these words cannot be offered; null = they can. */
+export function wordsStop(w: LineWords): string | null {
+  const all = [w.title.vi, w.sub.vi, w.rules.vi, w.head, w.big].join(' ');
+  return PROMISE.test(all) ? 'Nội dung có lời hứa hẹn kết quả. Vui lòng chỉnh lại.' : REVIEW_GIFT.test(all) ? 'Nội dung tặng quà để đổi lấy đánh giá, Google cấm việc này.' : null;
+}
+const CUTS: EditField[] = ['gain', 'trio', 'soon', 'duo'];
+/** What the change comes to: the words it would carry, what it costs, and whether the shop's price can carry it. */
+export function tryChange(c: PlaysConfig, key: string, set: Partial<BoardLevels>, words: EditWords, trade: string, currency: string, plays: Boarded): { words: LineWords; loss: string | null; /** the price carries no more than this, in minor units */ most: number | null; shared: { vi: string; en: string }[] } | null {
+  const p = plays(withChange(c, key, set, words, trade, currency)).find((x) => x.key === key); if (!p) return null;
+  const f = CUTS.find((x) => set[x] !== undefined); const give = p.board?.give?.cents; const most = f && give !== undefined && give > 0 && give < Number(set[f]) ? give : null;
+  const now = plays(c); return { words: wordsOf(p), loss: p.loss ?? p.board?.thin ?? null, most, shared: sharedWith(key, set).map((k) => now.find((x) => x.key === k)).filter((x): x is Play => !!x && !c.off.includes(x.key)).map((x) => ({ vi: x.title, en: x.board?.en.title ?? x.title })) };
+}
+/**
+ * Both sides said yes. The line, and every line that says the same number, is agreed in its new words; one that was
+ * already waiting for a new yes for another reason keeps waiting. What is running is noted, to be switched over.
+ */
+export function applyChange(c: PlaysConfig, key: string, set: Partial<BoardLevels>, words: EditWords, trade: string, currency: string, plays: Boarded): PlaysConfig {
+  const next = withChange(c, key, set, words, trade, currency); const d = c.decision; if (!d?.picks) return next;
+  const old = changedSince(plays(c), d); const now = plays(next); const terms = { ...d.terms }; const due = new Set(next.due);
+  for (const k of [key, ...sharedWith(key, set)]) {
+    const p = now.find((x) => x.key === k); if (!p || !d.picks.includes(k) || (k !== key && old.includes(k))) continue;
+    if (terms[k] === termsOf(p)) continue; terms[k] = termsOf(p);
+    if (c.run[k] && !c.run[k].to && p.board?.how === 'switch') due.add(k);
+  }
+  return { ...next, decision: { ...d, terms }, due: [...due] };
+}
 
 /** The owner's answer, checked against what is really on the page. Throws a sentence to show. */
 export function cleanAnswer(plays: Play[], raw: unknown, now: Date): { yes: PlayDecision } | { ask: PlayAsk } {
@@ -678,7 +720,10 @@ export function tradeState(trade: string, picked: boolean, names: string[], trad
 
 // ------------------------------------------------------------------ the client's view
 
-export type ClientPlay = Omit<Play, 'say' | 'tasks' | 'loss'> & { state: 'pick' | 'setup' | 'running' | 'ended'; day: number | null };
+export interface ClientEdit { kind: LineEdit['kind']; state: LineEdit['state']; by: string; at: string; want: string; reply: string; seen: string | null; /** how the line would read: as asked, and as Lumio offers it */ ask: LineWords | null; offer: LineWords | null }
+export type ClientPlay = Omit<Play, 'say' | 'tasks' | 'loss'> & { state: 'pick' | 'setup' | 'running' | 'ended'; day: number | null; /** rt753 */ edit?: ClientEdit | null; fields?: ({ key: EditField; value: number | number[] } & FieldSpec)[]; /** agreed at a new level, the old one still runs */ due?: boolean; /** what it did in the last 30 days, and whom it can reach */ did?: { vi: string; en: string } | null };
+/** What is really on at the shop, and what each line did: read by the service. */
+export interface ClientLive { on: Record<string, string | null>; did: Record<string, { vi: string; en: string }> }
 export interface ClientPlays {
   group: PlayGroup; tradeWord: string; /** "tiệm tóc", and why these two were picked for that trade */ shopKind: { vi: string; en: string }; /** rt732: the trades of a beauty shop, the main one first */ trades: { key: string; name: { vi: string; en: string } }[]; advice: string; market: 'VN' | 'EN'; plays: ClientPlay[]; auto: { type: 1 | 2; short: string; when: string; does: string; on: boolean }[];
   /** nail: the page is the one program in four parts */ board: boolean;
@@ -691,13 +736,18 @@ export interface ClientPlays {
   /** rt723: this shop's own plan */ road?: Road | null;
   /** rt725: the numbers shown in the picture of the client's account, in this shop's levels */ peek?: { visit: number; percent: number; points: string; card: string; friend: string } | null;
 }
-export function clientView(trade: string, currency: string, c: PlaysConfig, auto: AutoRow[], photo: string | null, today: string, south = false, own: { road: Road | null; realPct: boolean; usual?: boolean } = { road: null, realPct: false }): ClientPlays | null {
+export function clientView(trade: string, currency: string, c: PlaysConfig, auto: AutoRow[], photo: string | null, today: string, south = false, own: { road: Road | null; realPct: boolean; usual?: boolean } = { road: null, realPct: false }, live: ClientLive | null = null): ClientPlays | null {
   const g = playGroup(trade);
   if (!c.sent || !g) return null;
-  const all = buildPlays(trade, currency, c.nums, c.text, { board: c.board, extra: c.extra, today, south }); const chosen = chosenKeys(c.decision);
+  const build = (x: PlaysConfig) => buildPlays(trade, currency, x.nums, x.text, { board: x.board, extra: x.extra, today, south }); const all = build(c); const chosen = chosenKeys(c.decision); const vn = isVnd(currency); const now = Date.now();
+  const face = (k: string, set: Partial<BoardLevels>, words: EditWords) => (Object.keys(set).length || Object.keys(words).length ? tryChange(c, k, set, words, trade, currency, build)?.words ?? null : null);
+  const editOf = (k: string): ClientEdit | null => { const e = c.edits[k]; if (!shownEdit(e, now)) return null; return { kind: e.kind, state: e.state, by: e.by, at: e.at, want: e.want, reply: e.reply, seen: e.repliedAt, ask: openEdit(e) ? face(k, e.set, {}) : null, offer: e.state === 'offer' && e.offer ? face(k, e.offer.set, e.offer.words) : null }; };
   const plays = all.filter((p) => (!c.off.includes(p.key) && !own.road?.hide[p.key] && !p.board?.thin) || chosen.includes(p.key)).map(({ say: _s, tasks: _t, loss: _l, board, ...p }) => {
-    const r = c.run[p.key]; const picked = chosen.includes(p.key);
-    return { ...p, ...(board ? { board: { ...board, href: null } } : {}), state: (!picked ? 'pick' : r?.to ? 'ended' : r ? 'running' : 'setup') as ClientPlay['state'], day: picked ? runDay(r, today) : null };
+    const r = c.run[p.key]; const picked = chosen.includes(p.key); const e = editOf(p.key);
+    // rt753: "running" is what the shop's own settings say, not only what was pressed here
+    const gone = !!r && !r.to && board?.how === 'switch' && live?.on[p.key] === 'off' && !c.due.includes(p.key);
+    return { ...p, ...(board ? { board: { ...board, href: null } } : {}), state: (!picked ? 'pick' : r?.to ? 'ended' : r && !gone ? 'running' : 'setup') as ClientPlay['state'], day: picked && !gone ? runDay(r, today) : null,
+      ...(e ? { edit: e } : {}), ...(c.due.includes(p.key) ? { due: true } : {}), ...(live?.did[p.key] ? { did: live.did[p.key] } : {}), ...(board && FIELDS_OF[p.key] ? { fields: FIELDS_OF[p.key].map((f) => ({ key: f, value: c.nums.lv[f] as number | number[], ...fieldSpec(f, vn) })) } : {}) };
   });
   if (!plays.length) return null;
   const d = c.decision;

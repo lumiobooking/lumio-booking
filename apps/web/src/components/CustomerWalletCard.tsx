@@ -10,6 +10,7 @@
 import { useCallback, useEffect, useState, type CSSProperties } from 'react';
 import { apiFetch } from '../lib/api';
 import { ui, formatPrice } from '../lib/ui';
+import { CardExtra, typedMinor, useCardExtra } from './GiftCardExtra';
 
 export type Wallet = {
   points: { enabled?: boolean; points: number; worthCents?: number; toNext?: number | null; nextRewardCents?: number | null };
@@ -42,6 +43,7 @@ export function CustomerWalletCard({ token, customerId, name, currency, isOwner,
   const [otherContact, setOtherContact] = useState('');
   const [note, setNote] = useState('');
   const [notify, setNotify] = useState(true);
+  const extra = useCardExtra(isOwner ? token : null, amount, currency);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
 
@@ -55,7 +57,7 @@ export function CustomerWalletCard({ token, customerId, name, currency, isOwner,
 
   const submit = async () => {
     if (!token || !w) return;
-    const n = Number(amount);
+    const n = mode === 'points' ? Number(amount) : typedMinor(amount, currency);
     setBusy(true); setMsg(null);
     try {
       if (mode === 'points') {
@@ -70,8 +72,9 @@ export function CustomerWalletCard({ token, customerId, name, currency, isOwner,
         const card = await apiFetch<{ code: string }>('/gift-cards', {
           method: 'POST', token,
           body: {
-            amountCents: Math.round(n * 100),
+            amountCents: typedMinor(amount, currency),
             recordSale: mode === 'sell',
+            ...(mode === 'sell' && extra.use ? { withBonus: true } : {}),
             ...(mode === 'sell' ? { paymentMethod: pay, purchaserName: name } : {}),
             recipientName: toOther ? (otherName.trim() || undefined) : name,
             recipientContact: toOther ? otherContact.trim() : w.contact,
@@ -169,7 +172,7 @@ export function CustomerWalletCard({ token, customerId, name, currency, isOwner,
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(180px, 100%), 1fr))', gap: 10 }}>
             <label>
               <span style={ui.label}>{mode === 'points' ? L('Số điểm (âm để trừ)', 'Points (negative removes)') : L('Số tiền', 'Amount')}</span>
-              <input inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder={mode === 'points' ? '50' : '50'} style={ui.input} />
+              <input inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder={mode === 'points' || currency.toUpperCase() !== 'VND' ? '50' : '500.000'} style={ui.input} />
             </label>
             {mode === 'sell' && (
               <label>
@@ -181,6 +184,7 @@ export function CustomerWalletCard({ token, customerId, name, currency, isOwner,
                 </select>
               </label>
             )}
+            {mode === 'sell' && extra.percent > 0 && <div style={{ gridColumn: '1 / -1' }}><CardExtra x={extra} currency={currency} vi={vi} /></div>}
             {mode === 'sell' && forOther && (
               <>
                 <label><span style={ui.label}>{L('Tên người nhận', 'Recipient name')}</span><input value={otherName} onChange={(e) => setOtherName(e.target.value)} style={ui.input} /></label>

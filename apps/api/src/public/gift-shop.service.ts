@@ -8,7 +8,7 @@ import { PaymentOrchestrator } from '../payments-hub/payment-orchestrator.servic
 import { OnlineDepositService } from './online-deposit.service';
 import { publicWebBase } from '../common/public-url.util';
 import { cleanGiftMessage, newShareToken } from '../gift-cards/gift-share';
-import { DEFAULT_GIFT_SALE, GIFT_SALE_KEY, cleanOrder, cleanSale, giftCode, pendingNote, readPending, valueFor, type GiftSale } from '../gift-cards/gift-shop';
+import { GIFT_SALE_KEY, cleanOrder, cleanSale, giftCode, giftSaleOf, pendingNote, readPending, valueFor, type GiftSale } from '../gift-cards/gift-shop';
 
 /**
  * rt546 — the salon's online gift card shop (public, by slug).
@@ -28,7 +28,7 @@ export class GiftShopService {
 
   async sale(tenantId: string): Promise<GiftSale> {
     const row = await this.db.setting.findUnique({ where: { tenantId_key: { tenantId, key: GIFT_SALE_KEY } } }).catch(() => null);
-    const sale = cleanSale(row?.value ?? {}, DEFAULT_GIFT_SALE);
+    const cur = await this.currencyOf(tenantId); const sale = cleanSale(row?.value ?? {}, giftSaleOf(cur), { vnd: cur === 'VND' });
     // rt711: a running gift-card promotion raises the extra for its days; the better of the two, never both
     const promos = sale.enabled ? await loadPromos(this.prisma, tenantId) : null;
     const extra = promos?.runs.some((r) => r.status === 'running' && r.kind === 'card') ? cardBonus(promos, await salonDay(this.prisma, tenantId, new Date())) : 0;
@@ -36,7 +36,7 @@ export class GiftShopService {
   }
 
   private async currencyOf(tenantId: string): Promise<string> {
-    const rules = await this.settings.getBookingRules(tenantId).catch(() => null) as { currency?: string } | null;
+    const rules = await Promise.resolve(this.settings.getBookingRules?.(tenantId)).catch(() => null) as { currency?: string } | null;
     return String(rules?.currency || 'USD').toUpperCase();
   }
 

@@ -10,7 +10,7 @@ import { AuthenticatedUser } from '../common/tenant/tenant-context';
 import { INDUSTRY_KEY, resolveIndustry } from '../common/industry';
 import { salonYmd } from '../settings/promo-window';
 import { DATE_DISCOUNTS_KEY } from '../settings/settings.constants';
-import { GIFT_SALE_KEY, cleanSale } from '../gift-cards/gift-shop';
+import { GIFT_SALE_KEY, cleanSale, giftSaleOf } from '../gift-cards/gift-shop';
 import { loadPromos } from '../promotions/promo-read';
 import {
   FOOD_TRADES, POSTS_PER_DAY_LIMIT, PROMO_RUNS_KEY, addDays, briefFor, cleanAsk, currentRun, fallbackCopy, giftIdea, goesWith, headlineOf, lateSlot, offerLine, offerShort, offerVi,
@@ -90,7 +90,8 @@ export class PromoRunService {
       this.db.setting.findUnique({ where: { tenantId_key: { tenantId, key: GIFT_SALE_KEY } }, select: { value: true } }).catch(() => null),
       this.settings.getBookingRules(tenantId).then((b) => !!(b as { onlinePaymentEnabled?: boolean }).onlinePaymentEnabled).catch(() => false),
     ]) as [Row, boolean];
-    const sale = cleanSale(row?.value ?? {});
+    const cur = String((await Promise.resolve(this.settings.getBookingRules?.(tenantId)).catch(() => null))?.currency ?? 'USD').toUpperCase();
+    const sale = cleanSale(row?.value ?? {}, giftSaleOf(cur), { vnd: cur === 'VND' });
     return { online: sale.enabled && online, amounts: sale.amounts };
   }
   private async write(tenantId: string, s: PromoStore) {
@@ -151,7 +152,8 @@ export class PromoRunService {
     return [mk('gift', { gift, categoryId: cat?.id ?? null, categoryName: cat?.name ?? null }), mk('percent', {}), mk('card', { note: sale.online ? '' : 'Tiệm chưa bán thẻ quà online: phần tặng thêm tính tại quầy.' })];
   }
   private cardAmount(amounts: number[], currency: string): number {
-    if (currency === 'VND') { const ok = amounts.filter((a) => a >= 10_000_000); return ok[Math.floor(ok.length / 2)] ?? 50_000_000; }
+    // a promotion writes đồng times a hundred (promotions/promo-run money); the shop keeps whole đồng
+    if (currency === 'VND') { const ok = amounts.filter((a) => a >= 100_000 && a < 10_000_000).map((a) => a * 100).concat(amounts.filter((a) => a >= 10_000_000)); return ok.includes(50_000_000) ? 50_000_000 : ok[Math.floor(ok.length / 2)] ?? 50_000_000; }
     return amounts.reduce((b, a) => (Math.abs(a - 10_000) < Math.abs(b - 10_000) ? a : b), amounts[0] ?? 10_000);
   }
 

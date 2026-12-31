@@ -15,6 +15,7 @@
 // everything to the signed-in salon) — no second booking path to keep in step.
 // ---------------------------------------------------------------------------
 
+import { askContactText, askForContact, skipContactText, splitTyped } from '../lib/desk-contact';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { apiFetch } from '../lib/api';
 import { uiLocale, wallToInstantISO } from '../lib/datetime';
@@ -149,12 +150,8 @@ export function QuickBookSheet({ token, vi, services, staff, bookings, initial, 
     } catch { /* the basic card is enough to book */ }
   };
   const startNew = () => {
-    const term = q.trim();
-    const digits = term.replace(/[^\d+]/g, '');
-    const isPhone = digits.length >= 6 && digits.length >= term.length - 3;
-    const [first, ...rest] = isPhone ? [''] : term.split(/\s+/);
     setRow(null); setMode('new'); setQ(''); setFound([]);
-    setCust({ ...EMPTY_CUSTOMER, firstName: first ?? '', lastName: rest.join(' '), phone: isPhone ? term : '' });
+    setCust({ ...EMPTY_CUSTOMER, ...splitTyped(q) });
   };
   const resetCustomer = () => { setRow(null); setMode('search'); setCust(EMPTY_CUSTOMER); };
   const setField = (k: keyof PickedCustomer, v: string) => setCust((c) => ({ ...c, [k]: v }));
@@ -208,7 +205,11 @@ export function QuickBookSheet({ token, vi, services, staff, bookings, initial, 
   const ready = hasWho && serviceIds.length > 0 && !!startLocal;
   const whoName = cust.firstName.trim() || L('Khách', 'Customer');
 
-  async function submit() {
+  // rt750: one question before a booking nobody can call is saved
+  const [noPhone, setNoPhone] = useState<'ask' | 'ok' | null>(null);
+  useEffect(() => { setNoPhone(null); }, [cust.id, cust.firstName, cust.phone, cust.email]);
+
+  async function submit(anyway = false) {
     setError(null);
     if (phoneMissing) { setError(L('Tiệm đã đặt: khách mới cần số điện thoại.', 'This salon requires a phone number for a new client.')); return; }
     if (!hasWho) { setError(L('Chọn khách cũ hoặc nhập tên khách mới.', 'Pick a customer or type a new name.')); return; }
@@ -216,6 +217,8 @@ export function QuickBookSheet({ token, vi, services, staff, bookings, initial, 
     if (!startLocal) { setError(L('Chọn giờ hẹn.', 'Pick a time.')); return; }
     if (outside) { setError(hoursMessage(startLocal, hoursCheck, vi)); return; }
     if (tooOld) { setError(L('Giờ này đã qua hơn 12 tiếng — kiểm tra lại ngày và sáng/chiều.', 'That time is more than 12 hours ago — check the date and AM/PM.')); return; }
+    if (askForContact({ phone: cust.phone, email: cust.email, hereNow, answered: anyway || noPhone === 'ok' })) { setNoPhone('ask'); return; }
+    if (anyway) setNoPhone('ok');
     setSubmitting(true);
     try {
       const created = await apiFetch<{ id?: string } | null>('/bookings', {
@@ -508,6 +511,12 @@ export function QuickBookSheet({ token, vi, services, staff, bookings, initial, 
             : ready && <span style={{ fontSize: 13, color: 'var(--ccbd5e1)', textAlign: 'center', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                 {[whoName, serviceIds.map((id) => svcById.get(id)?.name).filter(Boolean).join(' + '), `${startText}${totalMin > 0 ? ` – ${endText}` : ''}${staffId ? L(` với ${staffName(staffId)}`, ` with ${staffName(staffId)}`) : ''}`].join(' · ')}
               </span>}
+          {noPhone === 'ask' && !error && (
+            <div role="alert" style={{ display: 'flex', flexDirection: 'column', gap: 8, padding: '10px 12px', borderRadius: 12, border: '1px solid var(--c334155)', background: 'var(--wash-amber)' }}>
+              <span style={{ fontSize: 13, lineHeight: 1.45, color: 'var(--ink-warn)' }}>{askContactText(vi, mode === 'picked')}</span>
+              <button type="button" disabled={submitting} onClick={() => { void submit(true); }} style={{ minHeight: 44, borderRadius: 12, border: '1px solid var(--c334155)', background: 'var(--c0f172a)', color: 'var(--ce2e8f0)', fontFamily: 'inherit', fontSize: 14, fontWeight: 600, cursor: 'pointer' }}>{skipContactText(vi)}</button>
+            </div>
+          )}
           <button type="button" onClick={() => { void submit(); }} disabled={!ready || submitting}
             style={{ width: '100%', height: 52, borderRadius: 14, border: 0, fontFamily: 'inherit', fontSize: 16, fontWeight: 700, cursor: !ready || submitting ? 'not-allowed' : 'pointer',
               ...(ready ? { background: '#4f46e5', color: '#fff', boxShadow: '0 10px 20px -10px rgba(79,70,229,.7)', opacity: submitting ? 0.7 : 1 } : { background: 'var(--c1f2937)', color: 'var(--c94a3b8)' }) }}>

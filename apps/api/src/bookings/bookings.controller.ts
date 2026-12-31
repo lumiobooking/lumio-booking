@@ -193,6 +193,22 @@ export class BookingsController {
     return this.bookings.noShowCheck(user, { phone, customerId });
   }
 
+  // rt750: the coming bookings nobody can call. Declared before ':id'.
+  @Roles(UserRole.SALON_ADMIN, UserRole.STAFF)
+  @Caps('bookings')
+  @Get('no-contact')
+  noContact(@CurrentUser() user: AuthenticatedUser) {
+    return this.bookings.noContact(user);
+  }
+
+  // rt750: who made this booking, when, and whether the salon can reach the client.
+  @Roles(UserRole.SALON_ADMIN, UserRole.STAFF)
+  @Caps('bookings')
+  @Get(':id/made')
+  made(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string) {
+    return this.bookings.made(user, id);
+  }
+
   @Roles(UserRole.SALON_ADMIN, UserRole.STAFF, UserRole.SUPER_ADMIN)
   @Caps('bookings')
   @Get(':id')

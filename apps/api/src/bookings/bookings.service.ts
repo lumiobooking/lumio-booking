@@ -1,4 +1,5 @@
 import { contactKey } from '../customers/contact-keys';
+import { contactOf, unreachable } from './no-contact';
 import { staffPickAtCreate, staffPickView, staffPickWords } from './staff-pick';
 import { keptOnLate } from './pay-in-full';
 import { salePrice, type Discountable } from '../common/discount';
@@ -1197,6 +1198,8 @@ export class BookingsService {
         staffId: dto.staffId,
         source: source ?? (actorUserId ? 'admin' : 'public'),
         device: device ?? null,
+        // rt750: what was given, never the number itself — tells "nobody typed one" from "it was lost"
+        contact: contactPhone ? 'phone' : contactEmail ? 'email' : dto.customerId ? 'file' : 'none',
       },
     });
 
@@ -3248,6 +3251,32 @@ export class BookingsService {
       include: BOOKING_INCLUDE,
       orderBy: { startTime: 'asc' },
     });
+  }
+
+  /** rt750: the next 30 days' bookings with no phone and no email anywhere in the party (./no-contact). */
+  async noContact(user: AuthenticatedUser) {
+    const tenantId = this.tenantId(user); const now = new Date();
+    const rows = await this.prisma.appointment.findMany({
+      where: { tenantId, startTime: { gte: now, lte: addMinutes(now, 30 * 24 * 60) }, status: { notIn: [AppointmentStatus.CANCELLED, AppointmentStatus.NO_SHOW, AppointmentStatus.COMPLETED] } },
+      select: { id: true, groupId: true, startTime: true, customer: { select: { firstName: true, lastName: true, phone: true, email: true } }, service: { select: { name: true } } },
+      orderBy: { startTime: 'asc' }, take: 1000,
+    });
+    return unreachable(rows).slice(0, 50);
+  }
+
+  /** rt750: "who booked this, and why is there no number?" — the log line written when it was made. */
+  async made(user: AuthenticatedUser, id: string) {
+    const tenantId = this.tenantId(user); const pick = { id: true, groupId: true, startTime: true, createdAt: true, customer: { select: { firstName: true, lastName: true, phone: true, email: true } } };
+    const appt = await this.prisma.appointment.findFirst({ where: { id, tenantId }, select: pick });
+    if (!appt) throw new NotFoundException('Booking not found');
+    const party = appt.groupId ? await this.prisma.appointment.findMany({ where: { tenantId, groupId: appt.groupId }, select: pick, take: 50 }) : [];
+    // the window keeps this on the (tenantId, createdAt) index
+    const log = await this.prisma.auditLog.findFirst({
+      where: { tenantId, action: 'booking.created', resourceId: id, createdAt: { gte: addMinutes(appt.createdAt, -5), lte: addMinutes(appt.createdAt, 30) } },
+      select: { user: { select: { firstName: true, lastName: true, tenantId: true } } },
+    });
+    const u = log?.user; const by = !u ? null : u.tenantId === tenantId ? [u.firstName, u.lastName].filter(Boolean).join(' ').trim() || null : 'Lumio';
+    return { at: appt.createdAt.toISOString(), by, contact: contactOf(appt, party) };
   }
 
   async getById(user: AuthenticatedUser, id: string) {

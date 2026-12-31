@@ -36,6 +36,7 @@ import { blockLabel, onDay, type CalBlock } from '../../../lib/cal-blocks';
 import type { OpenHours } from '../../../lib/cal-range';
 import { ClientFormsPanel } from '../../../components/forms/ClientFormsPanel';
 import { VisitContactEditor } from '../../../components/VisitContactEditor';
+import { madeText, NoContactLine, NoContactStrip, useMade } from '../../../components/BookingContact';
 import { CustomerNoteBox, SwitchCustomer } from '../../../components/BookingCustomerTools';
 import { notify } from '../../../lib/feedback';
 import { pickerStaff } from '../../../lib/bookable-staff';
@@ -707,6 +708,7 @@ function Inner() {
       {error && <div style={ui.banner}>{error}</div>}
       {tzNote}
       {!isRestaurant && <CallbackStrip token={token} vi={vi} isMobile={isMobile} />}
+      <NoContactStrip token={token} vi={lang === 'vi'} tz={tz} stamp={bookings} onOpen={(id) => { void (async () => { const have = bookings.find((x) => x.id === id); if (have) { setSelected(have); return; } try { const u = await apiFetch<Booking>(`/bookings/${id}`, { token }); if (u && typeof u === 'object' && 'id' in u) setSelected(u); } catch { /* the list stays */ } })(); }} />
       {mode !== 'day' && mode !== 'floor' && <UnassignedBanner bookings={bookings} vi={vi} onDone={load} />}
       {blocksBar}
       <Sheet open={dateOpen} onClose={() => setDateOpen(false)} title={L('Chọn ngày', 'Pick a day')}>{picker}</Sheet>
@@ -1009,6 +1011,7 @@ function BookingDetail({ booking: b, all, tz, onClose, onAction, onReload, onRef
   const [editing, setEditing] = useState(false);
   // "Tìm khách": move this booking to another client on file, or to a new one.
   const [switching, setSwitching] = useState(false);
+  const made = useMade(token, b.id); // rt750
   // rt519: the reschedule / length tools open on demand.
   const [visitOpen, setVisitOpen] = useState(false);
   useEffect(() => { setVisitOpen(false); }, [b.id]);
@@ -1071,6 +1074,7 @@ function BookingDetail({ booking: b, all, tz, onClose, onAction, onReload, onRef
             <button type="button" onClick={() => { setEditing((x) => !x); setSwitching(false); }} style={linkBtn}>✎ {tr('wi.editInfo', lang)}</button>
           )}
         </div>
+        {made?.contact === 'none' && active && !editing && !switching && <NoContactLine vi={lang === 'vi'} onAdd={() => setEditing(true)} />}
         {switching && token && (
           <SwitchCustomer token={token} bookingId={b.id} vi={lang === 'vi'}
             onCancel={() => setSwitching(false)}
@@ -1209,6 +1213,7 @@ function BookingDetail({ booking: b, all, tz, onClose, onAction, onReload, onRef
           {/* Status is editable in BOTH directions and at ANY status: pressing
               Complete by mistake used to leave the front desk with no way back. */}
           <StatusPicker b={b} onAction={onAction} />
+          {made && <DetailRow label={lang === 'vi' ? 'Lịch tạo bởi' : 'Booked by'} value={madeText(made, tz, lang === 'vi')} />}
         </DetailSection>
 
         {active && (

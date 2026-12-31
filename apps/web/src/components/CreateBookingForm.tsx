@@ -7,6 +7,7 @@
 // leaving the day being looked at.
 // ---------------------------------------------------------------------------
 
+import { askContactText, askForContact, skipContactText } from '../lib/desk-contact';
 import { useEffect, useState, FormEvent } from 'react';
 import { apiFetch } from '../lib/api';
 import { wallToInstantISO } from '../lib/datetime';
@@ -303,8 +304,12 @@ export function CreateBookingForm({
     onCreated();
   }
 
-  async function submit(e: FormEvent) {
-    e.preventDefault();
+  // rt750: one question before a booking nobody can call is saved
+  const [noPhone, setNoPhone] = useState<'ask' | 'ok' | null>(null);
+  useEffect(() => { setNoPhone(null); }, [customerId, form.customerFirstName, form.customerPhone, form.customerEmail]);
+
+  async function submit(e: FormEvent | null, anyway = false) {
+    e?.preventDefault();
     if (party) { void retryGuests(); return; }
     setError(null);
     if (serviceIds.length === 0) { setError(t('bk.pickAtLeastOne')); return; }
@@ -334,6 +339,8 @@ export function CreateBookingForm({
         : `${staffName(busyGuest.p.staffId)} is booked at that time — pick another technician for ${nameOf(busyGuest.i)} (or “Pick automatically”).`);
       return;
     }
+    if (askForContact({ phone: form.customerPhone, email: form.customerEmail, hereNow, answered: anyway || noPhone === 'ok' })) { setNoPhone('ask'); return; }
+    if (anyway) setNoPhone('ok');
     setSubmitting(true);
     // form.startLocal is the SALON's wall clock — the receptionist typed the
     // customer's hour, not their own browser's. The salon's zone is passed in
@@ -409,7 +416,7 @@ export function CreateBookingForm({
   }
 
   return (
-    <form onSubmit={submit} className="bkf" style={bare ? { ...ui.card, margin: 0, padding: 0, border: 0, borderRadius: 0, boxShadow: 'none', minHeight: '100%', display: 'flex', flexDirection: 'column' } : { ...ui.card, marginBottom: 16, padding: 0, overflow: 'hidden' }}>
+    <form onSubmit={(e) => void submit(e)} className="bkf" style={bare ? { ...ui.card, margin: 0, padding: 0, border: 0, borderRadius: 0, boxShadow: 'none', minHeight: '100%', display: 'flex', flexDirection: 'column' } : { ...ui.card, marginBottom: 16, padding: 0, overflow: 'hidden' }}>
       <style dangerouslySetInnerHTML={{ __html: `
         .bkf input, .bkf select { transition: border-color .12s ease, box-shadow .12s ease; }
         .bkf input:focus, .bkf select:focus { outline: none; border-color: #6366f1; box-shadow: 0 0 0 3px rgba(99,102,241,0.18); }
@@ -600,6 +607,12 @@ export function CreateBookingForm({
       </div>
 
       <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', padding: '13px 20px', borderTop: '1px solid var(--c334155)', background: 'var(--c0f172a)', ...(bare ? { position: 'sticky', bottom: 0, zIndex: 2, paddingBottom: 'calc(13px + env(safe-area-inset-bottom, 0px))' } : {}) }}>
+        {noPhone === 'ask' && !error && (
+          <div role="alert" style={{ flexBasis: '100%', display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', padding: '10px 12px', borderRadius: 10, border: '1px solid var(--c334155)', background: 'var(--wash-amber)' }}>
+            <span style={{ flex: 1, minWidth: 180, fontSize: 13, lineHeight: 1.45, color: 'var(--ink-warn)' }}>{askContactText(vi, !!customerId)}</span>
+            <button type="button" disabled={submitting} onClick={() => void submit(null, true)} style={{ minHeight: 44, padding: '0 14px', borderRadius: 10, border: '1px solid var(--c334155)', background: 'var(--c0f172a)', color: 'var(--ce2e8f0)', fontFamily: 'inherit', fontSize: 13, fontWeight: 600, cursor: 'pointer' }}>{skipContactText(vi)}</button>
+          </div>
+        )}
         {error
           ? <span style={{ color: 'var(--cf87171)', fontSize: 13, flex: 1, minWidth: 160 }}>{error}</span>
           : <span style={{ color: 'var(--c64748b)', fontSize: 12, flex: 1, minWidth: 160 }}>

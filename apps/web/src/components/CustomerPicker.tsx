@@ -5,6 +5,7 @@ import { apiFetch } from '../lib/api';
 import { ui } from '../lib/ui';
 import { useCan } from '../lib/auth';
 import { CustomerEditForm } from './CustomerEditForm';
+import { splitTyped } from '../lib/desk-contact';
 
 /**
  * ONE BOX INSTEAD OF FIVE: who is this booking for?
@@ -100,12 +101,8 @@ export function CustomerPicker({ token, vi, value, onChange, allowAnonymous = fa
     onChange({ id: r.id, firstName: r.firstName, lastName: r.lastName ?? '', phone: r.phone ?? '', email: r.email ?? '', birthDate: r.birthDate ? String(r.birthDate).slice(0, 10) : '' }, r);
   };
   const startNew = () => {
-    const term = q.trim();
-    const digits = term.replace(/[^\d+]/g, '');
-    const isPhone = digits.length >= 6 && digits.length >= term.length - 3;
-    const [first, ...rest] = isPhone ? [''] : term.split(/\s+/);
     setRow(null); setMode('new'); setOpen(false); setQ('');
-    onChange({ ...EMPTY_CUSTOMER, firstName: first ?? '', lastName: rest.join(' '), phone: isPhone ? term : '' }, null);
+    onChange({ ...EMPTY_CUSTOMER, ...splitTyped(q) }, null);
   };
   const reset = () => { setRow(null); setMode('search'); setQ(''); onChange(EMPTY_CUSTOMER, null); };
   const set = (k: keyof PickedCustomer, v: string) => onChange({ ...value, [k]: v }, null);

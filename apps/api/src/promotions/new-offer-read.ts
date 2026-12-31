@@ -9,7 +9,11 @@ import { samePersonOf } from '../common/same-person';
 import { salonYmd } from '../settings/promo-window';
 import { windowsForDay } from '../settings/business-hours';
 import { fitOf, kitOf, type BeautyKey, type Two } from '../settings/trade-kit';
-import { BUSY_PCT, cleanOffers, NEW_OFFERS_KEY, readTag, triesOf, type NewOffers } from '../settings/new-client-offers';
+import { BUSY_PCT, cleanOffers, NEW_OFFERS_KEY, offersOn, readTag, takeOffer, triesOf, visitOf, type NewOffers, type Taken } from '../settings/new-client-offers';
+import { appliesOn } from '../settings/promo-channel';
+import { hasPromoWindow, inPromoWindow } from '../settings/promo-window';
+import { giftFor } from './promo-run';
+import { loadPromos, salonDay } from './promo-read';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const DONE = ['ARRIVED', 'COMPLETED']; const LIVE = ['PENDING', 'ASSIGNED', 'ACCEPTED', 'CONFIRMED']; const VOID = ['CANCELLED', 'REJECTED', 'NO_SHOW'];
@@ -28,7 +32,7 @@ export interface Gain { left: number; each: number; min: number; until: string }
 export interface Standing { isNew: boolean; visits: number; gain: Gain | null }
 export const NOBODY: Standing = { isNew: false, visits: 0, gain: null };
 /** `who.ids`: the customer on file; `who.phones` / `who.email`: what was typed on the form. `except`: the visit at hand. */
-export async function standingOf(prisma: unknown, tenantId: string, o: NewOffers, who: { ids?: string[]; phones?: string[]; email?: string | null }, now: Date, tz: string | null, except?: string | null): Promise<Standing> {
+export async function standingOf(prisma: unknown, tenantId: string, o: NewOffers, who: { ids?: string[]; phones?: string[]; email?: string | null }, now: Date, tz: string | null, except?: string | null, /** tickets being settled now: "Xong" before paying is not a visit before */ exceptWalks: string[] = []): Promise<Standing> {
   const db = prisma as any; const phones = [...new Set((who.phones ?? []).filter(Boolean))]; const email = who.email?.trim().toLowerCase();
   try {
     const or = [...(who.ids?.length ? [{ id: { in: who.ids } }] : []), ...phones.map((phone) => ({ phone })), ...(email ? [{ email }] : [])];
@@ -39,7 +43,7 @@ export async function standingOf(prisma: unknown, tenantId: string, o: NewOffers
     const customerId = { in: people.map((p) => p.id) };
     const [appts, walks, waiting] = await Promise.all([
       db.appointment.findMany({ where: { tenantId, customerId, status: { in: DONE }, ...(except ? { id: { not: except } } : {}), ...notATry(o) }, select: { startTime: true, priceCents: true }, orderBy: { startTime: 'asc' }, take: 12 }),
-      db.walkIn.findMany({ where: { tenantId, customerId, status: 'DONE', appointmentId: null }, select: { createdAt: true }, orderBy: { createdAt: 'asc' }, take: 12 }),
+      db.walkIn.findMany({ where: { tenantId, customerId, status: 'DONE', appointmentId: null, ...(exceptWalks.length ? { id: { notIn: exceptWalks } } : {}) }, select: { createdAt: true }, orderBy: { createdAt: 'asc' }, take: 12 }),
       db.appointment.findMany({ where: { tenantId, customerId, status: { in: LIVE }, newOffer: { not: null }, ...(except ? { id: { not: except } } : {}) }, select: { newOffer: true }, take: 12 }),
     ]);
     const seen = [...appts.map((a: any) => ({ at: new Date(a.startTime), cents: Number(a.priceCents) as number | null })), ...walks.map((w: any) => ({ at: new Date(w.createdAt), cents: null as number | null }))].sort((a, b) => a.at.getTime() - b.at.getTime());
@@ -52,8 +56,8 @@ export async function standingOf(prisma: unknown, tenantId: string, o: NewOffers
   } catch { return NOBODY; }
 }
 /** For the client's account and the letters: one person, all their profiles at this salon. */
-export async function standingById(prisma: unknown, tenantId: string, o: NewOffers, customerId: string, now: Date, tz: string | null, except?: string | null): Promise<Standing> {
-  const ids = (await samePersonOf(prisma as never, tenantId, customerId).catch(() => null))?.ids; return standingOf(prisma, tenantId, o, { ids: ids?.length ? ids : [customerId] }, now, tz, except);
+export async function standingById(prisma: unknown, tenantId: string, o: NewOffers, customerId: string, now: Date, tz: string | null, except?: string | null, exceptWalks: string[] = []): Promise<Standing> {
+  const ids = (await samePersonOf(prisma as never, tenantId, customerId).catch(() => null))?.ids; return standingOf(prisma, tenantId, o, { ids: ids?.length ? ids : [customerId] }, now, tz, except, exceptWalks);
 }
 
 /**
@@ -103,9 +107,36 @@ export async function triedBefore(prisma: unknown, tenantId: string, o: NewOffer
   return (await (prisma as any).appointment.count({ where: { tenantId, serviceId, status: { notIn: ['CANCELLED', 'REJECTED'] }, customer: { OR: or } } })) > 0;
 }
 /** At the till: what is still owed to a client whose visit was not booked with an offer (a walk-in, mostly). */
-export async function offerAtTill(prisma: unknown, tenantId: string, customerId: string, appointmentId: string | null, now: Date): Promise<Gain | null> {
+export async function offerAtTill(prisma: unknown, tenantId: string, customerId: string, appointmentId: string | null, now: Date, exceptWalks: string[] = []): Promise<Gain | null> {
   const db = prisma as any;
   const [o, t, own, booked] = await Promise.all([loadOffers(db, tenantId), db.tenant.findUnique({ where: { id: tenantId }, select: { timezone: true } }), db.customer.findFirst({ where: { id: customerId, tenantId }, select: { id: true } }), appointmentId ? db.appointment.findFirst({ where: { id: appointmentId, tenantId }, select: { newOffer: true } }) : null]);
   if (!own || !o.gain.each || booked?.newOffer) return null;
-  return (await standingById(db, tenantId, o, customerId, now, t?.timezone ?? null, appointmentId)).gain;
+  return (await standingById(db, tenantId, o, customerId, now, t?.timezone ?? null, appointmentId, exceptWalks)).gain;
+}
+
+/**
+ * rt754 — a NEW client who walked in: what they get today, by the same rules as a booking made at the desk. Asked when the
+ * ticket is opened (a note for the technician) and again at the till with what was really done. `extra` = what is still to
+ * come off the bill at `net`, because one offer replaces the percent already in the prices. Null = nothing to give: not on
+ * file, been here before, booked with an offer, or the salon does not run it.
+ */
+export interface DeskOffer { taken: Taken; extra: number; trade: BeautyKey }
+export async function deskOffer(prisma: unknown, tenantId: string, x: { customerId: string | null | undefined; serviceIds: string[]; net: number; party?: number; walkIns?: string[] }, now: Date): Promise<DeskOffer | null> {
+  const db = prisma as any; const asked = x.serviceIds.filter(Boolean).slice(0, 60); const ids = [...new Set(asked)].slice(0, 30); if (!x.customerId || !ids.length) return null;
+  try {
+    const [o, t, own, fvRow, services] = await Promise.all([
+      loadOffers(db, tenantId), db.tenant.findUnique({ where: { id: tenantId }, select: { timezone: true } }), db.customer.findFirst({ where: { id: x.customerId, tenantId }, select: { id: true } }),
+      db.setting.findUnique({ where: { tenantId_key: { tenantId, key: 'first_visit_discount' } }, select: { value: true } }), db.service.findMany({ where: { tenantId, id: { in: ids } }, select: { id: true, name: true, priceCents: true, categoryId: true, category: { select: { name: true } } } }),
+    ]);
+    if (!own || !services.length) return null; const tz = t?.timezone ?? null; const fv = fvRow?.value;
+    const offGift = fv?.enabled && String(fv.gift ?? '').trim() && appliesOn(fv, 'walkin') && (!hasPromoWindow(fv) || inPromoWindow(fv, salonYmd(now, tz))) ? String(fv.gift).trim() : '';
+    if (!offersOn(o) && !offGift) return null;
+    const who = await standingById(db, tenantId, o, x.customerId, now, tz, null, x.walkIns ?? []); if (!who.isNew) return null;
+    const promos = await loadPromos(db, tenantId).catch(() => null); const live = promos?.runs.some((r: any) => r.status === 'running' && r.kind === 'gift');
+    const eventGift = live ? giftFor(promos!, await salonDay(db, tenantId, now), services.map((s: any) => s.categoryId))?.gift ?? '' : '';
+    const list = services.reduce((a: number, s: any) => a + (Number(s.priceCents) || 0) * Math.max(1, asked.filter((id) => id === s.id).length), 0); const net = Math.max(0, x.net); const ticket = Math.max(list, net); const pctCents = ticket - net;
+    const taken = takeOffer(o, { isNew: true, gainLeft: 0, sameDay: true, lead: null, party: x.party ?? 1, ticket, ...visitOf(services.map((s: any) => ({ name: s.name, cat: s.category?.name ?? null })), o), busy: await busyToday(db, tenantId, now, tz), pctCents, offGift, eventGift });
+    if (!taken.take && !taken.others.length) return null;
+    return { taken, extra: taken.take && taken.dropPct ? Math.min(net, Math.max(0, taken.take.cents - pctCents)) : 0, trade: o.trade };
+  } catch { return null; }
 }

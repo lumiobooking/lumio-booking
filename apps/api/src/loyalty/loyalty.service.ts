@@ -10,6 +10,8 @@ import { bookedAhead, cleanPerks, NEARBY_PERKS_KEY } from '../settings/nearby-pe
 // earn/redeem inside their own transaction.
 type Db = Prisma.TransactionClient;
 
+const isNeighbor = async (db: any, tenantId: string, id: string): Promise<boolean> => !!(await db.customer.findFirst({ where: { id, tenantId }, select: { neighborAt: true } }))?.neighborAt; // eslint-disable-line @typescript-eslint/no-explicit-any
+
 @Injectable()
 export class LoyaltyService {
   constructor(
@@ -104,7 +106,17 @@ export class LoyaltyService {
     if (!s.enabled || per <= 0) return 0;
     const done = await db.loyaltyTransaction.findMany({ where: { tenantId, refId: appointmentId, refType: { in: ['visit', 'visit-reversal'] } }, select: { points: true } });
     if (done.reduce((a, t) => a + t.points, 0) > 0) return 0;
-    return this.credit(db, tenantId, customerId, per, 'Visit', 'visit', appointmentId);
+    return this.credit(db, tenantId, customerId, (await this.twice(tenantId)) && (await isNeighbor(db, tenantId, customerId)) ? per * 2 : per, 'Visit', 'visit', appointmentId);
+  }
+
+  private async twice(tenantId: string): Promise<boolean> { return Promise.resolve(this.settings.getNearbyPerks?.(tenantId)).then((p) => p?.hood.double === true).catch(() => false); }
+  /**
+   * rt754: a walk-in whose money was taken on another till: the same points a booking gets when it is closed that way,
+   * once per ticket. Rung up here after all, the sale's own points take their place (see pos).
+   */
+  async creditElsewhere(db: Db, tenantId: string, customerId: string | null | undefined, walkInId: string, cents: number): Promise<number> {
+    if (!customerId || (await db.loyaltyTransaction.findMany({ where: { tenantId, refId: walkInId, refType: { in: ['walk_in', 'visit'] } }, select: { points: true }, take: 1 })).length) return 0;
+    return await this.creditVisit(db, tenantId, customerId, walkInId) + await this.award(db, tenantId, customerId, Math.max(0, cents), 'walk_in', walkInId);
   }
 
   /** rt727, rt728: what a finished visit earns besides its price. Every caller that completes a visit uses this one. */

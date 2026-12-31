@@ -5,6 +5,7 @@ import type { CSSProperties, ReactNode } from 'react';
 import { fmtInTz } from '../lib/datetime';
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { NeighborLine } from './NeighborLine';
 import { apiFetch } from '../lib/api';
 import { srcMetaOf } from '../lib/booking-sources';
 import { useIsMobile } from '../lib/responsive';
@@ -125,6 +126,7 @@ export function BookingDetailSheet({ token, apptId, onClose, lang, L }: { token?
               </Row>
               {d.customer?.phone && <Row label={L('Điện thoại', 'Phone')}><a href={`tel:${d.customer.phone}`} style={{ color: 'var(--c818cf8)', textDecoration: 'none' }}>{d.customer.phone}</a></Row>}
               {d.customer?.email && <Row label="Email"><a href={`mailto:${d.customer.email}`} style={{ color: 'var(--c818cf8)', textDecoration: 'none' }}>{d.customer.email}</a></Row>}
+              {d.customer?.id && <NeighborLine token={token ?? null} customerId={d.customer.id} vi={L('vi', 'en') === 'vi'} />}
               {d.notes && <Row label={L('Ghi chú', 'Notes')}><span style={{ whiteSpace: 'pre-wrap' }}>{d.notes}</span></Row>}
             </div>
 

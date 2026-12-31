@@ -12,6 +12,7 @@ import { useIsMobile } from '../../../lib/responsive';
 import { payLabel, tillMethodsFrom, type PayMethod } from '../../../lib/payment-methods';
 import { SalonShell } from '../../../components/SalonShell';
 import { useAuth, useCan } from '../../../lib/auth';
+import { NeighborLine } from '../../../components/NeighborLine';
 import { apiFetch, ApiError } from '../../../lib/api';
 import { useLiveTopics } from '../../../lib/useLiveEvents';
 import { cacheCatalog, readCachedCatalog, genClientRef, queueOrder, queueCount, syncQueue, setOfflineScope } from '../../../lib/offlinePos';
@@ -344,12 +345,17 @@ function Register() {
   const [customerPoints, setCustomerPoints] = useState(0);
   // rt729: money off a client is still owed from their first visit (a walk-in; a booking has it in its price already)
   const [owed, setOwed] = useState<{ cents: number; left: number; min: number } | null>(null);
+  // rt754: a new client who walked in, by what is on the bill now; `extra`: what is still to come off it
+  const [fresh, setFresh] = useState<{ cents: number; gift: string; said: string; others: string[] } | null>(null);
+  const svcOnBill = cart.filter((l) => l.kind === 'SERVICE' && l.refId); const svcKey = svcOnBill.flatMap((l) => Array.from({ length: Math.min(10, Math.max(1, l.quantity)) }, () => l.refId)).join(','); const svcNet = svcOnBill.reduce((s, l) => s + l.unitPriceCents * l.quantity, 0);
   useEffect(() => {
-    setOwed(null); if (!token || !customerId || groupId) return; let alive = true;
-    apiFetch<{ offer: { cents: number; left: number; min: number } | null }>(`/pos/client-offer?customerId=${encodeURIComponent(customerId)}${appointmentId ? `&appointmentId=${encodeURIComponent(appointmentId)}` : ''}`, { token })
-      .then((r) => { if (alive) setOwed(r?.offer ?? null); }).catch(() => undefined);
-    return () => { alive = false; };
-  }, [token, customerId, appointmentId, groupId]);
+    setOwed(null); setFresh(null); if (!token || !customerId || groupId) return; let alive = true;
+    const q = new URLSearchParams({ customerId, ...(appointmentId ? { appointmentId } : {}), ...(walkInId ? { walkInId } : {}), ...(svcKey && walkInIds.length < 2 ? { services: svcKey, net: String(svcNet) } : {}) });
+    // the bill is still being typed: ask once it has stood still for a moment
+    const wait = setTimeout(() => { apiFetch<{ offer: { cents: number; left: number; min: number } | null; fresh?: { cents: number; gift: string; said: string; others: string[] } | null }>(`/pos/client-offer?${q}`, { token })
+      .then((r) => { if (alive) { setOwed(r?.offer ?? null); setFresh(r?.fresh ?? null); } }).catch(() => undefined); }, 400);
+    return () => { alive = false; clearTimeout(wait); };
+  }, [token, customerId, appointmentId, walkInId, groupId, svcKey, svcNet, walkInIds.length]);
   const [redeemInput, setRedeemInput] = useState('');
   // Per-device: route receipts to the reception printer (via the print agent).
   const [printToReception, setPrintToReception] = useState<boolean>(() => {
@@ -2091,6 +2097,7 @@ function Register() {
           onClear={() => { setCustomerId(null); setCustomerLabel(null); setCustomerPoints(0); setRedeemInput(''); }}
         />
       )}
+      <NeighborLine token={token} customerId={customerId} vi={lang === 'vi'} />
     </div>
   );
 
@@ -2222,6 +2229,11 @@ function Register() {
     <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '8px 12px', borderRadius: 10, background: 'var(--c1e293b)', fontSize: 14, lineHeight: 1.4 }}>
       <span style={{ flex: 1, minWidth: 0 }}>{L(`Khách còn ưu đãi bớt ${fmt(owed.cents)}, ${owed.left} lần`, `This client has ${fmt(owed.cents)} off, ${owed.left} left`)}</span>
       {canDiscount && <button type="button" onClick={() => { setDiscountMode('AMOUNT'); setOrderDiscount(String(fromMinorUnits(owed.cents, currency))); }} style={smallBtn}>{L('Áp dụng', 'Apply')}</button>}
+    </div>
+  ) : fresh && !orderDiscount && !promo && (fresh.cents > 0 || fresh.gift || fresh.others.length > 0) ? (
+    <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '8px 12px', borderRadius: 10, background: 'var(--c1e293b)', fontSize: 14, lineHeight: 1.4 }}>
+      <span style={{ flex: 1, minWidth: 0 }}><b style={{ fontWeight: 600 }}>{L('Khách mới: ', 'New client: ')}</b>{fresh.cents > 0 ? L(`bớt ${fmt(fresh.cents)}${fresh.said ? ` (${fresh.said})` : ''}`, `${fmt(fresh.cents)} off`) : fresh.gift || L('giữ mức giảm đã tính', 'the discount already in the price')}{fresh.others.length > 0 && <span style={{ display: 'block', fontSize: 13, color: 'var(--c94a3b8)' }}>{L('Hoặc đổi sang: ', 'Or instead: ')}{fresh.others.join(' / ')}</span>}</span>
+      {fresh.cents > 0 && canDiscount && <button type="button" onClick={() => { setDiscountMode('AMOUNT'); setOrderDiscount(String(fromMinorUnits(fresh.cents, currency))); }} style={smallBtn}>{L('Áp dụng', 'Apply')}</button>}
     </div>
   ) : null;
 

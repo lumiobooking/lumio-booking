@@ -5,6 +5,10 @@ import { queueEstimates } from './wait-estimate';
 import { dayReview, type ClosedUnpaid, type Override, type ReviewTicket } from './day-review';
 import { NotificationsService } from '../notifications/notifications.service';
 import { DESK_POLICY_KEY, NO_SERVICE_ERROR, OVERRIDE_REASON_ERROR, PAY_WARNED_KEY, cleanDeskPolicy, cleanOverrideReason, hasService, newlyUnpaidTooLong, payNudgeAlert, suggestFor, type DeskPolicy, type NamedTicket as PayTicket } from './desk-policy';
+import { LoyaltyService } from '../loyalty/loyalty.service';
+import { deskOffer } from '../promotions/new-offer-read';
+import { NOTE_MARK, walkInNote } from '../settings/new-client-offers';
+import { formatMoneyShort } from '../common/money';
 import { cleanCloseReason, frequentServices, nextBookingByStaff, todayTotals, turnOrder } from './desk-board';
 import { AppointmentStatus, OrderStatus, Prisma, UserRole, WalkInStatus } from '@prisma/client';
 import { randomUUID } from 'crypto';
@@ -104,7 +108,24 @@ export class WalkinsService {
     @Optional() private readonly push?: PushService,
     @Optional() private readonly audit?: AuditService,
     @Optional() private readonly notifications?: NotificationsService,
+    @Optional() private readonly loyalty?: LoyaltyService,
   ) {}
+
+  /**
+   * rt754: a new client who walked in gets the offer a new client who booked gets: written on the ticket, for the technician
+   * and the desk. Called by the desk and by the check-in tablet. Best effort: it never holds up a ticket.
+   */
+  async noteNewClient(tenantId: string, walkInId: string): Promise<void> {
+    try {
+      const w = await this.prisma.walkIn.findFirst({ where: { id: walkInId, tenantId }, select: { customerId: true, appointmentId: true, note: true, items: true, partySize: true, groupId: true } as never }) as unknown as { customerId: string | null; appointmentId: string | null; note: string | null; items: unknown; partySize: number; groupId: string | null } | null;
+      if (!w?.customerId || w.appointmentId || String(w.note ?? '').includes(NOTE_MARK)) return;
+      const items = (Array.isArray(w.items) ? w.items : []) as { serviceId?: string; priceCents?: number }[];
+      const f = await deskOffer(this.prisma, tenantId, { customerId: w.customerId, serviceIds: items.map((i) => String(i.serviceId ?? '')), net: items.reduce((a, i) => a + (Number(i.priceCents) || 0), 0), party: w.groupId ? w.partySize : 1, walkIns: [walkInId] }, new Date());
+      if (!f) return; const currency = (await Promise.resolve(this.settings.getBookingRules?.(tenantId)).catch(() => null))?.currency ?? 'USD';
+      const note = walkInNote(f.taken, (c) => formatMoneyShort(c, currency), f.trade); if (!note) return;
+      await this.prisma.walkIn.updateMany({ where: { id: walkInId, tenantId }, data: { note: [w.note, note].filter(Boolean).join(' · ').slice(0, 600) } });
+    } catch { /* the ticket stands without it */ }
+  }
 
   /** The salon's turn rules (turn-rules.ts); the defaults are the floor's old behaviour. */
   async turnRules(tenantId: string): Promise<TurnRules> {
@@ -688,6 +709,7 @@ export class WalkinsService {
     }
     // Friends who booked with her are the rest of her booking's group.
     if (bookedAs && guestIds.length) await linkPartyToGroup(this.prisma as never, tenantId, bookedAs, guestIds).catch(() => []);
+    if (!bookedAs) await this.noteNewClient(tenantId, created.id);
     // Never ahead of anybody already waiting: the dispatcher serves the queue
     // in arrival order, so a newcomer only starts when nobody is before them
     // (or the technician they asked for is free).
@@ -1697,6 +1719,7 @@ export class WalkinsService {
       }
       await this.writeItems({ ...t, tenantId: fresh.tenantId }, items, extra);
     });
+    await this.noteNewClient(w.tenantId, w.id); // rt754: the first ticket may have been opened with no service on it
     await this.settle(w.tenantId);
     return this.row(w.tenantId, w.id);
   }
@@ -2543,6 +2566,8 @@ export class WalkinsService {
       data: { status: WalkInStatus.DONE, awaitingPayment: false, ...(w.doneAt ? {} : { doneAt: new Date() }) },
     });
     await this.audit?.log({ tenantId: w.tenantId, userId: user.userId, action: 'walkin.closed_unpaid', resourceType: 'walk_in', resourceId: w.id, metadata: { reason: why, note: String(note ?? '').slice(0, 200) || null } });
+    // rt754: paid on the salon's other till: the client's points are given all the same
+    if (why === 'paid_elsewhere' && w.customerId && !w.appointmentId) await Promise.resolve(this.loyalty?.creditElsewhere(this.prisma, w.tenantId, w.customerId, w.id, ((Array.isArray(w.items) ? w.items : []) as { priceCents?: number }[]).reduce((a, i) => a + (Number(i?.priceCents) || 0), 0))).catch(() => 0);
     await this.settle(w.tenantId);
     return this.row(w.tenantId, w.id);
   }

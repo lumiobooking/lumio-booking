@@ -15,7 +15,7 @@ export interface CardVisit extends Visit { withMe: boolean }
 
 export interface ClientCardInput {
   industry: string;
-  customer: { firstName: string; lastName: string | null; notes: string | null; industryFields: unknown; loyaltyPoints: number; birthDate: Date | null; createdAt: Date; importedVisits?: number; lastVisitAt?: Date | null } | null;
+  customer: { firstName: string; lastName: string | null; notes: string | null; industryFields: unknown; loyaltyPoints: number; birthDate: Date | null; createdAt: Date; importedVisits?: number; lastVisitAt?: Date | null; neighborAt?: Date | null } | null;
   visits: CardVisit[];
   tz?: string | null;
   now?: Date;
@@ -24,6 +24,8 @@ export interface ClientCardInput {
 export interface ClientCard {
   name: string;
   firstVisit: boolean;
+  /** rt754: a client who lives or works near the salon */
+  neighbor: boolean;
   visits: number;
   withMe: number;
   lastVisit: Date | null;
@@ -90,6 +92,7 @@ export function buildClientCard(input: ClientCardInput): ClientCard | null {
     preferredStaff: profile.preferredStaff,
     recent: visits.slice(0, 5).map((v) => ({ at: v.at, services: v.services, staff: v.staff, withMe: v.withMe })),
     points: c.loyaltyPoints ?? 0,
+    neighbor: !!c.neighborAt,
     birthdaySoon: d2b != null && d2b <= 14,
     pastVisits,
   };

@@ -39,7 +39,7 @@ interface Booking {
   preferredStaff?: { id: string; firstName: string; lastName: string | null } | null;
   addons?: Addon[];
   payments?: { status: string; amountCents: number }[];
-  customer: { id: string; firstName: string; lastName: string | null; email: string | null; phone: string | null } | null;
+  customer: { id: string; firstName: string; lastName: string | null; email: string | null; phone: string | null; neighborAt?: string | null } | null;
   service: { id: string; name: string; durationMinutes: number } | null;
   assignedStaff: { id: string; firstName: string; lastName: string | null } | null;
 }
@@ -100,6 +100,7 @@ function faceOf(b: Booking, s: number, e: number, vi: boolean, t: (k: string) =>
     paid: paid > 0,
     paidTitle: paid > 0 ? `${paid >= b.priceCents && b.priceCents > 0 ? t('cal.paidFull') : t('cal.deposit')} · ${formatPrice(paid, b.currency)}` : undefined,
     cancelled: isGone(b.status),
+    near: b.customer?.neighborAt ? (vi ? 'Khách khu vực' : 'Neighbor') : null,
     party: party ? { tag: partyTag(party, vi), role: partyRole(party, vi) } : null,
     pick: { view, label: staffPickDesk(view, vi, b.assignedStaff?.firstName ?? '', b.preferredStaff?.firstName) },
   };

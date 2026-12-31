@@ -15,7 +15,7 @@ import { L, Pill } from './kit';
 import { regularLine } from '../../lib/client-card-ui';
 
 export interface ClientCardData {
-  name: string; firstVisit: boolean; visits: number; withMe: number; lastVisit: string | null; lastWithMe: string | null;
+  name: string; neighbor?: boolean; firstVisit: boolean; visits: number; withMe: number; lastVisit: string | null; lastWithMe: string | null;
   warnings: { label: { vi: string; en: string }; value: string }[];
   prefs: { label: { vi: string; en: string }; value: string }[];
   notes: string | null;
@@ -48,6 +48,7 @@ export function ClientCard({ bookingId, token, vi }: { bookingId: string; token:
       {/* who */}
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
         <Pill text={card.firstVisit ? L(vi, 'Khách mới', 'New') : L(vi, 'Khách quen', 'Regular')} tone={card.firstVisit ? 'sky' : 'good'} />
+        {card.neighbor && <Pill text={L(vi, 'Khách khu vực', 'Neighbor')} tone="info" />}
         {card.birthdaySoon && <Pill text={L(vi, '🎂 Sắp sinh nhật', '🎂 Birthday soon')} tone="warn" />}
         {card.points > 0 && <Pill text={L(vi, `${card.points} điểm`, `${card.points} pts`)} tone="info" />}
         <span style={{ fontSize: 13, color: 'var(--c94a3b8)' }}>{regularLine(card, vi, day)}</span>

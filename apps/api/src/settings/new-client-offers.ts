@@ -179,6 +179,12 @@ export function offerNote(t: Taken, money: (c: number) => string, trade: BeautyK
   if (x) return `${NOTE_MARK}: ${x.cents > 0 ? `bớt ${money(x.cents)} (${nameVi(x.key, trade)}), đã trừ vào giá` : x.gift}${or}. Mỗi lần đến một ưu đãi`;
   return t.others.length ? `${NOTE_MARK}: khách chọn một, giữ mức giảm đã tính${or}` : null;
 }
+/** rt754: the same on a walk-in's ticket, where the money comes off at the till and not from the price. */
+export function walkInNote(t: Taken, money: (c: number) => string, trade: BeautyKey = 'NAIL'): string | null {
+  return offerNote(t, money, trade)?.replace(', đã trừ vào giá', t.take?.key === 'trio' ? ' mỗi người, quầy trừ ở mục Giảm giá khi tính tiền' : ', quầy bấm áp dụng khi tính tiền') ?? null;
+}
+/** The offer in a few words, for the till. */
+export const offerSaid = (t: Taken, trade: BeautyKey = 'NAIL'): string => (t.take ? (t.take.cents > 0 ? nameVi(t.take.key, trade) : t.take.gift) : '');
 /** A visit moved by the client to another day loses what was only for today: the note and the amount. */
 export function withoutToday(notes: string | null, tag: unknown): { cents: number; notes: string | null } | null {
   const t = readTag(tag); if (!t || !TODAY_ONLY.includes(splitKey(t.key).base)) return null;

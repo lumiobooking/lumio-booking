@@ -36,6 +36,8 @@ export interface CardFace {
   cancelled?: boolean;
   /** rt355: a party booked together — "Nhóm 1/3" and "người đặt" / "đi cùng Ngọc Anh". */
   party?: { tag: string; role: string } | null;
+  /** rt754: "Khách khu vực", the words for it; null = not one */
+  near?: string | null;
   /** rt355: who picked the technician — the customer (pin) or the salon (arrows). */
   pick?: { view: 'chosen' | 'changed' | 'shop' | 'pending'; label: string } | null;
 }
@@ -43,10 +45,15 @@ export interface CardFace {
 /** "Nhóm 1/3" pill + who-picked mark, right after the name on every card size. */
 function Marks({ f, look }: { f: CardFace; look: CardLook }) {
   const pick = f.pick && f.pick.view !== 'pending' ? f.pick : null;
-  if (!f.party && !pick) return null;
+  if (!f.party && !pick && !f.near) return null;
   const tone = look.solid ? look.main : pick?.view === 'shop' ? 'var(--ink-warn)' : 'var(--c60a5fa)';
   return (
     <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, flexShrink: 0 }}>
+      {f.near ? (
+        <span title={f.near} aria-label={f.near} role="img" style={{ display: 'inline-flex', color: look.solid ? look.main : 'var(--ink-good)' }}>
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 11 12 4l9 7M6 9.5V20h12V9.5M10 20v-5h4v5" /></svg>
+        </span>
+      ) : null}
       {f.party ? (
         <span title={`${f.party.tag} · ${f.party.role}`} style={{ height: 16, padding: '0 6px', borderRadius: 999, fontSize: 11, fontWeight: 700, lineHeight: '16px', whiteSpace: 'nowrap', background: look.solid ? 'rgba(255,255,255,0.25)' : '#6d28d9', color: '#ffffff' }}>{f.party.tag}</span>
       ) : null}

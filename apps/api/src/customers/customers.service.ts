@@ -1,4 +1,5 @@
 import { mergedContacts, nameKey } from './contact-keys';
+import { neighborOf, setNeighbor } from './neighbors';
 import { profileFrom } from '../common/customer-profile';
 import { cleanIndustryFields, fieldsFor } from '../common/industry-fields';
 import { dueFollowUps, todayIn, type LeadRow } from './follow-ups';
@@ -716,7 +717,8 @@ export class CustomersService {
     if (dto.pastSpentCents !== undefined) data.importedSpentCents = Math.max(0, Math.round(Number(dto.pastSpentCents) || 0));
     if (dto.pastVisits !== undefined) data.importedVisits = Math.max(0, Math.round(Number(dto.pastVisits) || 0));
     if ('lastVisitAt' in dto) { const v = dto.lastVisitAt ? new Date(dto.lastVisitAt) : null; data.lastVisitAt = v && !isNaN(v.getTime()) ? v : null; }
-    if (dto.neighbor !== undefined) { data.neighborAt = dto.neighbor ? new Date() : null; if (!dto.neighbor) data.neighborZip = null; }
+    // rt754: every profile of this person, as when they join themselves
+    if (dto.neighbor !== undefined) await setNeighbor(this.prisma, tenantId, id, dto.neighbor === true);
     // The line-of-business record: only THIS salon's industry's own fields.
     if (dto.industryFields !== undefined) {
       data.industryFields = cleanIndustryFields(await this.industryOf(tenantId), dto.industryFields, existing.industryFields);
@@ -729,8 +731,20 @@ export class CustomersService {
       if ((e as { code?: string })?.code === 'P2002') throw new BadRequestException('Email này đã thuộc một khách khác của tiệm.');
       throw e;
     }
-    await this.audit.log({ tenantId, userId: user.userId, action: 'customer.updated', resourceType: 'customer', resourceId: id, metadata: { fields: Object.keys(data) } });
+    await this.audit.log({ tenantId, userId: user.userId, action: 'customer.updated', resourceType: 'customer', resourceId: id, metadata: { fields: [...Object.keys(data), ...(dto.neighbor !== undefined ? ['neighbor'] : [])] } });
     return this.getById(user, id);
+  }
+
+  /** rt754: is this client a neighbour, asked from the booking or the till. */
+  async neighbor(user: AuthenticatedUser, id: string) {
+    return { neighbor: await neighborOf(this.prisma, this.tenantId(user), id) };
+  }
+  async setNeighbor(user: AuthenticatedUser, id: string, on: unknown) {
+    const tenantId = this.tenantId(user); if (typeof on !== 'boolean') throw new BadRequestException('Cần member: true/false');
+    if (!(await neighborOf(this.prisma, tenantId, id))) throw new BadRequestException('Tiệm chưa bật thành viên khu vực, hoặc không tìm thấy khách.');
+    await setNeighbor(this.prisma, tenantId, id, on);
+    await this.audit.log({ tenantId, userId: user.userId, action: on ? 'customer.neighbor_added' : 'customer.neighbor_removed', resourceType: 'customer', resourceId: id });
+    return this.neighbor(user, id);
   }
 
   /**

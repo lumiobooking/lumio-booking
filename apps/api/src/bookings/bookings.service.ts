@@ -3253,7 +3253,8 @@ export class BookingsService {
     }
     return this.prisma.appointment.findMany({
       where,
-      include: BOOKING_INCLUDE,
+      // rt754: the calendar marks a "khách khu vực"
+      include: { ...BOOKING_INCLUDE, customer: { select: { ...BOOKING_INCLUDE.customer.select, neighborAt: true } as never } } as typeof BOOKING_INCLUDE,
       orderBy: { startTime: 'asc' },
     });
   }
@@ -4625,7 +4626,7 @@ export class BookingsService {
         where: { id: appt.customerId, tenantId },
         select: {
           firstName: true, lastName: true, notes: true, loyaltyPoints: true, birthDate: true, createdAt: true,
-          industryFields: true, importedVisits: true, lastVisitAt: true,
+          industryFields: true, importedVisits: true, lastVisitAt: true, neighborAt: true,
           appointments: {
             where: { status: AppointmentStatus.COMPLETED, id: { not: id } },
             select: { startTime: true, assignedStaffId: true, service: { select: { name: true } }, assignedStaff: { select: { firstName: true } } },
@@ -4634,7 +4635,7 @@ export class BookingsService {
         } as never,
       }) as unknown as Promise<{
         firstName: string; lastName: string | null; notes: string | null; loyaltyPoints: number; birthDate: Date | null; createdAt: Date;
-        industryFields?: unknown; importedVisits?: number; lastVisitAt?: Date | null;
+        industryFields?: unknown; importedVisits?: number; lastVisitAt?: Date | null; neighborAt?: Date | null;
         appointments: { startTime: Date; assignedStaffId: string | null; service: { name: string } | null; assignedStaff: { firstName: string } | null }[];
       } | null>,
       this.prisma.tenant.findUnique({ where: { id: tenantId }, select: { timezone: true } }).catch(() => null),

@@ -429,6 +429,7 @@ export class DisplayService {
     }
     // The friends she booked with are the rest of her booking's group.
     if (bookedAs && guestIds.length) await linkPartyToGroup(this.prisma as never, tenantId, bookedAs, guestIds).catch(() => []);
+    if (!bookedAs && typeof this.walkins?.noteNewClient === 'function') await this.walkins.noteNewClient(tenantId, walkIn.id);
     // Straight onto the "up next" technician — the owner asked that a phone
     // check-in not sit as a WAITING card until somebody presses "Giao". Each
     // person of a party gets their own; whoever cannot be seated simply waits.

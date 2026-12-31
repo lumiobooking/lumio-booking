@@ -1,4 +1,5 @@
-import { offerAtTill } from '../promotions/new-offer-read';
+import { offerSaid } from '../settings/new-client-offers';
+import { deskOffer, offerAtTill } from '../promotions/new-offer-read';
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { restoreForRef } from '../supplies/stock-links';
 import { orderTax } from './order-tax';
@@ -65,10 +66,16 @@ export class PosService {
   ) {}
 
   /** rt729: this salon's client only (promotions/new-offer-read.ts); null = nothing to give. */
-  async clientOffer(user: AuthenticatedUser, customerId: string, appointmentId: string) {
-    if (!customerId) return { offer: null };
-    const g = await offerAtTill(this.prisma, this.tenantId(user), customerId, appointmentId || null, new Date()).catch(() => null);
-    return { offer: g ? { cents: g.each, left: g.left, min: g.min, until: g.until } : null };
+  async clientOffer(user: AuthenticatedUser, customerId: string, appointmentId: string, x: { walkInId?: string; services?: string; net?: string } = {}) {
+    if (!customerId) return { offer: null, fresh: null };
+    const tenantId = this.tenantId(user); const walkIns = x.walkInId ? [x.walkInId] : [];
+    const g = await offerAtTill(this.prisma, tenantId, customerId, appointmentId || null, new Date(), walkIns).catch(() => null);
+    // rt754: a new client who walked in. A booked visit was offered its own when it was booked.
+    const f = appointmentId || g ? null : await deskOffer(this.prisma, tenantId, { customerId, serviceIds: String(x.services ?? '').split(','), net: Math.round(Number(x.net) || 0), walkIns }, new Date());
+    return {
+      offer: g ? { cents: g.each, left: g.left, min: g.min, until: g.until } : null,
+      fresh: f ? { cents: f.extra, gift: f.taken.take?.gift ?? '', said: offerSaid(f.taken, f.trade), others: f.taken.others } : null,
+    };
   }
 
   private tenantId(user: AuthenticatedUser): string {
@@ -683,6 +690,8 @@ export class PosService {
             await this.loyalty.reverseForRef(tx, tenantId, 'appointment', b.id, 'Paid at the till');
           }
         }
+        // rt754: closed as "paid elsewhere" and rung up here after all: this sale's points are the ones that count
+        if (paid) for (const id of walkInIds) await this.loyalty.reverseForRef?.(tx, tenantId, 'walk_in', id, 'Paid at the till');
         // Checking out a walk-in marks it Done (front desk doesn't need a second
         // step); a party on one bill closes every ticket it settled.
         if (walkInIds.length) {

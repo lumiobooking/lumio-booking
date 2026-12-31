@@ -41,8 +41,8 @@ export class PosController {
 
   /** rt729: what this client is still owed from their first visit, when the visit was not booked with an offer. */
   @Get('client-offer')
-  clientOffer(@CurrentUser() user: AuthenticatedUser, @Query('customerId') customerId?: string, @Query('appointmentId') appointmentId?: string) {
-    return this.pos.clientOffer(user, customerId ?? '', appointmentId ?? '');
+  clientOffer(@CurrentUser() user: AuthenticatedUser, @Query('customerId') customerId?: string, @Query('appointmentId') appointmentId?: string, @Query('walkInId') walkInId?: string, @Query('services') services?: string, @Query('net') net?: string) {
+    return this.pos.clientOffer(user, customerId ?? '', appointmentId ?? '', { walkInId, services, net });
   }
 
   // ---- Products ----

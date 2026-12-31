@@ -37,6 +37,7 @@ import type { OpenHours } from '../../../lib/cal-range';
 import { ClientFormsPanel } from '../../../components/forms/ClientFormsPanel';
 import { VisitContactEditor } from '../../../components/VisitContactEditor';
 import { madeText, NoContactLine, NoContactStrip, useMade } from '../../../components/BookingContact';
+import { NeighborLine } from '../../../components/NeighborLine';
 import { CustomerNoteBox, SwitchCustomer } from '../../../components/BookingCustomerTools';
 import { notify } from '../../../lib/feedback';
 import { pickerStaff } from '../../../lib/bookable-staff';
@@ -1075,6 +1076,7 @@ function BookingDetail({ booking: b, all, tz, onClose, onAction, onReload, onRef
           )}
         </div>
         {made?.contact === 'none' && made.remind !== false && active && !editing && !switching && <NoContactLine vi={lang === 'vi'} onAdd={() => setEditing(true)} />}
+        {!editing && !switching && <NeighborLine token={token} customerId={b.customer?.id} vi={lang === 'vi'} onChanged={onReload} />}
         {switching && token && (
           <SwitchCustomer token={token} bookingId={b.id} vi={lang === 'vi'}
             onCancel={() => setSwitching(false)}

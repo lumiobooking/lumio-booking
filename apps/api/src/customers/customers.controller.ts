@@ -133,6 +133,15 @@ export class CustomersController {
     return this.customers.maybeSame(user, id);
   }
 
+  // rt754: the desk and the till see and set a client's "khách khu vực" without the client records screen
+  @Caps('bookings', 'pos', 'customers')
+  @Get(':id/neighbor')
+  neighbor(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string) { return this.customers.neighbor(user, id); }
+
+  @Caps('bookings', 'pos', 'customers')
+  @Post(':id/neighbor')
+  setNeighbor(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string, @Body() body: { member?: unknown }) { return this.customers.setNeighbor(user, id, body?.member); }
+
   @Get(':id')
   getOne(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string) {
     return this.customers.getById(user, id);

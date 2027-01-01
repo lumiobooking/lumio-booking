@@ -1,72 +1,62 @@
 /**
- * rt759 — what has to be done for a shop, step by step, once its owner has said yes.
+ * rt760 — four things per shop, and nothing else: the programs show on the owner's link, somebody called and explained
+ * them, the owner chose and said yes (a code only they receive), they are switched on and the shop knows how to use them.
  *
- * The owner's yes (a code only they receive) opens the steps of that part; before it nothing here can be ticked.
- * An employee ticks a step and writes what was done. Three steps are not taken on anybody's word: files, posts and
- * programs are looked up in the shop's own account, and a tick is refused until they are really there.
- * Like everything here it is read from the ledger (kind 'step', 'skip'); no state is stored. Pure: no database, no clock.
+ * One and three are read from the shop's own account and the owner's own tap. Two is a call written down, which the owner
+ * can deny. Four is refused until the programs the owner chose are really on. Nobody can report "on it" without a trace.
+ * Like everything here it is read from the ledger; no state is stored. Pure: no database, no clock.
  */
-import { ITEMS, STEPS, voided, type Ev, type Item, type ShopRead, type Step } from './rollout';
+import { voided, type Ev, type ShopRead, type Step } from './rollout';
 
 export type Stage = Exclude<Step, 'done'> | 'doing' | 'finish';
 export const STAGES: readonly Stage[] = ['none', 'talk', 'wait', 'doing', 'finish'];
-/** No tick, note or call for this long while steps are open: shown to the lead. */
-export const QUIET_DAYS = 3;
-export type Proof = 'files' | 'posts' | 'programs';
-export interface StepDef { key: string; part: Item | 'end'; title: string; hint: string; href: string | null; open: string | null; proof?: Proof }
-export const STEP_LIST: readonly StepDef[] = [
-  { key: 'guide', part: 'media', title: 'Gửi link và hướng dẫn chủ tiệm gửi hình', hint: 'Gửi cho ai, qua ứng dụng nào, khách hẹn gửi khi nào.', href: '/salon/approve-posts', open: 'Lấy link của tiệm' },
-  { key: 'files', part: 'media', title: 'Nhận hình và video của tiệm', hint: 'Nhận bao nhiêu, còn thiếu loại nào.', href: '/salon/office/library', open: 'Mở kho của tiệm', proof: 'files' },
-  { key: 'sort', part: 'media', title: 'Kiểm tra hình và xếp đúng chủ đề', hint: 'Bỏ hình nào, chủ đề nào còn thiếu hình.', href: '/salon/office/library', open: 'Mở kho của tiệm' },
-  { key: 'posts', part: 'media', title: 'Lên lịch bài bằng hình của tiệm', hint: 'Lên được mấy bài, đến ngày nào.', href: '/salon/content?tab=queue', open: 'Mở lịch bài', proof: 'posts' },
-  { key: 'setup', part: 'programs', title: 'Kiểm tra giá, mức ưu đãi và điều kiện', hint: 'Đã kiểm lại với bảng giá nào, có gì cần sửa.', href: '/salon/marketing/programs', open: 'Mở trang Kéo khách' },
-  { key: 'switch', part: 'programs', title: 'Bật các chương trình khách đã chọn', hint: 'Bật những chương trình nào.', href: '/salon/marketing/programs', open: 'Mở trang Kéo khách', proof: 'programs' },
-  { key: 'teach', part: 'programs', title: 'Hướng dẫn tiệm cách áp dụng với khách', hint: 'Hướng dẫn ai, họ đã nắm chưa.', href: null, open: null },
-  { key: 'tell', part: 'programs', title: 'Lên bài giới thiệu chương trình', hint: 'Bài nào, đăng ngày nào.', href: '/salon/content?tab=queue', open: 'Mở lịch bài' },
-  { key: 'hand', part: 'end', title: 'Kiểm tra lại toàn bộ và báo chủ tiệm', hint: 'Báo cho ai, chủ tiệm nói gì.', href: null, open: null },
-];
-export const stepOf = (key: unknown): StepDef | null => STEP_LIST.find((s) => s.key === key) ?? null;
+/** No call, tick or note for this long after the owner's yes: shown to the lead. */
+export const QUIET_DAYS = 2;
+/** An owner who has not answered is reminded after this long. */
+export const REMIND_DAYS = 2;
+export const SWITCH = { key: 'switch', title: 'Bật chương trình và hướng dẫn tiệm áp dụng' } as const;
+export const stepOf = (key: unknown): typeof SWITCH | null => (key === SWITCH.key ? SWITCH : null);
 const keyOf = (e: Ev): string => String((e.data as { step?: unknown } | null)?.step ?? '');
 
-/** lock = the owner has not agreed to this part, or the step before is open */
-export type StepState = 'done' | 'next' | 'lock';
-export interface StepRead { key: string; part: Item | 'end'; state: StepState; /** since when it is reported stuck, and why */ stuck: { at: Date; by: string | null; note: string } | null; done: Ev | null; /** the last thing written on it */ note: Ev | null }
 export interface WorkRead {
-  steps: StepRead[]; skip: Item[]; media: Stage; programs: Stage; all: Stage;
-  /** steps done and steps in all, with the two that come first: the talk and the owner's yes */
-  done: number; total: number; stuck: { step: string; at: Date; by: string | null; note: string } | null;
-  /** the last time anybody at Lumio did anything for this shop */
-  last: Ev | null;
+  stage: Stage; /** the last step ticked, and who did */ done: Ev | null; stuck: { at: Date; by: string | null; note: string } | null; note: Ev | null;
+  /** somebody spoke to the owner, and the owner has not said otherwise */
+  talked: boolean; /** the last time anybody at Lumio did anything for this shop */ last: Ev | null;
 }
-
 export function readWork(events: readonly Ev[], read: ShopRead): WorkRead {
-  const list = [...events].sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
-  const skip = ITEMS.filter((i) => { const e = [...list].reverse().find((x) => x.kind === 'skip' && (x.data as { item?: unknown })?.item === i); return !read.confirmed[i] && e?.result === 'on'; });
-  const parts = ITEMS.filter((i) => !skip.includes(i)); const ticked = new Map<string, Ev>(); const stuckOn = new Map<string, Ev>(); const noted = new Map<string, Ev>();
+  const list = [...events].sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime()); const gone = voided(list); let done: Ev | null = null; let stuck: Ev | null = null; let note: Ev | null = null;
   for (const e of list) {
-    if (e.kind !== 'step') continue; const k = keyOf(e);
-    if (e.result === 'done') { ticked.set(k, e); stuckOn.delete(k); } else if (e.result === 'undo') ticked.delete(k); else if (e.result === 'stuck') stuckOn.set(k, e); else if (e.result === 'clear') stuckOn.delete(k);
-    if (e.note) noted.set(k, e);
+    if (e.kind !== 'step' || keyOf(e) !== SWITCH.key) continue;
+    if (e.result === 'done') { done = e; stuck = null; } else if (e.result === 'undo') done = null; else if (e.result === 'stuck') stuck = e;
+    if (e.note) note = e;
   }
-  const shown = STEP_LIST.filter((d) => d.part === 'end' || parts.includes(d.part as Item)); let gate = ''; const steps: StepRead[] = [];
-  for (const d of shown) {
-    const done = ticked.get(d.key) ?? null; const agreed = d.part === 'end' ? shown.every((x) => x.part === 'end' || ticked.has(x.key)) : Boolean(read.confirmed[d.part]);
-    const state: StepState = done ? 'done' : agreed && gate !== d.part ? 'next' : 'lock'; if (!done) gate = d.part; const s = state === 'done' ? null : stuckOn.get(d.key);
-    steps.push({ key: d.key, part: d.part, state, done, note: noted.get(d.key) ?? null, stuck: s ? { at: s.createdAt, by: s.byName ?? null, note: String(s.note ?? '') } : null });
-  }
-  const stage = (i: Item): Stage => { const st = read[i]; if (st !== 'done') return st; return steps.every((s) => s.part !== i || s.state === 'done') ? 'finish' : 'doing'; };
-  const end = steps.find((s) => s.key === 'hand'); const yes = parts.some((i) => read.confirmed[i]); const low = parts.map((i) => read[i]).sort((a, b) => STEPS.indexOf(a) - STEPS.indexOf(b))[0] ?? 'none';
-  const agreed = parts.length > 0 && parts.every((i) => read[i] === 'done'); const all: Stage = agreed && end?.state === 'done' ? 'finish' : yes ? 'doing' : (low as Stage);
-  const bad = steps.filter((s) => s.stuck).sort((a, b) => a.stuck!.at.getTime() - b.stuck!.at.getTime())[0]; const gone = voided(list);
-  const talked = yes || list.some((e) => e.kind === 'contact' && e.result === 'talk' && !gone.has(e.id));
+  const yes = Boolean(read.confirmed.programs); const talked = yes || list.some((e) => e.kind === 'contact' && e.result === 'talk' && !gone.has(e.id));
   return {
-    steps, skip, media: stage('media'), programs: stage('programs'), all, done: (talked ? 1 : 0) + (agreed ? 1 : 0) + steps.filter((s) => s.state === 'done').length, total: steps.length + 2,
-    stuck: bad ? { step: bad.key, at: bad.stuck!.at, by: bad.stuck!.by, note: bad.stuck!.note } : null, last: [...list].reverse().find((e) => isWork(e) && !gone.has(e.id)) ?? null,
+    stage: yes ? (done ? 'finish' : 'doing') : read.programs === 'wait' ? 'wait' : talked ? 'talk' : 'none', done: yes ? done : null, note, talked,
+    stuck: yes && !done && stuck ? { at: stuck.createdAt, by: stuck.byName ?? null, note: String(stuck.note ?? '') } : null, last: [...list].reverse().find((e) => isWork(e) && !gone.has(e.id)) ?? null,
   };
 }
 
-/** What an employee does for a shop: a call, a tick, a note on a step, a report that it is stuck. */
-export const isWork = (e: Ev): boolean => Boolean(e.userId) && (e.kind === 'contact' || (e.kind === 'step' && e.result !== 'undo' && e.result !== 'clear'));
+/** What an employee does for a shop: a call, a reminder, the last step, a note on it, a report that it is stuck. */
+export const isWork = (e: Ev): boolean => Boolean(e.userId) && (e.kind === 'contact' || e.kind === 'remind' || (e.kind === 'step' && e.result !== 'undo'));
+
+/** One shop as the day's list sees it. `today` and the dates are day keys on the team's clock. */
+export interface Due { id: string; name: string; stage: Stage; change: boolean; dueOn: string | null; /** the day of the last call, and of the last time it was handled */ calledOn: string | null; handledOn: string | null; /** the last call was not answered */ missed: boolean; waitDays: number | null }
+/**
+ * The shops one employee still has to do today: enough to reach the target, the most pressing first. An owner who answered,
+ * a promised date, a yes that is not switched on, a yes that does not come, then shops nobody has explained anything to.
+ */
+export function dueToday(shops: readonly Due[], need: number, today: string): { id: string; name: string; why: string }[] {
+  const rank = (s: Due): [number, string] | null => {
+    if (s.stage === 'finish') return null; if (s.change) return [0, 'Khách muốn chỉnh, gọi lại'];
+    if (s.handledOn === today) return s.missed ? [8, 'Lúc nãy chưa nghe máy, gọi lại'] : null;
+    if (s.stage === 'doing') return [2, 'Khách đã đồng ý, cần bật chương trình'];
+    const due = s.dueOn && (!s.calledOn || s.dueOn >= s.calledOn) ? s.dueOn : null; if (due && due > today) return null; if (due) return [1, 'Đến ngày hẹn gọi lại'];
+    if (s.stage === 'wait') return (s.waitDays ?? 0) >= REMIND_DAYS ? [3, `Khách chưa xác nhận ${s.waitDays} ngày, nhắc lại`] : null;
+    return s.stage === 'none' ? [4, s.calledOn ? 'Lần trước chưa nghe máy' : 'Chưa ai giải thích cho khách'] : [5, 'Đã nói chuyện, khách chưa quyết'];
+  };
+  return shops.flatMap((s) => { const r = rank(s); return r ? [{ id: s.id, name: s.name, why: r[1], n: r[0] }] : []; }).sort((a, b) => a.n - b.n || a.name.localeCompare(b.name)).slice(0, Math.max(0, need)).map(({ id, name, why }) => ({ id, name, why }));
+}
 
 export interface DayWork { /** shops moved forward: spoken to, or a step done */ worked: number; calls: number; steps: number; /** everything written down, each step of a shop once */ jobs: number; first: Date | null; last: Date | null }
 /** Ticking, un-ticking and ticking again is one step; a call an owner denied is no work at all. */
@@ -81,25 +71,16 @@ export function workOf(events: readonly Ev[], userId: string, from: Date, to: Da
   };
 }
 
-/** What the shop's own account shows, for the steps that are not taken on somebody's word. */
-export interface Evidence { files: number; fresh: number; posts: number; picks: number; waiting: string[] | null }
+/** What the shop's own account says about the programs its owner chose. waiting null = an older set that cannot be read. */
 export interface Seen { ok: boolean; text: string }
-export function seenOf(proof: Proof, v: Evidence): Seen {
-  if (proof === 'files') return v.files ? { ok: true, text: v.fresh ? `Kho của tiệm nhận ${v.fresh} file từ lúc khách xác nhận` : `Chưa có file mới từ lúc khách xác nhận, kho đang có ${v.files} file cũ` } : { ok: false, text: 'Kho của tiệm chưa có file nào' };
-  if (proof === 'posts') return v.posts ? { ok: true, text: `Có ${v.posts} bài sắp tới trên lịch` } : { ok: false, text: 'Lịch của tiệm chưa có bài nào sắp tới' };
-  if (!v.picks) return { ok: false, text: 'Khách chưa chọn chương trình nào' };
-  if (!v.waiting) return { ok: true, text: `Khách chọn ${v.picks} chương trình` };
-  return v.waiting.length ? { ok: false, text: `Còn ${v.waiting.length} chương trình chưa bật: ${v.waiting.slice(0, 3).join(', ')}${v.waiting.length > 3 ? '…' : ''}` } : { ok: true, text: `Cả ${v.picks} chương trình khách chọn đã sẵn sàng` };
+export function seenOf(picks: number, waiting: string[] | null): Seen {
+  if (!picks) return { ok: false, text: 'Khách chưa chọn chương trình nào trên link' };
+  if (!waiting) return { ok: true, text: `Khách chọn ${picks} phần` };
+  return waiting.length ? { ok: false, text: `Còn ${waiting.length} phần chưa bật: ${waiting.slice(0, 3).join(', ')}${waiting.length > 3 ? '…' : ''}` } : { ok: true, text: `Cả ${picks} phần khách chọn đã sẵn sàng` };
 }
-
 /** The sentence saying why this cannot be written, or null. */
-export function stepStop(work: WorkRead, key: string, act: string, note: string, seen: Seen | null): string | null {
-  const s = work.steps.find((x) => x.key === key); if (!s) return 'Bước này không áp dụng cho tiệm.';
-  if (act === 'undo') { if (s.state !== 'done') return 'Bước này chưa được đánh dấu xong.'; return work.steps.some((x, i) => i > work.steps.indexOf(s) && (x.part === s.part || x.part === 'end') && x.state === 'done') ? 'Bỏ đánh dấu bước sau trước.' : null; }
-  if (act !== 'done' && act !== 'stuck' && act !== 'note') return 'Chọn việc cần ghi.';
-  if (s.state === 'lock') return s.part === 'end' ? 'Làm xong các bước trước rồi mới bàn giao.' : 'Khách chưa xác nhận phần này, hoặc bước trước chưa xong.';
-  if (act !== 'note' && s.state === 'done') return 'Bước này đã xong rồi.';
-  if (act === 'done' && seen && !seen.ok) return `Chưa đánh dấu xong được. ${seen.text}.`;
-  if (note.length < 3 && !(act === 'done' && seen)) return act === 'stuck' ? 'Ghi rõ đang vướng gì.' : 'Ghi ngắn gọn đã làm gì.';
-  return null;
+export function stepStop(work: WorkRead, act: string, note: string, seen: Seen): string | null {
+  if (act === 'undo') return work.done ? null : 'Việc này chưa được đánh dấu xong.'; if (act !== 'done' && act !== 'stuck') return 'Chọn việc cần ghi.';
+  if (work.stage !== 'doing' && work.stage !== 'finish') return 'Khách chưa xác nhận nên chưa làm được việc này.'; if (work.done) return 'Việc này đã xong rồi.';
+  if (act === 'done' && !seen.ok) return `Chưa đánh dấu xong được. ${seen.text}.`; if (note.length < 3) return act === 'stuck' ? 'Ghi rõ đang vướng gì.' : 'Ghi đã hướng dẫn ai ở tiệm.'; return null;
 }

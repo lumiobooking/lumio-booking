@@ -15,12 +15,12 @@ export class RolloutController {
   constructor(private readonly svc: RolloutService) {}
   @Get('board') board(@CurrentUser() u: AuthenticatedUser, @Query('day') day?: string) { return this.svc.board(u, day); }
   @Get('mine') mine(@CurrentUser() u: AuthenticatedUser) { return this.svc.mine(u); }
+  @Get('today') today(@CurrentUser() u: AuthenticatedUser) { return this.svc.today(u); }
   @Post('spread') @HttpCode(200) spread(@CurrentUser() u: AuthenticatedUser, @Body() b: any) { return this.svc.spreadAll(u, b?.userIds); }
   @Post('target') @HttpCode(200) target(@CurrentUser() u: AuthenticatedUser, @Body() b: any) { return this.svc.setTarget(u, b?.target); }
   @Get('shops/:tenantId') one(@CurrentUser() u: AuthenticatedUser, @Param('tenantId') id: string) { return this.svc.one(u, id); }
   @Post('shops/:tenantId/call') @HttpCode(200) call(@CurrentUser() u: AuthenticatedUser, @Param('tenantId') id: string, @Body() b: any) { return this.svc.call(u, id, b); }
   @Post('shops/:tenantId/step') @HttpCode(200) step(@CurrentUser() u: AuthenticatedUser, @Param('tenantId') id: string, @Body() b: any) { return this.svc.step(u, id, b); }
-  @Post('shops/:tenantId/skip') @HttpCode(200) skip(@CurrentUser() u: AuthenticatedUser, @Param('tenantId') id: string, @Body() b: any) { return this.svc.skip(u, id, b); }
   @Post('shops/:tenantId/remind') @HttpCode(200) remind(@CurrentUser() u: AuthenticatedUser, @Param('tenantId') id: string) { return this.svc.remind(u, id); }
   @Post('shops/:tenantId/owner') @HttpCode(200) owner(@CurrentUser() u: AuthenticatedUser, @Param('tenantId') id: string, @Body() b: any) { return this.svc.setOwner(u, id, b); }
   @Post('shops/:tenantId/owner/decide') @HttpCode(200) decide(@CurrentUser() u: AuthenticatedUser, @Param('tenantId') id: string, @Body() b: any) { return this.svc.decideOwner(u, id, b?.ok); }

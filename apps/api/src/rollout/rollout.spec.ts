@@ -2,7 +2,7 @@ import { UserRole } from '@prisma/client';
 import { NotificationsService } from '../notifications/notifications.service';
 import { RolloutService } from './rollout.service';
 import { CODES_HOUR, cleanCall, codeText, dayOf, readShop, revOf, spread, type Ev } from './rollout';
-import { readWork, workOf } from './steps';
+import { dueToday, readWork, seenOf, workOf, type Due } from './steps';
 import { smsSegments } from '../notifications/sms-text';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -181,50 +181,50 @@ describe('rt755 the code text is Lumio\'s own', () => {
   });
 });
 
-describe('rt759 the steps after the owner\'s yes', () => {
-  const yes = (h: number, items: string[], ref = 'x') => ev('confirm', h, { refId: ref, data: { items } });
-  const tick = (h: number, step: string, x: Partial<Ev> = {}) => ev('step', h, { result: 'done', data: { step }, userId: 'u1', byName: 'Thảo', note: 'đã làm', ...x });
-  const work = (l: Ev[]) => readWork(l, readShop(l)); const state = (l: Ev[]) => Object.fromEntries(work(l).steps.map((s) => [s.key, s.state]));
-  it('nothing opens before the yes, and a yes to one part opens that part only', () => {
-    const c = talk(9); expect(new Set(Object.values(state([c])))).toEqual(new Set(['lock'])); expect(work([c]).all).toBe('wait');
-    const s = state([c, yes(8, ['media'])]); expect([s.guide, s.files, s.setup, s.hand]).toEqual(['next', 'lock', 'lock', 'lock']); expect(work([c, yes(8, ['media'])])).toMatchObject({ all: 'doing', media: 'doing', programs: 'wait', done: 1, total: 11 });
+describe('rt760 four things per shop', () => {
+  const yes = (h: number, items: string[]) => ev('confirm', h, { refId: 'x', data: { items } }); const step = (h: number, result: string, x: Partial<Ev> = {}) => ev('step', h, { result, data: { step: 'switch' }, userId: 'u1', byName: 'Thảo', note: 'Đã hướng dẫn chị Lan', ...x }); const work = (l: Ev[]) => readWork(l, readShop(l));
+  it('a shop moves only on a call, the owner\'s yes to the programs, and the switch', () => {
+    const c = talk(9); expect(work([]).stage).toBe('none'); expect(work([ev('contact', 9, { result: 'noanswer', userId: 'u1' })]).stage).toBe('none'); expect(work([talk(9, { media: 'send', programs: null })]).stage).toBe('talk'); expect(work([c]).stage).toBe('wait');
+    expect(work([c, yes(8, ['media'])]).stage).toBe('wait'); expect(work([c, yes(8, ['programs'])]).stage).toBe('doing'); expect(work([c, yes(8, ['programs']), step(7, 'done')]).stage).toBe('finish'); expect(work([c, yes(8, ['programs']), step(7, 'done'), step(6, 'undo')]).stage).toBe('doing');
+    expect(work([c, step(7, 'done')]).stage).toBe('wait'); // a tick without the owner's yes is nothing
+    expect(work([c, ev('denied', 8, { refId: c.id })]).stage).toBe('none');
   });
-  it('goes one step at a time, and the hand-over comes last', () => {
-    const l = [talk(99), yes(98, ['media', 'programs']), ...['guide', 'files', 'sort', 'posts'].map((k, i) => tick(50 - i, k))]; expect(work(l)).toMatchObject({ media: 'finish', programs: 'doing', all: 'doing', done: 6 }); expect(state(l).hand).toBe('lock');
-    l.push(...['setup', 'switch', 'teach', 'tell'].map((k, i) => tick(40 - i, k))); expect(state(l).hand).toBe('next'); l.push(tick(1, 'hand')); expect(work(l)).toMatchObject({ all: 'finish', done: 11, total: 11 });
+  it('stuck shows until it is done', () => { const l = [talk(9), yes(8, ['programs']), step(7, 'stuck', { note: 'Chưa có giá' })]; expect(work(l).stuck).toMatchObject({ note: 'Chưa có giá', by: 'Thảo' }); expect(work([...l, step(6, 'done')]).stuck).toBeNull(); });
+  it('a day: un-ticked work and denied calls do not count, ticking twice is one', () => {
+    const c = talk(9); const from = at(20); const to = new Date(Date.now() + 1000); const l = [c, yes(8, ['programs']), step(7, 'done'), step(6, 'undo')]; expect(workOf(l, 'u1', from, to)).toMatchObject({ worked: 1, calls: 1, steps: 0, jobs: 1 }); expect(workOf([...l, step(5, 'done')], 'u1', from, to)).toMatchObject({ steps: 1, jobs: 2, last: at(5) });
+    expect(workOf([c, ev('denied', 1, { refId: c.id })], 'u1', from, to)).toMatchObject({ worked: 0, jobs: 0, first: null }); expect(workOf(l, 'u2', from, to).jobs).toBe(0); expect(workOf([ev('remind', 2, { userId: 'u1' })], 'u1', from, to)).toMatchObject({ worked: 0, jobs: 1 });
   });
-  it('a part the shop does not take leaves the list, until the owner agrees to it after all', () => {
-    const off = ev('skip', 7, { result: 'on', data: { item: 'programs' }, userId: 'boss' }); const l = [talk(9), yes(8, ['media']), off]; expect(work(l)).toMatchObject({ total: 7, skip: ['programs'] }); expect(work([...l, yes(1, ['programs'])])).toMatchObject({ total: 11, skip: [] });
-    expect(work([...l, ...['guide', 'files', 'sort', 'posts', 'hand'].map((k, i) => tick(5 - i, k))]).all).toBe('finish');
-  });
-  it('stuck shows until the step is done', () => { const l = [talk(9), yes(8, ['media']), ev('step', 7, { result: 'stuck', data: { step: 'guide' }, note: 'Khách đổi số', userId: 'u1' })]; expect(work(l).stuck).toMatchObject({ step: 'guide', note: 'Khách đổi số' }); expect(work([...l, tick(6, 'guide')]).stuck).toBeNull(); });
-  it('a day: un-ticked work and denied calls do not count, ticking twice is one step', () => {
-    const c = talk(9); const from = at(20); const to = new Date(Date.now() + 1000); const l = [c, yes(8, ['media']), tick(7, 'guide'), ev('step', 6, { result: 'undo', data: { step: 'guide' }, userId: 'u1' })]; expect(workOf(l, 'u1', from, to)).toMatchObject({ worked: 1, calls: 1, steps: 0, jobs: 1 });
-    expect(workOf([...l, tick(5, 'guide')], 'u1', from, to)).toMatchObject({ steps: 1, jobs: 2, last: at(5) }); expect(workOf([c, ev('denied', 1, { refId: c.id })], 'u1', from, to)).toMatchObject({ worked: 0, jobs: 0, first: null }); expect(workOf(l, 'u2', from, to).jobs).toBe(0);
+  it('the day\'s list: the pressing ones first, no more than the target, none that is waiting or promised for later', () => {
+    const T = '2027-01-05'; const s = (id: string, x: Partial<Due>): Due => ({ id, name: id, stage: 'none', change: false, dueOn: null, calledOn: null, handledOn: null, missed: false, waitDays: null, ...x });
+    const all = [s('new', {}), s('think', { stage: 'talk', calledOn: '2027-01-02' }), s('due', { stage: 'talk', dueOn: T, calledOn: '2027-01-02' }), s('later', { stage: 'talk', dueOn: '2027-01-07', calledOn: '2027-01-02' }), s('agreed', { stage: 'doing' }), s('fresh', { stage: 'wait', waitDays: 1 }), s('slow', { stage: 'wait', waitDays: 3 }), s('runs', { stage: 'finish' }), s('said', { change: true, stage: 'talk', handledOn: T }), s('today', { handledOn: T }), s('missed', { handledOn: T, missed: true })];
+    expect(dueToday(all, 99, T).map((x) => x.id)).toEqual(['said', 'due', 'agreed', 'slow', 'new', 'think', 'missed']); expect(dueToday(all, 2, T)).toHaveLength(2); expect(dueToday(all, -1, T)).toEqual([]);
   });
 });
 
-describe('rt759 ticking a step', () => {
-  const agreed = async (w: ReturnType<typeof world>, id = 'A', u = w.u1) => { await w.svc.call(u, id, call); const v: any = await w.svc.view(w.code(id)); await w.svc.sendCode(w.code(id), { rev: v.rev }); await w.svc.confirm(w.code(id), { rev: v.rev, code: w.six() }); };
-  const did = (step: string, note = 'Đã gửi qua Zalo') => ({ step, act: 'done', note });
-  it('is refused before the owner\'s yes, without a note, and out of turn', async () => {
-    const w = world(); await w.svc.call(w.u1, 'A', call); await expect(w.svc.step(w.u1, 'A', did('guide'))).rejects.toThrow('chưa xác nhận'); await agreed(w);
-    await expect(w.svc.step(w.u1, 'A', did('guide', ''))).rejects.toThrow('đã làm gì'); await expect(w.svc.step(w.u1, 'A', did('sort'))).rejects.toThrow('bước trước'); await expect(w.svc.step(w.u1, 'A', did('setup'))).rejects.toThrow('chưa xác nhận'); await expect(w.svc.step(w.u1, 'A', { step: 'guide', act: 'stuck' })).rejects.toThrow('vướng gì'); await expect(w.svc.step(w.u1, 'A', did('nope'))).rejects.toThrow('Không tìm thấy');
-    await w.svc.step(w.u1, 'A', did('guide')); await expect(w.svc.step(w.u1, 'A', did('guide'))).rejects.toThrow('đã xong rồi');
+describe('rt760 the last of the four', () => {
+  const agreed = (w: ReturnType<typeof world>, id: string, u: string) => { const c = { id: `c${id}`, tenantId: id, kind: 'contact', result: 'talk', programs: 'run', userId: u, byName: 'x', createdAt: new Date(Date.now() - 3_600_000) }; w.rows.rolloutEvent.push(c, { id: `y${id}`, tenantId: id, kind: 'confirm', refId: c.id, data: { items: ['programs'] }, createdAt: new Date(Date.now() - 3_000_000) }); };
+  it('is refused before the owner\'s yes, and while the shop\'s own account does not show it', async () => {
+    const w = world(); await w.svc.call(w.u1, 'A', call); await expect(w.svc.step(w.u1, 'A', { act: 'done', note: 'Đã hướng dẫn' })).rejects.toThrow('chưa xác nhận'); agreed(w, 'A', 'u1');
+    await expect(w.svc.step(w.u1, 'A', { act: 'done', note: 'Đã hướng dẫn' })).rejects.toThrow('chưa chọn chương trình'); await expect(w.svc.step(w.u1, 'A', { act: 'stuck' })).rejects.toThrow('vướng gì'); await w.svc.step(w.u1, 'A', { act: 'stuck', note: 'Chưa có giá' });
+    expect(w.logs.some((l) => l.action === 'rollout.step_stuck' && l.tenantId === 'A' && l.userId === 'u1')).toBe(true); expect((await w.svc.board(w.lead)).todo.stuck).toMatchObject([{ id: 'A', note: 'Chưa có giá' }]);
   });
-  it('"the photos are in" needs photos in that shop\'s own store; another shop\'s do not count', async () => {
-    const w = world(); await agreed(w); await w.svc.step(w.u1, 'A', did('guide')); w.rows.autopilotAsset.push({ id: 'f', tenantId: 'B', status: 'ready', purgedAt: null, createdAt: new Date(Date.now() + 1000) });
-    await expect(w.svc.step(w.u1, 'A', did('files'))).rejects.toThrow('chưa có file nào'); w.rows.autopilotAsset.push({ id: 'g', tenantId: 'A', status: 'new', purgedAt: null, createdAt: new Date(Date.now() + 1000) }); await w.svc.step(w.u1, 'A', { step: 'files', act: 'done' });
-    await w.svc.step(w.u1, 'A', did('sort')); await expect(w.svc.step(w.u1, 'A', did('posts'))).rejects.toThrow('chưa có bài'); expect(w.logs.some((l) => l.action === 'rollout.step_done' && l.tenantId === 'A' && l.userId === 'u1')).toBe(true);
+  it('what counts as on', () => { expect(seenOf(0, null).ok).toBe(false); expect(seenOf(3, ['Tích điểm'])).toEqual({ ok: false, text: 'Còn 1 phần chưa bật: Tích điểm' }); expect(seenOf(3, []).ok).toBe(true); });
+  it('another team\'s shop cannot be written to, a salon login gets nothing, nobody un-ticks a colleague', async () => {
+    const w = world(); await w.svc.call(w.u2, 'B', call); agreed(w, 'B', 'u2'); await expect(w.svc.step(w.u1, 'B', { act: 'stuck', note: 'abc' })).rejects.toThrow('Không tìm thấy tiệm'); await expect(w.svc.step(w.owner, 'A', { act: 'stuck', note: 'abc' })).rejects.toThrow('đội Lumio'); await expect(w.svc.today(w.owner)).rejects.toThrow('đội Lumio');
+    w.rows.rolloutEvent.push({ id: 't', tenantId: 'B', kind: 'step', result: 'done', data: { step: 'switch' }, userId: 'u2', byName: 'Huy', createdAt: new Date() }); w.rows.rolloutShop.find((r) => r.tenantId === 'B').assigneeId = 'u1'; await expect(w.svc.step(w.u1, 'B', { act: 'undo' })).rejects.toThrow('Chỉ người đã'); await w.svc.step(w.lead, 'B', { act: 'undo' });
   });
-  it('another team\'s shop cannot be ticked or read, a salon login gets nothing, and nobody un-ticks a colleague\'s step', async () => {
-    const w = world(); await agreed(w, 'B', w.u2); await expect(w.svc.step(w.u1, 'B', did('guide'))).rejects.toThrow('Không tìm thấy tiệm'); await expect(w.svc.step(w.owner, 'A', did('guide'))).rejects.toThrow('đội Lumio'); await expect(w.svc.skip(w.u2, 'B', { item: 'programs', on: true })).rejects.toThrow('quản lý');
-    await w.svc.step(w.u2, 'B', did('guide')); w.rows.rolloutShop.find((r) => r.tenantId === 'B').assigneeId = 'u1'; await expect(w.svc.step(w.u1, 'B', { step: 'guide', act: 'undo' })).rejects.toThrow('Chỉ người đã'); await w.svc.step(w.lead, 'B', { step: 'guide', act: 'undo' }); expect((await w.svc.mine(w.u1)).log.some((e) => e.by === 'Huy')).toBe(false);
+});
+
+describe('rt760 who still has to call today', () => {
+  it('an employee gets their own shops only, a call takes one off, and the lead sees the same list', async () => {
+    const w = world(); await w.svc.mine(w.u1); expect((await w.svc.mine(w.u1)).left).toEqual([]); // nothing handed out yet
+    await w.svc.board(w.lead); await w.svc.assign(w.lead, 'A', 'u1'); await w.svc.assign(w.lead, 'V', 'u1'); await w.svc.assign(w.lead, 'B', 'u2');
+    expect((await w.svc.mine(w.u1)).left.map((x) => x.id)).toEqual(['A', 'V']); expect(await w.svc.today(w.u1)).toMatchObject({ lead: false, held: 2, left: ['Shop A', 'Shop V'] }); await w.svc.call(w.u1, 'A', call);
+    const b = await w.svc.board(w.lead); expect(b.staff.find((p) => p.id === 'u1')).toMatchObject({ left: [{ id: 'V' }], work: { worked: 1, jobs: 1 }, week: [0, 0, 0, 0, 0, 0, 1] }); expect(b.staff.find((p) => p.id === 'u2')!.left).toMatchObject([{ id: 'B' }]); expect(b.staff.some((p) => p.id === 'lead')).toBe(false); expect([b.hidden, b.stages.none]).toEqual([3, 2]);
+    expect(await w.svc.today(w.lead)).toMatchObject({ lead: true, unassigned: 0, staff: [{ name: 'Huy', worked: 0, left: 1 }, { name: 'Thảo', worked: 1, left: 1 }] }); expect((await w.svc.board(w.lead, '2026-12-01')).staff.every((p) => !p.left.length)).toBe(true);
   });
-  it('the lead sees who worked that day, seven days back, what is stuck and every line written', async () => {
-    const w = world(); await agreed(w); await w.svc.step(w.u1, 'A', did('guide')); await w.svc.step(w.u1, 'A', { step: 'files', act: 'stuck', note: 'Khách chưa rảnh' }); const b = await w.svc.board(w.lead);
-    const p = b.staff.find((x) => x.id === 'u1')!; expect(p.work).toMatchObject({ worked: 1, calls: 1, steps: 1, jobs: 3 }); expect(p.week).toEqual([0, 0, 0, 0, 0, 0, 3]); expect(b.staff.find((x) => x.id === 'u2')!.week).toEqual([0, 0, 0, 0, 0, 0, 0]); expect(b.week[6]).toBe(b.today); expect(b.staff.some((x) => x.id === 'lead')).toBe(false);
-    expect(b.todo.stuck).toMatchObject([{ id: 'A', note: 'Khách chưa rảnh' }]); expect(b.log).toHaveLength(3); expect(b.stages.all.doing).toBe(1); expect(b.shops.find((s) => s.id === 'A')).toMatchObject({ stage: 'doing', did: 2, of: 11, stuck: { note: 'Khách chưa rảnh' } });
-    await w.svc.skip(w.lead, 'A', { item: 'programs', on: true }); expect((await w.svc.board(w.lead)).shops.find((s) => s.id === 'A')!.of).toBe(7); await expect(w.svc.skip(w.lead, 'A', { item: 'media', on: true })).rejects.toThrow('đã xác nhận');
+  it('the page of a shop gives its own link, and the usual password only', async () => {
+    const w = world(); w.rows.setting.push({ tenantId: 'A', key: 'plan_link_pin', value: { salt: 's', hash: 'h' } }); const o = await w.svc.one(w.u1, 'A'); expect(o.plan).toBeNull(); expect(JSON.stringify(o)).not.toMatch(/"hash"|"salt"/); expect(o.marks).toEqual([false, false, false, false]);
+    await w.svc.call(w.u1, 'V', { result: 'talk', note: 'Chưa quyết' }); expect((await w.svc.one(w.u1, 'V')).marks[1]).toBe(false); // spoken to, not agreed: still to do
   });
 });

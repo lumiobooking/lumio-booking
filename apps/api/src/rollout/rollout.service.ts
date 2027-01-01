@@ -8,6 +8,7 @@ import { addDaysToKey, dayKeyTz, startOfDayTz } from '../common/salon-time';
 import { signingSecret } from '../common/secret.util';
 import { AuthenticatedUser } from '../common/tenant/tenant-context';
 import { CODE_MAX_TRIES, CODE_TTL_MS, hashCode, maskContact, newCode, parseContact } from '../customer-account/customer-account';
+import { DEFAULT_PIN, PIN_KEY, pinState } from '../content/plan-pin';
 import { PLAN_SHEET_KEY, daysWaiting } from '../content/plan-sheet';
 import { tokenFresh } from '../content/post-review';
 import { CLIENT_PLAYS_KEY } from '../content/program-plays';
@@ -22,7 +23,7 @@ import {
   CODES_DAY, CODES_HOUR, CODE_GAP_MS, ROLLOUT_TZ, STALE_DAYS, STEPS, TARGET_KEY, TARGET_START,
   cleanCall, cleanNote, codeText, dayOf, esc, isDay, readShop, revOf, spread, tail, type Ev, type Pick, type ShopRead, type Step,
 } from './rollout';
-import { QUIET_DAYS, STAGES, isWork, readWork, seenOf, stepOf, stepStop, workOf, type Evidence, type Stage, type WorkRead } from './steps';
+import { QUIET_DAYS, STAGES, SWITCH, dueToday, isWork, readWork, seenOf, stepOf, stepStop, workOf, type Due, type Stage, type WorkRead } from './steps';
 
 type Row = any; // eslint-disable-line @typescript-eslint/no-explicit-any
 const PLAN_LINK_KEY = 'post_review_link';
@@ -109,14 +110,19 @@ export class RolloutService {
   // ---- what the screens read
 
   private line(s: Shop, who: Map<string, string>) {
-    const r = s.read; const l = r.last; const w = s.work; const next = w.steps.find((x) => x.state === 'next') ?? null;
+    const r = s.read; const l = r.last; const w = s.work;
     return {
       id: s.id, name: s.name, assigneeId: s.row.assigneeId as string | null, who: (s.row.assigneeId && who.get(s.row.assigneeId)) || null, media: r.media, programs: r.programs, all: r.all, lib: s.lib, sent: s.sent, picks: s.picks.length,
       last: l ? { at: l.createdAt, by: l.byName ?? null, result: l.result, dueOn: l.dueOn ?? null } : null, said: r.change?.note || [...s.events].filter((e) => e.kind === 'contact' && e.note).sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())[0]?.note || null,
       change: Boolean(r.change), denied: Boolean(r.denied), opened: r.opened, since: r.since, noContact: !s.row.phone && !s.row.email,
-      stage: w.all, mediaStage: w.media, programsStage: w.programs, steps: w.steps.map((x) => ({ key: x.key, part: x.part, state: x.stuck ? 'stuck' : x.state })), did: w.done, of: w.total, next: next ? stepOf(next.key)!.title : null,
-      stuck: w.stuck ? { step: stepOf(w.stuck.step)!.title, at: w.stuck.at, by: w.stuck.by, note: w.stuck.note } : null, moved: w.last ? { at: w.last.createdAt, by: w.last.byName ?? null } : null,
+      stage: w.stage, marks: [s.sent, w.stage !== 'none' && w.stage !== 'talk', Boolean(r.confirmed.programs), Boolean(w.done)], stuck: w.stuck, moved: w.last ? { at: w.last.createdAt, by: w.last.byName ?? null } : null,
     };
+  }
+
+  /** What one employee still has to do today to reach the target, of the shops they hold. */
+  private left(mine: Shop[], worked: number, target: number, today: string) {
+    const key = (d: Date | null | undefined) => (d ? dayKeyTz(d, ROLLOUT_TZ) : null);
+    return dueToday(mine.map((s): Due => ({ id: s.id, name: s.name, stage: s.work.stage, change: Boolean(s.read.change), dueOn: s.read.last?.dueOn ?? null, calledOn: key(s.read.last?.createdAt), handledOn: key(s.work.last?.createdAt), missed: s.work.last?.kind === 'contact' && s.work.last.result === 'noanswer', waitDays: s.read.since ? Math.floor((Date.now() - s.read.since.getTime()) / DAY) : null })), target - worked, today);
   }
 
   /** What was written down between two moments, newest first: who, which shop, what. */
@@ -130,23 +136,23 @@ export class RolloutService {
     const from = startOfDayTz(day, ROLLOUT_TZ); const to = startOfDayTz(addDaysToKey(day, 1), ROLLOUT_TZ); const month = startOfDayTz(`${today.slice(0, 7)}-01`, ROLLOUT_TZ);
     const [all, people, target] = await Promise.all([this.shopsFor(me), this.people(), this.target()]); const shops = all.filter((s) => !s.row.off); const events = all.flatMap((s) => s.events);
     const who = new Map(people.map((p) => [p.id, p.name])); const count = (k: 'all' | 'media' | 'programs') => Object.fromEntries(STEPS.map((x) => [x, shops.filter((s) => s.read[k] === x).length])) as Record<Step, number>;
-    const stages = (k: 'all' | 'media' | 'programs') => Object.fromEntries(STAGES.map((x) => [x, shops.filter((s) => (k === 'all' || !s.work.skip.includes(k)) && s.work[k] === x).length])) as Record<Stage, number>;
+    const stages = Object.fromEntries(STAGES.map((x) => [x, shops.filter((s) => s.work.stage === x).length])) as Record<Stage, number>;
     const week = Array.from({ length: 7 }, (_x, i) => addDaysToKey(day, i - 6)); const edge = week.map((d) => [startOfDayTz(d, ROLLOUT_TZ), startOfDayTz(addDaysToKey(d, 1), ROLLOUT_TZ)] as const);
     const mine = (id: string) => shops.filter((s) => s.row.assigneeId === id); const extra = [...new Set(events.filter((e) => isWork(e) && e.userId && !who.has(e.userId) && e.createdAt >= from && e.createdAt < to).map((e) => e.userId!))].map((id) => ({ id, name: events.find((e) => e.userId === id && e.byName)?.byName ?? 'Lumio', team: '', lead: false }));
     const phones = new Map(people.filter((p) => p.phone.length >= 8).map((p) => [p.phone, p.name])); const mails = new Map(people.filter((p) => p.email).map((p) => [p.email, p.name]));
     const isStaff = (phone: unknown, email: unknown) => phones.get(tail(phone)) ?? mails.get(String(email ?? '').toLowerCase()) ?? null;
     return {
       boss: me.boss, day, today, target, totals: { shops: shops.length, all: count('all'), media: count('media'), programs: count('programs') },
-      staff: [...people, ...extra].map((p) => ({ id: p.id, name: p.name, team: p.team, lead: p.lead, ...dayOf(events, p.id, from, to), done: mine(p.id).filter((s) => s.read.all === 'done').length, finish: mine(p.id).filter((s) => s.work.all === 'finish').length, total: mine(p.id).length, work: workOf(events, p.id, from, to), week: edge.map(([a, z]) => workOf(events, p.id, a, z).jobs) })).filter((p) => p.total || p.contacted || p.missed || p.work.jobs || p.week.some(Boolean) || (!p.lead && people.length <= 12)),
-      week, stages: { all: stages('all'), media: stages('media'), programs: stages('programs') }, log: this.logOf(all, from, to),
-      people: people.map((p) => ({ id: p.id, name: p.name, team: p.team })), shops: shops.map((s) => this.line(s, who)), off: all.filter((s) => s.row.off).map((s) => ({ id: s.id, name: s.name })),
+      staff: [...people, ...extra].map((p) => ({ id: p.id, name: p.name, team: p.team, lead: p.lead, ...dayOf(events, p.id, from, to), done: mine(p.id).filter((s) => s.read.all === 'done').length, finish: mine(p.id).filter((s) => s.work.stage === 'finish').length, total: mine(p.id).length, work: workOf(events, p.id, from, to), week: edge.map(([a, z]) => workOf(events, p.id, a, z).jobs), left: day === today ? this.left(mine(p.id), workOf(events, p.id, from, to).worked, target, today) : [] })).filter((p) => p.total || p.contacted || p.missed || p.work.jobs || p.week.some(Boolean) || (!p.lead && people.length <= 12)),
+      week, stages, hidden: shops.filter((s) => !s.sent).length, log: this.logOf(all, from, to),
+      people: people.map((p) => ({ id: p.id, name: p.name, team: p.team, lead: p.lead })), shops: shops.map((s) => this.line(s, who)), off: all.filter((s) => s.row.off).map((s) => ({ id: s.id, name: s.name })),
       todo: {
         denied: shops.filter((s) => s.read.denied).map((s) => ({ id: s.id, name: s.name, by: s.read.denied!.contact?.byName ?? null, calledAt: s.read.denied!.contact?.createdAt ?? null, at: s.read.denied!.at })),
         asks: all.filter((s) => s.row.askAt).map((s) => ({ id: s.id, name: s.name, by: s.row.askBy, phone: s.row.askPhone, email: s.row.askEmail, nowPhone: s.row.phone, nowEmail: s.row.email, staff: isStaff(s.row.askPhone, s.row.askEmail) })),
         staffContact: shops.flatMap((s) => { const n = isStaff(s.row.phone, s.row.email); return n ? [{ id: s.id, name: s.name, staff: n }] : []; }),
         stale: shops.filter((s) => s.read.since && now.getTime() - s.read.since.getTime() > STALE_DAYS * DAY).map((s) => ({ id: s.id, name: s.name, who: (s.row.assigneeId && who.get(s.row.assigneeId)) || null, days: Math.floor((now.getTime() - s.read.since!.getTime()) / DAY) })),
-        stuck: shops.filter((s) => s.work.stuck).map((s) => ({ id: s.id, name: s.name, who: (s.row.assigneeId && who.get(s.row.assigneeId)) || null, step: stepOf(s.work.stuck!.step)!.title, note: s.work.stuck!.note, at: s.work.stuck!.at })),
-        quiet: shops.filter((s) => s.work.all === 'doing' && s.work.steps.some((x) => x.state === 'next') && now.getTime() - quietFrom(s).getTime() > QUIET_DAYS * DAY).map((s) => ({ id: s.id, name: s.name, who: (s.row.assigneeId && who.get(s.row.assigneeId)) || null, days: Math.floor((now.getTime() - quietFrom(s).getTime()) / DAY) })),
+        stuck: shops.filter((s) => s.work.stuck).map((s) => ({ id: s.id, name: s.name, who: (s.row.assigneeId && who.get(s.row.assigneeId)) || null, note: s.work.stuck!.note, at: s.work.stuck!.at })),
+        quiet: shops.filter((s) => s.work.stage === 'doing' && !s.work.stuck && now.getTime() - quietFrom(s).getTime() > QUIET_DAYS * DAY).map((s) => ({ id: s.id, name: s.name, who: (s.row.assigneeId && who.get(s.row.assigneeId)) || null, days: Math.floor((now.getTime() - quietFrom(s).getTime()) / DAY) })),
         unassigned: shops.filter((s) => !s.row.assigneeId || !who.has(s.row.assigneeId)).length, noContact: shops.filter((s) => !s.row.phone && !s.row.email).length,
       },
       texts: events.filter((e) => e.kind === 'code' && (e.data as Row)?.via === 'sms' && e.createdAt >= month).length,
@@ -157,19 +163,26 @@ export class RolloutService {
   async mine(user: AuthenticatedUser) {
     const me = await this.me(user); const today = dayKeyTz(new Date(), ROLLOUT_TZ); const from = startOfDayTz(today, ROLLOUT_TZ); const to = startOfDayTz(addDaysToKey(today, 1), ROLLOUT_TZ);
     const [all, target] = await Promise.all([this.shopsFor(me), this.target()]); const shops = all.filter((s) => !s.row.off && (s.row.assigneeId === me.id || (!me.lead && !s.row.assigneeId)));
-    const who = new Map([[me.id, me.name]]);
-    return { lead: me.lead, name: me.name, today, target, day: dayOf(all.flatMap((s) => s.events), me.id, from, to), work: workOf(all.flatMap((s) => s.events), me.id, from, to), log: this.logOf(all, from, to, me.id), shops: shops.map((s) => ({ ...this.line(s, who), phone: s.callPhone, free: !s.row.assigneeId, talkedToday: s.events.some((e) => e.kind === 'contact' && e.userId === me.id && e.createdAt >= from) })) };
+    const who = new Map([[me.id, me.name]]); const work = workOf(all.flatMap((s) => s.events), me.id, from, to);
+    return { left: this.left(shops.filter((s) => s.row.assigneeId === me.id), work.worked, target, today), lead: me.lead, name: me.name, today, target, day: dayOf(all.flatMap((s) => s.events), me.id, from, to), work, log: this.logOf(all, from, to, me.id), shops: shops.map((s) => ({ ...this.line(s, who), phone: s.callPhone, free: !s.row.assigneeId, talkedToday: s.events.some((e) => e.kind === 'contact' && e.userId === me.id && e.createdAt >= from) })) };
   }
 
   /** One shop: what is missing, the contact codes go to, and every step with who recorded it. */
+  /** The line on top of the Support page: what is left of today, for an employee; who has not started, for a lead. */
+  async today(user: AuthenticatedUser) {
+    const me = await this.me(user); if (!me.lead) { const m = await this.mine(user); return { lead: false, target: m.target, worked: m.work.worked, held: m.shops.filter((s) => !s.free).length, left: m.left.map((x) => x.name), staff: [], unassigned: 0 }; }
+    const b = await this.board(user); return { lead: true, target: b.target, worked: 0, held: 0, left: [], unassigned: b.todo.unassigned, staff: b.staff.filter((p) => p.total).map((p) => ({ name: p.name, worked: p.work.worked, left: p.left.length })) };
+  }
+
   async one(user: AuthenticatedUser, tenantId: string) {
-    const me = await this.me(user); const s = await this.shop(me, tenantId); const people = await this.people(); const r = s.read; const proof = await this.evidence(s);
+    const me = await this.me(user); const s = await this.shop(me, tenantId); const people = await this.people(); const r = s.read; const seen = seenOf(s.picks.length, s.waiting); const plan = await this.planLink(s.id);
+    const pin = plan ? pinState((await this.db.setting.findUnique({ where: { tenantId_key: { tenantId: s.id, key: PIN_KEY } }, select: { value: true } }))?.value ?? null).custom : false;
     return {
-      ...this.line(s, new Map(people.map((p) => [p.id, p.name]))), phone: s.callPhone, link: this.linkOf(s.row), plan: Boolean(await this.planLink(s.id)), off: Boolean(s.row.off), today: dayKeyTz(new Date(), ROLLOUT_TZ),
+      ...this.line(s, new Map(people.map((p) => [p.id, p.name]))), phone: s.callPhone, link: this.linkOf(s.row), plan, pin: pin ? null : DEFAULT_PIN, me: me.name, off: Boolean(s.row.off), today: dayKeyTz(new Date(), ROLLOUT_TZ),
       owner: { phone: s.row.phone, email: s.row.email, by: s.row.contactBy, at: s.row.contactAt, ask: s.row.askAt ? { phone: s.row.askPhone, email: s.row.askEmail, by: s.row.askBy, at: s.row.askAt } : null },
-      skip: s.work.skip, work: s.work.steps.map((x) => { const d = stepOf(x.key)!; const seen = d.proof && x.state !== 'lock' ? seenOf(d.proof, proof) : null; return { key: x.key, part: x.part, state: x.state, title: d.title, hint: d.hint, href: d.href, open: d.open, seen, stuck: x.stuck, done: x.done ? { at: x.done.createdAt, by: x.done.byName ?? null, mine: (me.lead || x.done.userId === me.id) && !stepStop(s.work, x.key, 'undo', '', null) } : null, note: x.note ? { text: x.note.note, at: x.note.createdAt, by: x.note.byName ?? null } : null }; }),
+      seen, tick: s.work.done ? { at: s.work.done.createdAt, by: s.work.done.byName ?? null, note: s.work.done.note ?? null, mine: me.lead || s.work.done.userId === me.id } : null,
       picked: s.picks.map((p) => p.title), askNow: r.asks, ask: r.ask ? { media: r.ask.media, programs: r.ask.programs, dueOn: r.ask.dueOn, note: r.ask.note } : null,
-      events: [...s.events].sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime()).slice(0, 80).map((e) => ({ id: e.id, at: e.createdAt, kind: e.kind, by: e.byName ?? null, result: e.result ?? null, media: e.media ?? null, programs: e.programs ?? null, note: e.note ?? null, dueOn: e.dueOn ?? null, items: (e.data as Row)?.items ?? null, step: stepOf((e.data as Row)?.step)?.title ?? null, item: (e.data as Row)?.item ?? null, to: (e.data as Row)?.to ?? null, void: s.events.some((x) => x.kind === 'denied' && x.refId === e.id) })),
+      events: [...s.events].sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime()).slice(0, 80).map((e) => ({ id: e.id, at: e.createdAt, kind: e.kind, by: e.byName ?? null, result: e.result ?? null, media: e.media ?? null, programs: e.programs ?? null, note: e.note ?? null, dueOn: e.dueOn ?? null, items: (e.data as Row)?.items ?? null, step: stepOf((e.data as Row)?.step)?.title ?? null, to: (e.data as Row)?.to ?? null, void: s.events.some((x) => x.kind === 'denied' && x.refId === e.id) })),
     };
   }
 
@@ -187,32 +200,12 @@ export class RolloutService {
     return { ok: true, asks: read.asks, link: this.linkOf(s.row), message: read.asks.length ? this.messageOf(me.name, s) : null, mailed };
   }
 
-  /** What the shop's own account shows right now. Read for one shop at a time, when its page is open or a step is ticked. */
-  private async evidence(s: Shop): Promise<Evidence> {
-    const yes = s.read.confirmed.media; const t = { tenantId: s.id, purgedAt: null };
-    const [files, fresh, posts] = await Promise.all([
-      this.db.autopilotAsset.count({ where: { ...t, status: { in: ['new', 'ready', 'used'] } } }) as Promise<number>, yes ? (this.db.autopilotAsset.count({ where: { ...t, status: { in: ['new', 'ready', 'used'] }, createdAt: { gt: yes } } }) as Promise<number>) : 0,
-      this.db.scheduledPost.count({ where: { tenantId: s.id, status: { in: ['draft', 'scheduled'] }, scheduledAt: { gt: new Date() } } }) as Promise<number>,
-    ]);
-    return { files, fresh, posts, picks: s.picks.length, waiting: s.waiting };
-  }
-
-  /** rt759: a step ticked, reported stuck, noted, or un-ticked. The owner's yes opens it; what can be looked up is looked up. */
+  /** The last of the four: switched on and explained, reported stuck, or un-ticked. What can be looked up is looked up. */
   async step(user: AuthenticatedUser, tenantId: string, body: Row) {
-    const me = await this.me(user); const s = await this.shop(me, tenantId); const d = stepOf(body?.step); const act = String(body?.act ?? ''); const note = cleanNote(body?.note);
-    if (!d) throw new BadRequestException('Không tìm thấy bước này.'); if (s.row.off) throw new BadRequestException('Tiệm này đang ngoài danh sách triển khai.');
-    const seen = act === 'done' && d.proof ? seenOf(d.proof, await this.evidence(s)) : null; const stop = stepStop(s.work, d.key, act, note, seen); if (stop) throw new BadRequestException(stop);
-    const was = s.work.steps.find((x) => x.key === d.key)!; if (act === 'undo' && !me.lead && was.done?.userId !== me.id) throw new ForbiddenException('Chỉ người đã đánh dấu hoặc quản lý mới bỏ đánh dấu được.');
-    await this.add(s.id, { kind: 'step', result: act, note: note || null, data: { step: d.key, ...(seen ? { seen: seen.text } : {}) } }, me);
-    if (!s.row.assigneeId && !me.lead) await this.db.rolloutShop.updateMany({ where: { tenantId: s.id, assigneeId: null }, data: { assigneeId: me.id } });
-    await this.note(s.id, me, `step_${act}`, { step: d.key, seen: seen?.text ?? null }); return { ok: true };
-  }
-  /** A part this shop does not take (no programs at a clinic, say): its steps leave the list. The lead's to say. */
-  async skip(user: AuthenticatedUser, tenantId: string, body: Row) {
-    const me = await this.me(user); this.leadOnly(me); const s = await this.shop(me, tenantId); const item = body?.item === 'media' ? 'media' : body?.item === 'programs' ? 'programs' : null; const on = body?.on === true;
-    if (!item) throw new BadRequestException('Chọn phần cần bỏ.'); if (s.read.confirmed[item]) throw new BadRequestException('Khách đã xác nhận phần này nên không bỏ được.');
-    if (on && s.work.skip.some((x) => x !== item)) throw new BadRequestException('Tiệm không làm cả hai phần thì bấm "Bỏ khỏi danh sách triển khai".');
-    await this.add(s.id, { kind: 'skip', result: on ? 'on' : 'off', data: { item } }, me); await this.note(s.id, me, on ? 'part_skipped' : 'part_back', { item }); return { ok: true };
+    const me = await this.me(user); const s = await this.shop(me, tenantId); const act = String(body?.act ?? ''); const note = cleanNote(body?.note); const seen = seenOf(s.picks.length, s.waiting);
+    if (s.row.off) throw new BadRequestException('Tiệm này đang ngoài danh sách triển khai.'); const stop = stepStop(s.work, act, note, seen); if (stop) throw new BadRequestException(stop);
+    if (act === 'undo' && !me.lead && s.work.done?.userId !== me.id) throw new ForbiddenException('Chỉ người đã đánh dấu hoặc quản lý mới bỏ đánh dấu được.');
+    await this.add(s.id, { kind: 'step', result: act, note: note || null, data: { step: SWITCH.key, ...(act === 'done' ? { seen: seen.text } : {}) } }, me); await this.note(s.id, me, `step_${act}`, { seen: seen.text }); return { ok: true };
   }
 
   /** The words to send with the link, by whatever app the owner uses. */

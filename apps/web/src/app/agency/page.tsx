@@ -58,6 +58,7 @@ import {
   PulseTiles, PulseWords, ReadyChip, RenewAction, SalonPanel, StageText, TERM_LOOK, TermText, type FilterGroupDef,
 } from './AgencyParts';
 import { AddNoteHint, NoteStrip, NotesDialog, PanelNotes } from './AgencyNotes';
+import { TodayStrip } from '../../components/rollout/TodayStrip';
 
 /**
  * Above this many new salons in one view, the MỚI tag stops being a signal.
@@ -728,6 +729,8 @@ export default function AgencyPage() {
         {/* rt753: owners who asked to change a program, and what is agreed and not switched on yet */}
         <ProgramDesk token={token} onOpen={(s) => { void enter(rows.find((x) => x.id === s.id) ?? { id: s.id, name: s.name, slug: '', status: 'ACTIVE', createdAt: '' }, '/salon/marketing/programs'); }} />
 
+        {/* rt760: the shops left to call today, until they are called */}
+        <TodayStrip token={token} />
         {/* The bench: two people running thirty clients answer "what now" more often than "open which salon". */}
         <div className="ag-scroll" style={{ display: 'flex', gap: 8, marginBottom: 14, overflowX: 'auto' }}>
           <a href="/agency/my-day" title="Việc gấp và việc hôm nay ở mọi tiệm của nhóm mình: khách yêu cầu sửa bài, bài lỗi, đánh giá thấp, tin nhắn chờ"

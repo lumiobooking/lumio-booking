@@ -133,6 +133,13 @@ describe('rt755 the owner\'s yes', () => {
   });
 });
 
+describe('rt756 sharing the shops out', () => {
+  it('only among the people ticked, and never a shop somebody already has', async () => {
+    const w = world(); await w.svc.mine(w.u1); await w.svc.assign(w.boss, 'B', 'u2'); expect(await w.svc.spreadAll(w.boss, ['u1'])).toEqual({ ok: true, shops: 2 });
+    const b = await w.svc.board(w.boss); expect(Object.fromEntries(b.shops.map((s) => [s.id, s.assigneeId]))).toEqual({ A: 'u1', B: 'u2', V: 'u1' }); await expect(w.svc.spreadAll(w.boss, ['nobody'])).rejects.toThrow('ít nhất một');
+  });
+});
+
 describe('rt755 a report nobody can back up', () => {
   it('"nobody called me" is not counted for the employee and lands on the boss\'s list until it is dealt with', async () => {
     const w = world(); await w.svc.call(w.u1, 'A', call); await w.svc.deny(w.code('A')); let b = await w.svc.board(w.boss);

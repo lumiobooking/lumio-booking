@@ -228,11 +228,13 @@ export class RolloutService {
     await this.db.rolloutShop.update({ where: { tenantId: s.id }, data: { assigneeId: to?.id ?? null } });
     await this.add(s.id, { kind: 'assigned', data: { to: to?.name ?? null } }, me); await this.note(s.id, me, 'assigned', { to: to?.id ?? null }); return { ok: true };
   }
-  async spreadAll(user: AuthenticatedUser) {
-    const me = await this.me(user); this.bossOnly(me); const [shops, people] = await Promise.all([this.shopsFor(me), this.people()]); const known = new Set(people.map((p) => p.id)); if (!people.length) throw new BadRequestException('Chưa có nhân viên nào có quyền marketing.');
+  /** Shops nobody has, shared among the people ticked (all of them when nobody was named). */
+  async spreadAll(user: AuthenticatedUser, only?: unknown) {
+    const me = await this.me(user); this.bossOnly(me); const [shops, team] = await Promise.all([this.shopsFor(me), this.people()]); const known = new Set(team.map((p) => p.id));
+    const people = Array.isArray(only) ? team.filter((p) => only.includes(p.id)) : team; if (!people.length) throw new BadRequestException(team.length ? 'Chọn ít nhất một nhân viên.' : 'Chưa có nhân viên nào có quyền marketing.');
     const open = shops.filter((s) => !s.row.off && !known.has(s.row.assigneeId)); const plan = spread(open.map((s) => ({ id: s.id, team: s.team })), people.map((p) => ({ id: p.id, team: p.team, has: shops.filter((s) => !s.row.off && s.row.assigneeId === p.id).length })));
     for (const p of people) { const ids = [...plan].filter(([, u]) => u === p.id).map(([t]) => t); if (ids.length) await this.db.rolloutShop.updateMany({ where: { tenantId: { in: ids } }, data: { assigneeId: p.id } }); }
-    await this.audit.log({ tenantId: null, userId: me.id, action: 'rollout.spread', resourceType: 'rollout_shop', metadata: { shops: plan.size } }).catch(() => undefined); return { ok: true, shops: plan.size };
+    await this.audit.log({ tenantId: null, userId: me.id, action: 'rollout.spread', resourceType: 'rollout_shop', metadata: { shops: plan.size, people: people.map((p) => p.id) } }).catch(() => undefined); return { ok: true, shops: plan.size };
   }
   async settle(user: AuthenticatedUser, tenantId: string) {
     const me = await this.me(user); this.bossOnly(me); const s = await this.shop(me, tenantId); if (!s.read.denied) return { ok: true };

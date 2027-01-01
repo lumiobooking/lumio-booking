@@ -2,6 +2,7 @@ import { UserRole } from '@prisma/client';
 import { NotificationsService } from '../notifications/notifications.service';
 import { RolloutService } from './rollout.service';
 import { CODES_HOUR, cleanCall, codeText, dayOf, readShop, revOf, spread, type Ev } from './rollout';
+import { readWork, workOf } from './steps';
 import { smsSegments } from '../notifications/sms-text';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -62,7 +63,7 @@ const match = (r: any, w: any): boolean => Object.entries(w ?? {}).every(([k, v]
   return (x ?? null) === (v ?? null);
 });
 function world() {
-  const rows: Record<string, any[]> = { tenant: [], user: [], setting: [], autopilotAsset: [], rolloutShop: [], rolloutEvent: [], platformConfig: [] }; let n = 0; let clock = Date.now() - 100_000;
+  const rows: Record<string, any[]> = { tenant: [], user: [], setting: [], autopilotAsset: [], scheduledPost: [], rolloutShop: [], rolloutEvent: [], platformConfig: [] }; let n = 0; let clock = Date.now() - 100_000;
   const put = (r: any, d: any) => { for (const [k, v] of Object.entries(d) as [string, any][]) r[k] = v && typeof v === 'object' && 'increment' in v ? (r[k] ?? 0) + v.increment : v; };
   const table = (t: string) => ({
     findMany: async ({ where }: any = {}) => rows[t].map((r) => (t === 'tenant' ? { ...r, rolloutShop: rows.rolloutShop.find((x) => x.tenantId === r.id) } : r)).filter((r) => match(r, where)).map((r) => ({ ...r })),
@@ -71,7 +72,7 @@ function world() {
     createMany: async ({ data }: any) => { for (const d of data) if (!rows[t].some((x) => x.tenantId === d.tenantId)) rows[t].push({ id: `${t}${(n += 1)}`, codeTries: 0, off: false, contactBy: 'system', contactAt: new Date(), ...d }); return {}; },
     update: async ({ where, data }: any) => { const r = rows[t].find((x) => match(x, where)); if (!r) throw new Error('missing'); put(r, data); return { ...r }; },
     updateMany: async ({ where, data }: any) => { const hit = rows[t].filter((x) => match(x, where)); hit.forEach((r) => put(r, data)); return { count: hit.length }; },
-    upsert: async ({ where, create, update }: any) => { const r = rows[t].find((x) => match(x, where)); if (r) put(r, update); else rows[t].push({ ...create }); return {}; }, groupBy: async () => [],
+    upsert: async ({ where, create, update }: any) => { const r = rows[t].find((x) => match(x, where)); if (r) put(r, update); else rows[t].push({ ...create }); return {}; }, groupBy: async () => [], count: async ({ where }: any) => rows[t].filter((r) => match(r, where)).length,
   });
   const prisma: any = new Proxy({}, { get: (_x, t: string) => table(t) }); const out: { way: string; to: string; body: string; tenantId: string }[] = []; const sms = { ok: true };
   const notes: any = { sendLumioSms: async (i: any) => { out.push({ way: 'sms', to: i.recipient, body: i.body, tenantId: i.tenantId }); return sms.ok ? { success: true } : { success: false, error: 'x' }; }, sendEmailRaw: async (i: any) => { out.push({ way: 'email', to: i.recipient, body: i.body, tenantId: i.tenantId }); return { success: true, provider: 'gmail' }; } };
@@ -177,5 +178,53 @@ describe('rt755 the code text is Lumio\'s own', () => {
     const f = jest.fn(async () => ({ ok: true, json: async () => ({ sid: 'x' }) })); global.fetch = f as never; const { svc, row } = make(); const send = (recipient: string, twilio: any) => svc.sendLumioSms({ tenantId: 'A', recipient, body: codeText('123456'), twilio });
     expect((await send('312 555 0111', theirs)).success).toBe(false); expect((await send('+84912345678', mine)).success).toBe(false); expect(f).not.toHaveBeenCalled();
     expect((await send('312 555 0111', mine)).success).toBe(true); expect(f).toHaveBeenCalledTimes(1); expect(row).not.toHaveBeenCalled();
+  });
+});
+
+describe('rt759 the steps after the owner\'s yes', () => {
+  const yes = (h: number, items: string[], ref = 'x') => ev('confirm', h, { refId: ref, data: { items } });
+  const tick = (h: number, step: string, x: Partial<Ev> = {}) => ev('step', h, { result: 'done', data: { step }, userId: 'u1', byName: 'Thảo', note: 'đã làm', ...x });
+  const work = (l: Ev[]) => readWork(l, readShop(l)); const state = (l: Ev[]) => Object.fromEntries(work(l).steps.map((s) => [s.key, s.state]));
+  it('nothing opens before the yes, and a yes to one part opens that part only', () => {
+    const c = talk(9); expect(new Set(Object.values(state([c])))).toEqual(new Set(['lock'])); expect(work([c]).all).toBe('wait');
+    const s = state([c, yes(8, ['media'])]); expect([s.guide, s.files, s.setup, s.hand]).toEqual(['next', 'lock', 'lock', 'lock']); expect(work([c, yes(8, ['media'])])).toMatchObject({ all: 'doing', media: 'doing', programs: 'wait', done: 1, total: 11 });
+  });
+  it('goes one step at a time, and the hand-over comes last', () => {
+    const l = [talk(99), yes(98, ['media', 'programs']), ...['guide', 'files', 'sort', 'posts'].map((k, i) => tick(50 - i, k))]; expect(work(l)).toMatchObject({ media: 'finish', programs: 'doing', all: 'doing', done: 6 }); expect(state(l).hand).toBe('lock');
+    l.push(...['setup', 'switch', 'teach', 'tell'].map((k, i) => tick(40 - i, k))); expect(state(l).hand).toBe('next'); l.push(tick(1, 'hand')); expect(work(l)).toMatchObject({ all: 'finish', done: 11, total: 11 });
+  });
+  it('a part the shop does not take leaves the list, until the owner agrees to it after all', () => {
+    const off = ev('skip', 7, { result: 'on', data: { item: 'programs' }, userId: 'boss' }); const l = [talk(9), yes(8, ['media']), off]; expect(work(l)).toMatchObject({ total: 7, skip: ['programs'] }); expect(work([...l, yes(1, ['programs'])])).toMatchObject({ total: 11, skip: [] });
+    expect(work([...l, ...['guide', 'files', 'sort', 'posts', 'hand'].map((k, i) => tick(5 - i, k))]).all).toBe('finish');
+  });
+  it('stuck shows until the step is done', () => { const l = [talk(9), yes(8, ['media']), ev('step', 7, { result: 'stuck', data: { step: 'guide' }, note: 'Khách đổi số', userId: 'u1' })]; expect(work(l).stuck).toMatchObject({ step: 'guide', note: 'Khách đổi số' }); expect(work([...l, tick(6, 'guide')]).stuck).toBeNull(); });
+  it('a day: un-ticked work and denied calls do not count, ticking twice is one step', () => {
+    const c = talk(9); const from = at(20); const to = new Date(Date.now() + 1000); const l = [c, yes(8, ['media']), tick(7, 'guide'), ev('step', 6, { result: 'undo', data: { step: 'guide' }, userId: 'u1' })]; expect(workOf(l, 'u1', from, to)).toMatchObject({ worked: 1, calls: 1, steps: 0, jobs: 1 });
+    expect(workOf([...l, tick(5, 'guide')], 'u1', from, to)).toMatchObject({ steps: 1, jobs: 2, last: at(5) }); expect(workOf([c, ev('denied', 1, { refId: c.id })], 'u1', from, to)).toMatchObject({ worked: 0, jobs: 0, first: null }); expect(workOf(l, 'u2', from, to).jobs).toBe(0);
+  });
+});
+
+describe('rt759 ticking a step', () => {
+  const agreed = async (w: ReturnType<typeof world>, id = 'A', u = w.u1) => { await w.svc.call(u, id, call); const v: any = await w.svc.view(w.code(id)); await w.svc.sendCode(w.code(id), { rev: v.rev }); await w.svc.confirm(w.code(id), { rev: v.rev, code: w.six() }); };
+  const did = (step: string, note = 'Đã gửi qua Zalo') => ({ step, act: 'done', note });
+  it('is refused before the owner\'s yes, without a note, and out of turn', async () => {
+    const w = world(); await w.svc.call(w.u1, 'A', call); await expect(w.svc.step(w.u1, 'A', did('guide'))).rejects.toThrow('chưa xác nhận'); await agreed(w);
+    await expect(w.svc.step(w.u1, 'A', did('guide', ''))).rejects.toThrow('đã làm gì'); await expect(w.svc.step(w.u1, 'A', did('sort'))).rejects.toThrow('bước trước'); await expect(w.svc.step(w.u1, 'A', did('setup'))).rejects.toThrow('chưa xác nhận'); await expect(w.svc.step(w.u1, 'A', { step: 'guide', act: 'stuck' })).rejects.toThrow('vướng gì'); await expect(w.svc.step(w.u1, 'A', did('nope'))).rejects.toThrow('Không tìm thấy');
+    await w.svc.step(w.u1, 'A', did('guide')); await expect(w.svc.step(w.u1, 'A', did('guide'))).rejects.toThrow('đã xong rồi');
+  });
+  it('"the photos are in" needs photos in that shop\'s own store; another shop\'s do not count', async () => {
+    const w = world(); await agreed(w); await w.svc.step(w.u1, 'A', did('guide')); w.rows.autopilotAsset.push({ id: 'f', tenantId: 'B', status: 'ready', purgedAt: null, createdAt: new Date(Date.now() + 1000) });
+    await expect(w.svc.step(w.u1, 'A', did('files'))).rejects.toThrow('chưa có file nào'); w.rows.autopilotAsset.push({ id: 'g', tenantId: 'A', status: 'new', purgedAt: null, createdAt: new Date(Date.now() + 1000) }); await w.svc.step(w.u1, 'A', { step: 'files', act: 'done' });
+    await w.svc.step(w.u1, 'A', did('sort')); await expect(w.svc.step(w.u1, 'A', did('posts'))).rejects.toThrow('chưa có bài'); expect(w.logs.some((l) => l.action === 'rollout.step_done' && l.tenantId === 'A' && l.userId === 'u1')).toBe(true);
+  });
+  it('another team\'s shop cannot be ticked or read, a salon login gets nothing, and nobody un-ticks a colleague\'s step', async () => {
+    const w = world(); await agreed(w, 'B', w.u2); await expect(w.svc.step(w.u1, 'B', did('guide'))).rejects.toThrow('Không tìm thấy tiệm'); await expect(w.svc.step(w.owner, 'A', did('guide'))).rejects.toThrow('đội Lumio'); await expect(w.svc.skip(w.u2, 'B', { item: 'programs', on: true })).rejects.toThrow('quản lý');
+    await w.svc.step(w.u2, 'B', did('guide')); w.rows.rolloutShop.find((r) => r.tenantId === 'B').assigneeId = 'u1'; await expect(w.svc.step(w.u1, 'B', { step: 'guide', act: 'undo' })).rejects.toThrow('Chỉ người đã'); await w.svc.step(w.lead, 'B', { step: 'guide', act: 'undo' }); expect((await w.svc.mine(w.u1)).log.some((e) => e.by === 'Huy')).toBe(false);
+  });
+  it('the lead sees who worked that day, seven days back, what is stuck and every line written', async () => {
+    const w = world(); await agreed(w); await w.svc.step(w.u1, 'A', did('guide')); await w.svc.step(w.u1, 'A', { step: 'files', act: 'stuck', note: 'Khách chưa rảnh' }); const b = await w.svc.board(w.lead);
+    const p = b.staff.find((x) => x.id === 'u1')!; expect(p.work).toMatchObject({ worked: 1, calls: 1, steps: 1, jobs: 3 }); expect(p.week).toEqual([0, 0, 0, 0, 0, 0, 3]); expect(b.staff.find((x) => x.id === 'u2')!.week).toEqual([0, 0, 0, 0, 0, 0, 0]); expect(b.week[6]).toBe(b.today); expect(b.staff.some((x) => x.id === 'lead')).toBe(false);
+    expect(b.todo.stuck).toMatchObject([{ id: 'A', note: 'Khách chưa rảnh' }]); expect(b.log).toHaveLength(3); expect(b.stages.all.doing).toBe(1); expect(b.shops.find((s) => s.id === 'A')).toMatchObject({ stage: 'doing', did: 2, of: 11, stuck: { note: 'Khách chưa rảnh' } });
+    await w.svc.skip(w.lead, 'A', { item: 'programs', on: true }); expect((await w.svc.board(w.lead)).shops.find((s) => s.id === 'A')!.of).toBe(7); await expect(w.svc.skip(w.lead, 'A', { item: 'media', on: true })).rejects.toThrow('đã xác nhận');
   });
 });

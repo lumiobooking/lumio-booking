@@ -795,6 +795,34 @@ export class NotificationsService {
     return set;
   }
 
+  /**
+   * rt755: a text from Lumio itself to a shop's owner (a confirmation code). Lumio pays: it goes out on Lumio's own
+   * account or not at all — never on a Twilio account that belongs to the shop — and it is not counted in the shop's plan.
+   * No row is written: the shop's message log is open to Lumio staff inside the shop, and a code must not be readable there.
+   * US, Canada and Australia only; a Vietnamese number needs a registered template, so the caller uses email there.
+   */
+  async sendLumioSms(input: { tenantId: string; recipient: string; body: string; twilio?: SendNotificationInput['twilio'] }): Promise<{ success: boolean; error?: string }> {
+    try {
+      const to = toE164(input.recipient, await this.dialCodeForTenant(input.tenantId));
+      const no = blockedDestination(to, ['1', '61']); if (no || !to) return { success: false, error: no ?? 'Blocked: not a valid phone number' };
+      const body = toGsm7(input.body) || input.body; const sid = String(process.env.TWILIO_ACCOUNT_SID ?? '').trim(); const tok = String(process.env.TWILIO_AUTH_TOKEN ?? '').trim();
+      if (this.sms.name === 'twilio') {
+        const from = senderForRecipient(await this.twilioSenderForTenant(input.tenantId), to, process.env.TWILIO_FROM_NUMBER_AU ?? null);
+        if (from.kind === 'refuse') return { success: false, error: from.error };
+        const via = from.kind === 'from' ? (sid && tok ? new TwilioSmsProvider({ accountSid: sid, authToken: tok, fromNumber: from.from }) : null) : this.sms;
+        const r = via ? await via.sendSms({ to, body, defaultDialCode: '1' }) : null;
+        return r ? { success: !!r.success, error: r.error } : { success: false, error: 'Twilio platform credentials are not configured' };
+      }
+      // production keeps Lumio's account as a copy in each shop's settings (rt493): that copy is ours to use, a shop's own is not
+      const t = input.twilio;
+      if (t?.accountSid && t.authToken && (t.fromNumber || t.messagingServiceSid) && (await this.lumioTwilioSids()).has(String(t.accountSid).trim())) {
+        const r = await new TwilioSmsProvider({ accountSid: t.accountSid, authToken: t.authToken, fromNumber: t.fromNumber || undefined, messagingServiceSid: t.messagingServiceSid || undefined }).sendSms({ to, body, defaultDialCode: '1' });
+        return { success: !!r.success, error: r.error };
+      }
+      return { success: false, error: 'No Lumio SMS account for this shop' };
+    } catch (e) { return { success: false, error: String(e) }; }
+  }
+
   private async spendGuardFor(tenantId: string, recipient: string, toNumber: string | null): Promise<string | null> {
     const limits = spendLimits(process.env);
     const blocked = blockedDestination(toNumber, limits.allowedDial);

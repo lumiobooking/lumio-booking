@@ -738,6 +738,10 @@ export default function AgencyPage() {
             style={{ ...benchLink, border: '1.5px solid #6366f1', background: 'rgba(99,102,241,.10)' }}>
             <span>🛠</span>Việc hôm nay<span style={{ color: C.link }}>→</span>
           </a>
+          {/* rt755: who was called, what the owner said, who has really agreed */}
+          <a href="/agency/rollout" title="Gọi từng tiệm về gửi hình, video và chương trình kéo khách; chủ tiệm tự xác nhận; còn thiếu tiệm nào" style={{ ...benchLink, border: '1.5px solid #1f8a55', background: 'rgba(31,138,85,.10)' }}>
+            Triển khai cho khách<span style={{ color: C.link }}>→</span>
+          </a>
           <a href="/agency/reports" title="Tiệm nào đã chốt số, nháp chờ đọc, đã gửi; kênh nào đọc lỗi" style={benchLink}>
             <span>📊</span>Báo cáo tháng
           </a>

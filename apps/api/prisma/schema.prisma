@@ -320,6 +320,8 @@ model Tenant {
   printJobs         PrintJob[]
   printDevices      PrintDevice[]
   agencyNotes       AgencyNote[]
+  rolloutShop          RolloutShop?
+  rolloutEvents        RolloutEvent[]
   tableChecks       TableCheck[]
   tableCheckLines   TableCheckLine[]
   giftCards            GiftCard[]
@@ -4310,6 +4312,67 @@ model AgencyNote {
 
   @@index([tenantId, doneAt])
   @@map("agency_notes")
+}
+
+/// rt755: rolling something out to every shop (the owner sends photos, the owner takes up the programs). One row a
+/// shop: who at Lumio looks after it here, and the owner's own number or email a confirmation code goes to. That
+/// contact is changed by a Super Admin only; a staff member may ask for a change (ask*).
+model RolloutShop {
+  id          String    @id @default(uuid())
+  tenantId    String    @unique
+  tenant      Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  /// the word in the confirmation link (/confirm/{code})
+  code        String    @unique
+  assigneeId  String?
+  phone       String?
+  email       String?
+  /// 'system' = read from the account when the shop first appeared here
+  contactBy   String    @default("system")
+  contactAt   DateTime  @default(now())
+  askPhone    String?
+  askEmail    String?
+  askBy       String?
+  askAt       DateTime?
+  off         Boolean   @default(false)
+  /// the live confirmation code: its hash, what it confirms, tries used
+  codeHash    String?
+  codeRev     String?
+  codeVia     String?
+  codeExpires DateTime?
+  codeTries   Int       @default(0)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@index([assigneeId])
+  @@map("rollout_shops")
+}
+
+/// rt755: the ledger of a rollout. Rows are only ever added: a call, a link opened, a code sent, the owner's yes,
+/// the owner's "nobody called me". Where a shop stands is read from them, never stored.
+model RolloutEvent {
+  id        String   @id @default(uuid())
+  tenantId  String
+  tenant    Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  /// contact | opened | code | confirm | change | denied | remind | assigned | settled | owner
+  kind      String
+  /// contact only: talk | noanswer | later
+  result    String?
+  /// contact only: send | help
+  media     String?
+  /// contact only: run | edit
+  programs  String?
+  note      String?
+  dueOn     String?
+  /// the contact this row answers
+  refId     String?
+  data      Json     @default("{}")
+  userId    String?
+  byName    String?
+  createdAt DateTime @default(now())
+
+  @@index([tenantId, createdAt])
+  @@index([createdAt])
+  @@map("rollout_events")
 }
 
 /// One uploaded photo or clip, by its fingerprint — so a file uploaded to the

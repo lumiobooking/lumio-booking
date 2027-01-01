@@ -25,6 +25,7 @@ import { EmailCampaignsModule } from './email-campaigns/email-campaigns.module';
 import { MenuModule } from './menu/menu.module';
 import { BookingsModule } from './bookings/bookings.module';
 import { MaintenanceModule } from './maintenance/maintenance.module';
+import { RolloutModule } from './rollout/rollout.module';
 import { SupportModule } from './support/support.module';
 import { ApiKeysModule } from './api-keys/api-keys.module';
 import { PublicModule } from './public/public.module';
@@ -101,6 +102,7 @@ import { AiUsageModule } from './common/ai-usage.module';
     BookingsModule,
     MaintenanceModule,
     SupportModule,
+    RolloutModule,
     // WordPress plugin connector: API keys + public (API-key-authenticated)
     // endpoints the plugin calls.
     ApiKeysModule,

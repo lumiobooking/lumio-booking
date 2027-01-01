@@ -1,5 +1,5 @@
 /** rt743 — the hand-made sheets reach every photo post, and the waiting drafts nobody has touched are drawn again in them. */
-import { REELS_A_DAY, REELS_A_PASS, REEL_HAND_FROM, RESTYLE_REEL_ACTION, mayRestyleReel, mayRetry, RESTYLE_ACTION, RESTYLE_A_DAY, RESTYLE_A_PASS, RESTYLE_SHOP_DAY, mayRestyle } from './hand-restyle';
+import { REELS_A_DAY, REELS_A_PASS, RESTYLE_REEL_ACTION, mayRestyleReel, mayRetry, RESTYLE_ACTION, RESTYLE_A_DAY, RESTYLE_A_PASS, RESTYLE_SHOP_DAY, mayRestyle } from './hand-restyle';
 import { ANY, handLooks, isHand, topicRefs, TOPIC_TRADES } from './design-topics';
 import { recipesFor, suitsCount } from './design-recipes';
 import { PlanDraftService } from './plan-draft.service';
@@ -74,8 +74,9 @@ describe('rt743 the pass', () => {
   it('and can be turned off', async () => { process.env.HAND_RESTYLE = 'false'; try { expect(await world([post()]).svc.restyleWaiting(NOW)).toBe(0); } finally { delete process.env.HAND_RESTYLE; } });
 });
 
+const DRAWN_AT = Date.UTC(2026, 11, 30, 6, 0);
 describe('rt745 the reels are filmed again too, and a post given up on gets one more go', () => {
-  const FILMED = new Date(REEL_HAND_FROM - 3_600_000);
+  const FILMED = new Date(DRAWN_AT - 3_600_000);
   const reel = (x: R = {}, spec: R = {}): R => ({ ...post(), media: [{ url: 'https://cdn/reel.mp4', kind: 'video' }], updatedAt: FILMED, designSpec: { kind: 'reel', cut: 'plain', headline: 'Fresh set', assetIds: ['A-1'], story: { kind: 'detail', lines: ['One', 'Two'] }, ...spec }, ...x });
   const world = (posts: R[], logs: R[] = [], today: R[] = []) => {
     const writes: { where: R; data: R }[] = []; const log = jest.fn(async (_x: R) => undefined); const reads: R[] = [];
@@ -90,16 +91,19 @@ describe('rt745 the reels are filmed again too, and a post given up on gets one 
   };
   const filmed = (id: string, t = 'A', at = FILMED, action = 'autopilot.designed') => ({ tenantId: t, resourceId: id, action, createdAt: at });
 
-  it('a reel the machine filmed before the hand-made pieces, untouched since, is queued; the old one stays on the post', async () => {
+  it('a reel the machine filmed before there were templates, untouched since, is queued; the old one stays on the post', async () => {
     const w = world([reel()], [filmed('p1')]); expect(await w.svc.restyleReels(NOW)).toBe(1); const p = w.posts[0];
-    expect(p.designState).toBe('todo'); expect((p.media as R[])[0].url).toBe('https://cdn/reel.mp4'); expect(p.designSpec).toMatchObject({ kind: 'reel', hand: 1, was: 'https://cdn/reel.mp4' });
+    expect(p.designState).toBe('todo'); expect((p.media as R[])[0].url).toBe('https://cdn/reel.mp4'); expect(p.designSpec).toMatchObject({ kind: 'reel', hand: 2, tv: 1, was: 'https://cdn/reel.mp4' }); expect(typeof (p.designSpec as R).tpl).toBe('string');
     expect(w.log.mock.calls[0][0]).toMatchObject({ tenantId: 'A', action: RESTYLE_REEL_ACTION, resourceId: 'p1' });
   });
   it.each<[string, R, R[]]>([
-    ['the staff saved the post after it was filmed', { updatedAt: new Date(REEL_HAND_FROM - 1_000_000) }, [filmed('p1')]], ['it was filmed with the new pieces', { updatedAt: new Date(REEL_HAND_FROM + 1) }, [filmed('p1', 'A', new Date(REEL_HAND_FROM + 1))]],
+    ['the staff saved the post after it was filmed', { updatedAt: new Date(DRAWN_AT - 1_000_000) }, [filmed('p1')]],
     ['something else was done to it last', {}, [filmed('p1', 'A', FILMED, 'content.design_choose')]], ['only another shop has a line for it', {}, [filmed('p1', 'B')]], ['the shop approved it', { approvedAt: NOW }, [filmed('p1')]],
   ])('not when %s', async (_n, x, logs) => { const w = world([reel(x)], logs); expect(await w.svc.restyleReels(NOW)).toBe(0); expect(w.writes).toHaveLength(0); });
   it('not a raw clip, not one a person asked for again', () => { expect(mayRestyleReel(reel(), NOW)).toBe(true); expect(mayRestyleReel(reel({}, { cut: undefined }), NOW)).toBe(false); expect(mayRestyleReel(reel({}, { redo: 2 }), NOW)).toBe(false); });
+  it('rt762: once for the templates — also a reel the machine already went back to for the hand-made pieces; never one made since, nor one a person asked for after', () => {
+    expect(mayRestyleReel(reel({}, { hand: 1, redo: 1 }), NOW)).toBe(true); expect(mayRestyleReel(reel({}, { tv: 1 }), NOW)).toBe(false); expect(mayRestyleReel(reel({}, { tv: 1, tpl: 'tear', hand: 2, redo: 1 }), NOW)).toBe(false); expect(mayRestyleReel(reel({}, { redo: 1 }), NOW)).toBe(false); expect(mayRestyleReel(reel({}, { cut: 'spoken' }), NOW)).toBe(false);
+  });
   it('two at a time, with a limit for the day', async () => {
     const posts = ['1', '2', '3'].map((i) => reel({ id: i, tenantId: i === '3' ? 'B' : 'A' }, { assetIds: [i === '3' ? 'B-1' : 'A-1'] })); const logs = posts.map((p) => filmed(String(p.id), String(p.tenantId)));
     const w = world(posts, logs); expect(await w.svc.restyleReels(NOW)).toBe(REELS_A_PASS); for (const x of w.writes) expect(x.where.tenantId).toBe('A');

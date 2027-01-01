@@ -69,8 +69,14 @@ export class PlanDraftController {
   }
 
   @Post('post/:id/redesign')
-  redesignPost(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string) {
-    return this.drafts.redesignPost(user, id);
+  redesignPost(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string, @Body() body: { tpl?: unknown }) {
+    return this.drafts.redesignPost(user, id, body?.tpl);
+  }
+
+  /** rt762: the video templates this post can be given. Team only; this salon's posts only. */
+  @Get('post/:id/video-templates')
+  videoTemplates(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string) {
+    return this.drafts.videoTemplates(user, id);
   }
 
   /** rt686: "Máy thiết kế bài này" — a plan draft with words only gets a design (library searched again, else designed word pictures). Team only; drafts only. */

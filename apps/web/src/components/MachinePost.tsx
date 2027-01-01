@@ -14,6 +14,7 @@ import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { instantToWall } from '../lib/datetime';
 import { PlanDayRequest, type DayRequestBody } from './PlanDayRequest';
 import { DesignHint } from './DesignHint';
+import { VideoPick } from './VideoPick';
 import { DesignFix } from './DesignFix';
 import type { DayWorkApi, DayWorkTikTok, DayWorkView } from './PlanDayWork';
 
@@ -254,6 +255,9 @@ export function MachinePost({ day, tz, today, api, onDay, onClose, onChanged }: 
                     {api.redesign && <button type="button" disabled={Boolean(busy) || !p.canRedesign} title={p.canRedesign ? 'Giữ nguyên content và ảnh, máy dựng kiểu thiết kế khác' : 'Bài này chưa thiết kế lại được (máy đang dựng, hoặc bài không do máy thiết kế)'} onClick={() => void run('redesign', () => api.redesign!(day))} style={btn('line', Boolean(busy) || !p.canRedesign)}>{busy === 'redesign' ? 'Đang gửi máy dựng…' : 'Thiết kế lại toàn bộ, kiểu khác'}</button>}
                     {api.request && <button type="button" disabled={Boolean(busy) || !isDraft} onClick={() => setAgain(true)} style={btn('line', Boolean(busy) || !isDraft)}>Đổi ảnh, clip rồi làm lại</button>}
                   </div>
+                  {api.videos && api.video && p.canRedesign && p.media.some((m) => m.kind === 'video') && (
+                    <VideoPick load={() => api.videos!(p.id)} disabled={Boolean(busy)} choose={async (key) => { const why = await api.video!(p.id, key); const v = await api.load(day); take(v as View); onChanged(); return why; }} />
+                  )}
                   {api.learnHint && api.redesign && p.canRedesign && (
                     <DesignHint learn={api.learnHint} disabled={Boolean(busy)}
                       redesign={async () => { try { const v = (await api.redesign!(day)).view as View; take(v); onChanged(); if (v.post?.designState === 'todo' && api.drawNow) void api.drawNow(v.post.id).then(() => api.load(day)).then((n) => { take(n as View); onChanged(); }).catch(() => undefined); return null; } catch (e) { return e instanceof Error ? e.message : 'Chưa thiết kế lại được'; } }} />

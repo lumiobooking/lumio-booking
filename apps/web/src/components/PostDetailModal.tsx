@@ -2,6 +2,7 @@
 
 import { needsApproval } from '../lib/approval';
 import { DesignHint, type HintBody } from './DesignHint';
+import { VideoPick, type VideoPickView } from './VideoPick';
 import { DesignFix } from './DesignFix';
 import { FacebookGrid, hasFacebookGrid } from './FacebookView';
 import type { FixResult } from '../lib/design-fix';
@@ -109,7 +110,7 @@ const fmtWall = (w: string, vi: boolean) => {
 };
 
 export function PostDetailModal({
-  post, vi, salonTz, onClose, onEdit, onPublish, onPublishWithout, onCancel, onRedesign, onRewrite, onDesign, onHint, onFix, onChoose, onApprove, turn, onSkip, onFacebookView, busy,
+  post, vi, salonTz, onClose, onEdit, onPublish, onPublishWithout, onCancel, onRedesign, onVideos, onVideo, onRewrite, onDesign, onHint, onFix, onChoose, onApprove, turn, onSkip, onFacebookView, busy,
 }: {
   post: DetailPost;
   vi: boolean;
@@ -127,6 +128,9 @@ export function PostDetailModal({
   onCancel?: (() => void) | null;
   /** rt604: "Thiết kế lại" for this post — resolves to null when sent, or to the reason it could not be */
   onRedesign?: (() => Promise<string | null>) | null;
+  /** rt762: the video templates this post can be given, and giving it one — resolves to null when drawn, or to the reason it could not be */
+  onVideos?: (() => Promise<VideoPickView>) | null;
+  onVideo?: ((key: string) => Promise<string | null>) | null;
   /** rt698: "Sửa chỗ sai" — correct one detail of this post's design by a sentence; the design is kept (never a redesign) */
   onFix?: ((prompt: string) => Promise<FixResult & { draw?: string | null }>) | null;
   /** rt688: teach the shop's style memory a hint (words, sample pictures or a clip) before designing again; answers the recipe written down */
@@ -141,6 +145,7 @@ export function PostDetailModal({
   onFacebookView?: (() => Promise<{ pictures: string[]; whole: boolean }>) | null;
   busy?: boolean;
 }) {
+  const isReel = Boolean(post.reelCut);
   // rt604: every picture of the post can be looked at, one at a time, and the wide one Google gets
   const [sel, setSel] = useState(0);
   const [redo, setRedo] = useState<{ busy: boolean; ok?: boolean; text?: string }>({ busy: false });
@@ -485,6 +490,10 @@ export function PostDetailModal({
           {/* rt698: two separate things. First: correct a wrong detail and keep the design. */}
           {onFix && post.canRedesign && !post.designing && (
             <DesignFix compact fix={async (prompt) => { const r = await onFix(prompt); if (r.ok) setSel(0); return r; }} disabled={busy || redo.busy} video={Boolean(post.reelCut)} />
+          )}
+          {/* rt762: a video can also be given a template by name */}
+          {onVideos && onVideo && post.canRedesign && !post.designing && isReel && (
+            <VideoPick load={onVideos} disabled={busy || redo.busy} choose={async (key) => { const why = await onVideo(key); if (!why) setSel(0); return why; }} />
           )}
           {/* rt688: second — design the WHOLE post again, optionally by a hint (words, sample pictures or a clip) learned for this shop */}
           {onHint && onRedesign && post.canRedesign && !post.designing && (

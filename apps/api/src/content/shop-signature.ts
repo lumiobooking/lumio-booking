@@ -108,17 +108,22 @@ export function mixedReel(list: readonly ReelFormat[], tenantId: string, turn: n
 }
 
 /** What a shop has worn lately, read off its own posts' designs (newest first): the look chosen for each, and each reel's edit. */
-export function wornLately(specs: readonly unknown[]): { looks: string[]; reels: string[]; /** rt699: the turn of each board reel among them (see nextBoardTurn) */ boards: number[] } {
-  const looks: string[] = []; const reels: string[] = []; const boards: number[] = [];
+export function wornLately(specs: readonly unknown[]): { looks: string[]; reels: string[]; /** rt699: the turn of each board reel among them (see nextBoardTurn) */ boards: number[]; /** rt762: what each of its reels wore, its template (`tpl:…`) or its edit */ marks: string[] } {
+  const marks: string[] = []; const looks: string[] = []; const reels: string[] = []; const boards: number[] = [];
   for (const raw of specs) {
     const s = raw as { kind?: unknown; reel?: unknown; chosen?: unknown; options?: unknown; boardTurn?: unknown } | null;
     if (!s || typeof s !== 'object') continue;
-    if (s.kind === 'reel') { if (typeof s.reel === 'string') reels.push(s.reel); if (s.reel === 'board' && Number.isInteger(s.boardTurn) && Number(s.boardTurn) >= 0) boards.push(Number(s.boardTurn)); continue; }
+    if (s.kind === 'reel') { const m = markOfReel(raw); if (m) marks.push(m); if (typeof s.reel === 'string') reels.push(s.reel); if (s.reel === 'board' && Number.isInteger(s.boardTurn) && Number(s.boardTurn) >= 0) boards.push(Number(s.boardTurn)); continue; }
     const opts = Array.isArray(s.options) ? s.options as { recipe?: unknown }[] : [];
     const key = opts[Number.isInteger(s.chosen) ? Number(s.chosen) : 0]?.recipe;
     if (typeof key === 'string' && !looks.includes(key)) looks.push(key);
   }
-  return { looks, reels, boards };
+  return { looks, reels, boards, marks };
+}
+/** rt762: a reel drawn in a template says so; one not drawn yet, what it was asked for; any other, its edit. */
+function markOfReel(raw: unknown): string | null {
+  const s = raw as { tpl?: unknown; reel?: unknown; cut?: unknown }; if (typeof s.cut === 'string' && s.cut.startsWith('tpl:')) return s.cut;
+  if (typeof s.tpl === 'string' && (s.cut === undefined || s.cut === null)) return `tpl:${s.tpl}`; return typeof s.reel === 'string' ? s.reel : null;
 }
 
 /**

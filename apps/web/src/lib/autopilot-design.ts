@@ -14,8 +14,9 @@ import { liftFor, reelCues, sfxFor, soundSeed, type Sound } from './reel-sound';
 import { grain, sparkles } from './design-fx';
 import { designComposed, isCompose, type Pic } from './design-compose';
 import { occasionAccent } from './design-occasion';
-import { handClear } from './reel-hand';
-import { cutFor, isReelFormat, isStory, paintEnd, paintShot, paintStory, paintWords, storyPunch, storyShape, reelPalette, reelPlan, reelRich, rateAt, shotAt, sourcesOf, takeStarts, type ReelFormat, type ReelPlan } from './reel-format';
+import { handClear, handKnows } from './reel-hand';
+import { cutFor, isReelFormat, isStory, paintEnd, paintShot, paintStory, paintWords, storyPunch, storyShape, reelPalette, reelPlan, reelRich, rateAt, shotAt, sourcesOf, takeStarts, topicPlan, type ReelFormat, type ReelPlan } from './reel-format';
+import { isReelTpl, topicWords } from './reel-topic';
 
 export interface DesignSpec {
   /** rt621: the shop's own lettering and paper */
@@ -48,6 +49,8 @@ export interface DesignSpec {
   lang?: string;
   /** rt618: the way this reel is edited ('reveal' | 'beats' | 'editorial' | 'explain'); absent → the older plain cut */
   reel?: string;
+  /** rt762: the template made for this post's subject or day (lib/reel-topic); `reel` stays beside it as the edit to fall back to */
+  tpl?: string;
   /** rt693: what the reel is made of — its trade's dress (lib/reel-dress): 'craft' | 'dish' | 'calm' | 'steps' | 'print' */
   dress?: string;
   /** rt699: the shop's turn through its board scenes (set by the API on a board reel) */
@@ -452,6 +455,15 @@ function averageOfSource(p: Pic): [number, number, number] | null {
   } catch { return null; }
 }
 
+/** rt762: the plan of this reel: its template when it has one, else its trade's edit. Pure. */
+export function planOf(format: ReelFormat, n: number, spec: Pick<DesignSpec, 'tpl' | 'vary' | 'story' | 'dress' | 'boardTurn' | 'headline' | 'sub' | 'salon' | 'lang'>): ReelPlan {
+  const story = isStory(spec.story) ? spec.story : null;
+  if (isReelTpl(spec.tpl)) return topicPlan(spec.tpl, n, topicWords(spec.tpl, { headline: spec.headline, sub: spec.sub, salon: spec.salon, lang: spec.lang, story }).lines.length);
+  return reelPlan(format, n, spec.vary ?? 0, !!story, story ? storyShape(story) : undefined, spec.dress, spec.boardTurn);
+}
+/** rt705: which sound marks which moment — the trade's own, turned by this video's seed (reel-sound). A template says its own moments; it is paper being handled, like the board. */
+const cuesOf = (plan: ReelPlan, spec: DesignSpec) => reelCues(plan.beats ?? plan.shots, { dress: spec.dress, seed: soundSeed(spec), board: plan.format === 'board', end: true, occasion: spec.occasion });
+
 /**
  * rt618 — the reel, EDITED in a format (reel-format.ts): the hook on the first
  * frame, the screen changing every couple of seconds, hard cuts, the reveal
@@ -470,7 +482,7 @@ export async function designFormatReel(format: ReelFormat, clips: Blob[], photos
     else for (const b of photos.slice(0, 5)) { const u = URL.createObjectURL(b); urls.push(u); imgs.push(await loadImg(u)); }
     const n = vids.length || imgs.length;
     if (!n) throw new Error('Không có clip hay ảnh để dựng.');
-    const plan = reelPlan(format, n, spec.vary ?? 0, isStory(spec.story), isStory(spec.story) ? storyShape(spec.story) : undefined, spec.dress, spec.boardTurn);
+    const plan = planOf(format, n, spec);
     // rt622: every take of a clip is ANOTHER MOMENT of it (one clip cut four ways used to be the same seconds
     // reframed). The hero take sits on the clip's best-looking stretch; the others are spread along it.
     //
@@ -511,18 +523,17 @@ export async function designFormatReel(format: ReelFormat, clips: Blob[], photos
     for (const [i, x] of vids.entries()) await seek(x.v, starts[i][0] ?? 0); // back to where each begins (they ran while the others woke)
     const lead = pics()[0];
     const pal = reelPalette(occasionAccent(spec.occasion, spec.accent), lead ? averageOfSource(lead) : null, spec.sig?.paper);
-    const words = { headline: spec.headline, sub: spec.sub, salon: spec.salon, link: spec.link, accent: spec.accent, voice: spec.sig?.voice, tag: typeof spec.tag === 'string' ? spec.tag : undefined, proof: typeof spec.proof === 'string' ? spec.proof : undefined, dress: typeof spec.dress === 'string' ? spec.dress : undefined, trade: typeof spec.industry === 'string' ? spec.industry : undefined, occasion: typeof spec.occasion === 'string' ? spec.occasion : undefined, lang: spec.lang, ring: !vids.length && !!spec.foci?.[plan.shots[plan.shots.length - 1]?.src ?? 0] /* rt704: never on a clip — the work moves in a clip, and the point was read from one frame of it */ };
+    const words = { headline: spec.headline, sub: spec.sub, salon: spec.salon, link: spec.link, accent: spec.accent, voice: spec.sig?.voice, tag: typeof spec.tag === 'string' ? spec.tag : undefined, proof: typeof spec.proof === 'string' ? spec.proof : undefined, dress: typeof spec.dress === 'string' ? spec.dress : undefined, trade: typeof spec.industry === 'string' ? spec.industry : undefined, occasion: typeof spec.occasion === 'string' ? spec.occasion : undefined, lang: spec.lang, story: isStory(spec.story) ? spec.story : null, ring: !vids.length && !!spec.foci?.[plan.shots[plan.shots.length - 1]?.src ?? 0] /* rt704: never on a clip — the work moves in a clip, and the point was read from one frame of it */ };
     // rt743: every piece of cut paper this reel will show is made now, before the recording runs: a frame then only puts them down
     { handClear(); const sc = document.createElement('canvas'); sc.width = 1080; sc.height = 1920; const x = sc.getContext('2d')!; const story = isStory(spec.story) ? spec.story : null;
       for (const [i, s] of plan.shots.entries()) for (const u of [0.35, 0.8]) { const t = s.len * u; paintShot(x, 1080, 1920, plan, i, t, pics(), pal, null, spec.dress, spec.foci, words); paintWords(x, 1080, 1920, plan, s.at + t, words, pal); paintStory(x, 1080, 1920, plan, s.at + t, story, words, pal); }
-      paintEnd(x, 1080, 1920, plan, plan.end * 0.8, sc, words, pal); }
+      if (plan.end) paintEnd(x, 1080, 1920, plan, plan.end * 0.8, sc, words, pal); }
     const r = await startRecorder(1080, 1920, spec.music !== false);
     const { ctx, W, H, snapshot } = r; const snap = snapshot.getContext('2d')!;
     const hold = document.createElement('canvas'); hold.width = W; hold.height = H; const holdCtx = hold.getContext('2d')!;
     if (r.audio && spec.music !== false) music = startMusic(r.audio.ctx, r.audio.dest, plan.total, spec.look, spec.mood, soundSeed(spec));
     const cue = cues(r); let frame = 0; let first: HTMLCanvasElement | null = null;
-    // rt705: which sound marks which moment — the trade's own, turned by this video's seed (reel-sound)
-    const marks = reelCues(plan.shots, { dress: spec.dress, seed: soundSeed(spec), board: plan.format === 'board', end: true, occasion: spec.occasion });
+    const marks = cuesOf(plan, spec); let beat = 0; // (a template's moments fall inside its shots: they are played as the clock passes them)
     // the clips on screen stop with the edit's clock while the page is hidden, and go on with it
     let playing: HTMLVideoElement[] = [];
     // (only for a hidden page: when the edit is held for a clip that is not ready, the clips must keep running)
@@ -536,9 +547,10 @@ export async function designFormatReel(format: ReelFormat, clips: Blob[], photos
       // a player that is off screen is sent, while it runs, to where the NEXT shot needs it: it gets there as the cut comes
       for (const u of cast[i + 1] ?? []) if (u.el && !on.some((o) => o.el === u.el)) void seek(u.el, Math.max(0, (starts[u.src][u.k] ?? 0) - s.len));
       // sound marks what the edit does, sparingly: the hook landing, the screen becoming something else, the reveal
-      { const m = marks.find((x) => x.i === i); if (m) cue(`m${i}`, m.kind); }
+      if (!plan.beats) { const m = marks.find((x) => x.i === i); if (m) cue(`m${i}`, m.kind); }
       await playFor(s.len, (t) => {
         frame += 1;
+        if (plan.beats) while (beat < plan.beats.length && s.at + t >= plan.beats[beat].at) { const m = marks.find((x) => x.i === beat); if (m) cue(`m${beat}`, m.kind); beat += 1; }
         if (s.ramp && t < 0.4) for (const u of on) if (u.el) u.el.playbackRate = rateAt(s, t);
         { // rt640: the picture pushes in a touch as each line of the story lands
           const pz = isStory(spec.story) ? storyPunch(plan, plan.shots[i].at + t, spec.story) : 1;
@@ -555,8 +567,8 @@ export async function designFormatReel(format: ReelFormat, clips: Blob[], photos
       snap.drawImage(hold, 0, 0);
     }
     playing = [];
-    { const m = marks.find((x) => x.event === 'end'); if (m) cue('end', m.kind); }
-    await playFor(plan.end, (t) => { paintEnd(ctx, W, H, plan, t, hold, words, pal); }, (t) => onProgress?.(Math.min(1, (plan.body + t) / plan.total)));
+    if (plan.end) { const m = marks.find((x) => x.event === 'end'); if (m) cue('end', m.kind); }
+    if (plan.end) await playFor(plan.end, (t) => { paintEnd(ctx, W, H, plan, t, hold, words, pal); }, (t) => onProgress?.(Math.min(1, (plan.body + t) / plan.total)));
     return await r.stop();
   } finally {
     music?.stop(); if (holdClips) holdListeners.delete(holdClips); setHold('clip', false);
@@ -601,8 +613,9 @@ async function soundTrack(plan: ReelPlan, spec: DesignSpec): Promise<{ track: Au
   const off = new OfflineAudioContext(2, Math.ceil(rate * plan.total), rate); const ctx = off as unknown as AudioContext;
   startMusic(ctx, off.destination, plan.total, spec.look, spec.mood, soundSeed(spec));
   // rt705: the trade's own sounds, turned by this video's seed; one more as the invitation comes
-  for (const m of reelCues(plan.shots, { dress: spec.dress, seed: soundSeed(spec), board: plan.format === 'board', end: true, occasion: spec.occasion })) {
-    const at = m.event === 'end' ? plan.body : plan.shots[m.i].at;
+  for (const m of cuesOf(plan, spec)) {
+    // (a template's invitation comes inside it; an edit's at its end card)
+    const at = m.event === 'end' ? (plan.end ? plan.body : plan.payoffFrom) : (plan.beats ?? plan.shots)[m.i].at;
     try { sfx(ctx, off.destination, m.kind, at + 0.01); } catch { /* sound is a bonus */ }
   }
   // rt705: lifted to be heard on a phone (nobody speaks in this one; a speaking clip keeps its own balance)
@@ -657,7 +670,7 @@ export async function renderFormatReel(format: ReelFormat, clips: Blob[], photos
     else for (const b of photos.slice(0, 5)) { const u = URL.createObjectURL(b); urls.push(u); imgs.push(await loadImg(u)); }
     const n = vids.length || imgs.length;
     if (!n) throw new Error('Không có clip hay ảnh để dựng.');
-    const plan = reelPlan(format, n, spec.vary ?? 0, isStory(spec.story), isStory(spec.story) ? storyShape(spec.story) : undefined, spec.dress, spec.boardTurn);
+    const plan = planOf(format, n, spec);
     // where each take of each clip starts (the hero take on the clip's best stretch, the others spread along it)
     const uses = plan.shots.map((sh) => sourcesOf(sh).map((src) => ({ src, shot: sh })));
     const starts: number[][] = [];
@@ -693,7 +706,7 @@ export async function renderFormatReel(format: ReelFormat, clips: Blob[], photos
     encoder.configure(cfg); reelRich(true);
     const total = Math.round(plan.total * FPS); const bodyFrames = Math.round(plan.body * FPS);
     let pal: ReturnType<typeof reelPalette> | null = null; let first: HTMLCanvasElement | null = null; let lastShot = -1;
-    const words = { headline: spec.headline, sub: spec.sub, salon: spec.salon, link: spec.link, accent: spec.accent, voice: spec.sig?.voice, tag: typeof spec.tag === 'string' ? spec.tag : undefined, proof: typeof spec.proof === 'string' ? spec.proof : undefined, dress: typeof spec.dress === 'string' ? spec.dress : undefined, trade: typeof spec.industry === 'string' ? spec.industry : undefined, occasion: typeof spec.occasion === 'string' ? spec.occasion : undefined, lang: spec.lang, ring: !vids.length && !!spec.foci?.[plan.shots[plan.shots.length - 1]?.src ?? 0] /* rt704: never on a clip — the work moves in a clip, and the point was read from one frame of it */ };
+    const words = { headline: spec.headline, sub: spec.sub, salon: spec.salon, link: spec.link, accent: spec.accent, voice: spec.sig?.voice, tag: typeof spec.tag === 'string' ? spec.tag : undefined, proof: typeof spec.proof === 'string' ? spec.proof : undefined, dress: typeof spec.dress === 'string' ? spec.dress : undefined, trade: typeof spec.industry === 'string' ? spec.industry : undefined, occasion: typeof spec.occasion === 'string' ? spec.occasion : undefined, lang: spec.lang, story: isStory(spec.story) ? spec.story : null, ring: !vids.length && !!spec.foci?.[plan.shots[plan.shots.length - 1]?.src ?? 0] /* rt704: never on a clip — the work moves in a clip, and the point was read from one frame of it */ };
     for (let f = 0; f < total; f += 1) {
       if (got.broke) throw got.broke;
       const T = f / FPS;
@@ -875,7 +888,13 @@ export async function designAny(
       const fmt = cutFor(spec.reel, cl.length ? Math.min(4, cl.length) : Math.min(5, ph.length), spec.dress);
       // rt695: each source's subject point goes with it (the clips' when there are clips, else the photos' — the same order the cut loads them in)
       const aimed: DesignSpec = { ...spec, foci: (cl.length ? clips.slice(0, 4) : stills.slice(0, 5)).map((a) => a.focus ?? null) };
-      const cut = await renderFormatReel(fmt, cl, ph, aimed).catch(() => designFormatReel(fmt, cl, ph, aimed));
+      // rt762: the template made for this post's subject or day; should it fail on this footage, the trade's own edit
+      if (isReelTpl(spec.tpl) && handKnows(spec.industry)) {
+        const own = await renderFormatReel(fmt, cl, ph, aimed).catch(() => designFormatReel(fmt, cl, ph, aimed)).catch(() => null);
+        if (own) return { blob: own.blob, name: `reel.${own.ext}`, kind: 'video', cut: `tpl:${spec.tpl}` };
+      }
+      const plain: DesignSpec = { ...aimed, tpl: undefined };
+      const cut = await renderFormatReel(fmt, cl, ph, plain).catch(() => designFormatReel(fmt, cl, ph, plain));
       return { blob: cut.blob, name: `reel.${cut.ext}`, kind: 'video', cut: fmt };
     } catch { /* the plain cut below still makes the reel */ }
   }

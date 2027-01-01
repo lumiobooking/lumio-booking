@@ -980,7 +980,7 @@ export class SocialPublishService {
         // rt631: bookings made through this post's own link; null when the post went out before links were marked
         bookings: r.status === 'posted' && wasTagged((r as { commentLog?: unknown }).commentLog, r.id) ? booked.get(postCode(r.id)) ?? 0 : null,
         // rt619: for a video, how it was actually cut (and what to do when the new edit did not run)
-        reelCut: (design.spec as { kind?: unknown } | null)?.kind === 'reel' && design.state === 'done' ? reelCutNote((design.spec as { reel?: unknown }).reel, (design.spec as { cut?: unknown }).cut, (design.spec as { redo?: unknown }).redo) ?? undefined : undefined,
+        reelCut: (design.spec as { kind?: unknown } | null)?.kind === 'reel' && design.state === 'done' ? reelCutNote((design.spec as { reel?: unknown }).reel, (design.spec as { cut?: unknown }).cut, (design.spec as { redo?: unknown }).redo, (design.spec as { tpl?: unknown }).tpl) ?? undefined : undefined,
         // rt707: which music the video carries, by name
         reelMusic: (design.spec as { kind?: unknown } | null)?.kind === 'reel' && design.state === 'done' ? tuneName((design.spec as { tune?: unknown }).tune, (design.spec as { music?: unknown }).music) : undefined,
         // rt609: the one sentence the second look gave for its pick

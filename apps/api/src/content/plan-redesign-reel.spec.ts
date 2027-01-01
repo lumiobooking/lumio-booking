@@ -53,7 +53,8 @@ describe('rt701 — a reel designed again is never cut the way it just was', () 
   it('rt702: a plan reel carries no web link inside the video (one file goes to every channel, TikTok included); a picture post keeps its link', async () => {
     const { svc, team, drawn, posts } = make(3); await svc.redesign(team('tenant-a'), day); const s = drawn();
     expect(s.kind).toBe('reel'); expect(s.link).toBe(''); expect(String(s.salon)).toBe('Lumio Salon');
-    expect(JSON.stringify(posts[0].designSpec)).not.toMatch(/https?:|lumiobooking/);
+    const { was: _was, ...made } = posts[0].designSpec as Record<string, unknown>; void _was; // (the old file's address is kept beside the design, not drawn)
+    expect(JSON.stringify(made)).not.toMatch(/https?:|lumiobooking/);
   });
 
   it('what a reel wore is what was really drawn, when the page said so', () => {

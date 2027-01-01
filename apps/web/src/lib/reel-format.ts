@@ -28,6 +28,7 @@ import { fitBlock, type Pic } from './design-compose';
 import { handAsk, handClear, handEnd, handHook, handLine, handNote, handOf, handTag } from './reel-hand';
 import { boardRich, boardScenes, paintBoard, paintBoardEnd, paintBoardWords, BOARD_SCENES, type BoardScene } from './reel-board';
 import { inkOn, paletteOf } from './design-recipe';
+import { PACE, paintTopic, topicCut, topicGrade, type ReelTpl, type TopicStory } from './reel-topic';
 
 type Ctx = CanvasRenderingContext2D;
 
@@ -46,7 +47,7 @@ export const REEL_NAMES: Record<ReelFormat, { vi: string; en: string }> = {
 /** The part of a 9:16 frame TikTok and Reels do not cover: tabs on top, caption below, buttons on the right. */
 export const SAFE = { x0: 0.08, x1: 0.86, y0: 0.13, y1: 0.75 } as const;
 
-export type ShotMode = 'full' | 'card' | 'split' | 'inset' | 'panel' | 'board';
+export type ShotMode = 'full' | 'card' | 'split' | 'inset' | 'panel' | 'board' | 'topic';
 export interface ReelShot {
   /** which source (clip or photo) fills it, and for a split screen the second one */
   src: number; src2?: number;
@@ -75,7 +76,9 @@ export interface ReelPlan { format: ReelFormat; shots: ReelShot[]; body: number;
   /** rt638: which of the format's ways of setting its words this reel uses (0 = the first; only a reel with a seed has another) */
   alt: number;
   /** rt701: which MAKE of its trade's dress this reel wears (0–2): the same materials put together another way, so a reel designed again does not come back with the same hook and invitation */
-  make: number }
+  make: number;
+  /** rt762: this reel is one of the templates made for a subject or a day (reel-topic.ts): it draws its own words and its own ending, and says itself which moments are worth a sound */
+  tpl?: ReelTpl; beats?: { at: number; mode: string; flash?: boolean }[] }
 
 export const END_CARD = 2.4;
 
@@ -155,6 +158,16 @@ export function reelPlan(format: ReelFormat, n: number, seed = 0, story = false,
   return { format, shots, body, end: END_CARD, total: Math.round((body + END_CARD) * 100) / 100, // the hook leaves with the first cut in the reveal (it must not ride onto the next shot); elsewhere it holds across it
     // (rt639: with lines to show after it, the slow format's headline leaves sooner)
     hookUntil: Math.min(body, format === 'editorial' ? (story ? 3.2 : 5.4) : format === 'reveal' ? shots[0].len : 2.6), payoffFrom: Math.round((lastShot.at + 0.5) * 100) / 100, alt, make: makeOf(seed) };
+}
+
+/**
+ * rt762: the plan of a template reel. Its stretches are shots (so each clip is played from its own best moments); it has
+ * no end card, the template's last beat is its ending. Pure.
+ */
+export function topicPlan(tpl: ReelTpl, n: number, lines = 0): ReelPlan {
+  const c = topicCut(tpl, n, lines); const takes = new Map<number, number>();
+  const shots: ReelShot[] = c.shots.map((s) => { const take = takes.get(s.src) ?? 0; for (const u of s.srcs) takes.set(u, (takes.get(u) ?? 0) + 1); return { src: s.src, srcs: s.srcs, at: s.at, len: s.len, mode: 'topic', zoom: [1, 1], focus: [0.5, 0.5], tilt: 0, rate: 1, take, ...(s.hero ? { hero: true } : {}) }; });
+  return { format: 'board', shots, body: c.total, end: 0, total: c.total, hookUntil: Math.min(c.total, 2 * PACE), payoffFrom: c.ask, alt: 0, make: 0, tpl, beats: c.beats.map((b, i) => ({ at: b.at, mode: `b${i}`, ...(b.flash ? { flash: true } : {}) })) };
 }
 
 /**
@@ -259,7 +272,7 @@ export function sourcesOf(shot: ReelShot): number[] { if (shot.srcs?.length) ret
 
 // ------------------------------------------------------------------ painting
 
-interface Words { headline: string; sub: string; salon: string; link: string; accent: string; /** rt621: the shop's lettering */ voice?: string; /** rt640: the service this reel is about and how long it takes, from the shop's own menu */ tag?: string; /** rt641: the shop's own Google rating line */ proof?: string; /** rt693: what the reel is made of — its trade's dress (reel-dress.ts) */ dress?: string; /** rt743: whose trade this is — the reel is then made by the same hand as the shop's photo posts (reel-hand.ts) */ trade?: string; /** rt699: the occasion the post is for, and the shop's language (a board's seal names the day) */ occasion?: string; lang?: string; /** rt701: the last shot is framed on the work, so the craft dress may ring it */ ring?: boolean }
+interface Words { headline: string; sub: string; salon: string; link: string; accent: string; /** rt621: the shop's lettering */ voice?: string; /** rt640: the service this reel is about and how long it takes, from the shop's own menu */ tag?: string; /** rt641: the shop's own Google rating line */ proof?: string; /** rt693: what the reel is made of — its trade's dress (reel-dress.ts) */ dress?: string; /** rt743: whose trade this is — the reel is then made by the same hand as the shop's photo posts (reel-hand.ts) */ trade?: string; /** rt699: the occasion the post is for, and the shop's language (a board's seal names the day) */ occasion?: string; lang?: string; /** rt701: the last shot is framed on the work, so the craft dress may ring it */ ring?: boolean; /** rt762: the post's own lines, for a template reel */ story?: TopicStory | null }
 type Pal = Record<string, string>;
 const up = (t: string) => String(t || '').toLocaleUpperCase('vi');
 const track = (ctx: Ctx, px: number) => { try { (ctx as Ctx & { letterSpacing?: string }).letterSpacing = `${px}px`; } catch { /* no tracking */ } };
@@ -278,6 +291,7 @@ export function reelFace(own: (px: number) => string, voice?: string, italic = f
   return own;
 }
 
+const str = (v: unknown): string | undefined => (typeof v === 'string' ? v : undefined);
 const isStill = (p: Pic) => !('videoWidth' in (p.el as object));
 
 /**
@@ -288,7 +302,7 @@ const isStill = (p: Pic) => !('videoWidth' in (p.el as object));
  * keeps the cheap versions. The renderer turns this on for its run.
  */
 let rich = false;
-export function reelRich(on: boolean) { rich = on; boardRich(on); handClear(); }
+export function reelRich(on: boolean) { rich = on; boardRich(on); topicGrade(on ? GRADE : ''); handClear(); }
 /** The grade: a little contrast and colour, a touch of warmth — phone footage under salon light comes out flat and cold. */
 const GRADE = 'contrast(1.08) saturate(1.14) brightness(1.02) sepia(0.06)';
 const backOut = (x: number) => { const q = Math.max(0, Math.min(1, x)) - 1; return 1 + 2.2 * q * q * q + 1.2 * q * q; };
@@ -373,8 +387,10 @@ export function aimAt(zoom: number, focus: [number, number], at: readonly [numbe
   return { zoom: Math.max(zoom, need), focus: [c(at[0] + (focus[0] - 0.5) * 0.3), c(at[1] + (focus[1] - 0.5) * 0.3)] };
 }
 
-export function paintShot(ctx: Ctx, W: number, H: number, plan: ReelPlan, i: number, t: number, srcs: (Pic | undefined)[], pal: Pal, prev?: CanvasImageSource | null, dress?: unknown, foci?: readonly (readonly [number, number] | null | undefined)[], /** rt743 */ by?: { headline?: string; salon?: string; trade?: unknown; occasion?: unknown; lang?: string } | null) {
+export function paintShot(ctx: Ctx, W: number, H: number, plan: ReelPlan, i: number, t: number, srcs: (Pic | undefined)[], pal: Pal, prev?: CanvasImageSource | null, dress?: unknown, foci?: readonly (readonly [number, number] | null | undefined)[], /** rt743 */ by?: { headline?: string; sub?: string; salon?: string; trade?: unknown; occasion?: unknown; lang?: string; story?: TopicStory | null } | null) {
   const s = plan.shots[i]; const k = W / 1080; const p = Math.min(1, t / s.len); const T = s.at + t;
+  // rt762: a template reel draws everything here — the sources, its words and its ending
+  if (plan.tpl) { paintTopic(ctx, W, plan.tpl, T, srcs, { headline: by?.headline ?? '', sub: by?.sub ?? '', salon: by?.salon ?? '', lang: by?.lang, occasion: str(by?.occasion), trade: str(by?.trade), story: by?.story }, pal, foci); return; }
   // rt696: a board shot is a sheet of paper with the sources laid on it as cards
   if (s.mode === 'board' && s.scene) { paintBoard(ctx, W, H, { scene: s.scene, srcs: s.srcs ?? [s.src], len: s.len, paper: s.paper ?? 0, lean: s.lean ?? 1, stay: i === plan.shots.length - 1, opens: i === 0 }, t, srcs, pal, dress, foci, by); return; }
   // rt622: the move eases out of the cut and into the next one — a hand on the lens, not a motor
@@ -538,6 +554,7 @@ function hairline(ctx: Ctx, W: number, H: number, k: number, p: number) {
 
 /** Everything written over the body of the reel at time T: the hook, the shop, the invitation at the pay-off. */
 export function paintWords(ctx: Ctx, W: number, H: number, plan: ReelPlan, T: number, w: Words, pal: Pal) {
+  if (plan.tpl) return; // rt762: a template has written its own
   if (plan.format === 'board') return; // rt696: a board sets its own words (paintStory), as labels on the sheet
   const k = W / 1080; const { i } = shotAt(plan, T); const shot = plan.shots[i];
   const x0 = W * SAFE.x0; const wide = W * (SAFE.x1 - SAFE.x0);
@@ -677,7 +694,7 @@ export function storySlots(plan: ReelPlan, n: number): { from: number; len: numb
  * puts on a point being made. 1 = no push. Pure.
  */
 export function storyPunch(plan: ReelPlan, T: number, story: ReelStory): number {
-  if (plan.format === 'board') return 1; // (a sheet of paper is not pushed in on)
+  if (plan.tpl || plan.format === 'board') return 1; // (a sheet of paper is not pushed in on)
   for (const s of storyWindows(plan, story)) { if (!s) continue; const q = T - s.from; if (q >= 0 && q < 0.5) return 1 + 0.045 * (1 - ease(q / 0.5)); }
   return 1;
 }
@@ -730,6 +747,7 @@ function paintBeforeAfter(ctx: Ctx, W: number, H: number, plan: ReelPlan, T: num
  * a ring drawn round it. Each line slides in, holds and leaves before the next. Only the post's own lines are drawn.
  */
 export function paintStory(ctx: Ctx, W: number, H: number, plan: ReelPlan, T: number, story: ReelStory | null | undefined, w: Words, pal: Pal) {
+  if (plan.tpl) return;
   if (plan.format === 'board') { // rt696: the board's words — the shop, the link and this scene's labels, with the story's lines where the scene is built on them
     const { i, t } = shotAt(plan, T); const s = plan.shots[i];
     if (s?.scene) paintBoardWords(ctx, W, H, { scene: s.scene, srcs: s.srcs ?? [s.src], len: s.len, paper: s.paper ?? 0, lean: s.lean ?? 1, stay: i === plan.shots.length - 1, opens: i === 0 }, t, w, story && isStory(story) ? story.lines : [], pal, w.dress);

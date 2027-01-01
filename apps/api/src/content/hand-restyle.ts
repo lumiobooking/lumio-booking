@@ -46,14 +46,14 @@ export const RESTYLE_REEL_ACTION = 'content.plan_restyled_reel';
 export const REELS_A_PASS = 2;
 export const REELS_A_DAY = 60;
 export const REELS_SHOP_DAY = 2;
-/** reels drawn from here on already wear the hand-made pieces (rt743 went live 30/12/2026, 12:45 in Vietnam) */
-export const REEL_HAND_FROM = Date.UTC(2026, 11, 30, 6, 0);
 
-/** May this waiting reel be filmed again? The same rules as a photo post; who touched it last is asked of the audit log. Pure. */
+/** May this waiting reel be filmed again? The same rules as a photo post; who touched it last is asked of the audit log.
+ * rt762: a reel designed before there were templates for its subject or day (`tv`) is filmed once more, also one the machine
+ * already went back to for the hand-made pieces (hand 1, its one redo being the machine's own). Pure. */
 export function mayRestyleReel(p: unknown, now: Date): boolean {
   const r = (p && typeof p === 'object' ? p : {}) as Parameters<typeof stillWaiting>[0] & { designSpec?: unknown; media?: unknown };
   const s = (r.designSpec && typeof r.designSpec === 'object' ? r.designSpec : {}) as Record<string, unknown>;
-  if (!stillWaiting(r, now) || s.kind !== 'reel' || !s.cut || s.hand || s.redo || s.promo || s.fixes || Number.isInteger(s.pin) || s.pickedBy === 'team') return false;
+  if (!stillWaiting(r, now) || s.kind !== 'reel' || !s.cut || s.cut === 'spoken' || s.tv || !(Number(s.hand ?? 0) === Number(s.redo ?? 0) && Number(s.hand ?? 0) <= 1) || s.promo || s.fixes || Number.isInteger(s.pin) || s.pickedBy === 'team') return false;
   const m = (Array.isArray(r.media) ? r.media : []) as { kind?: unknown; url?: unknown }[]; return m.length === 1 && m[0]?.kind === 'video' && !!m[0].url;
 }
 

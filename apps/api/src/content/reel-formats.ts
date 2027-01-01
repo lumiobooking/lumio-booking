@@ -7,6 +7,7 @@
  * formats — a web test reads this list.
  */
 import { freshReel, mixedReel } from './shop-signature';
+import { videoTemplateName } from './reel-topics';
 
 export type ReelFormat = 'reveal' | 'beats' | 'editorial' | 'explain' | 'board';
 export const REEL_FORMATS: readonly ReelFormat[] = ['reveal', 'beats', 'editorial', 'explain', 'board'];
@@ -28,10 +29,13 @@ export const REEL_NAMES_VI: Record<ReelFormat, string> = { reveal: 'Hook rồi l
  * "did the new edit run?" has an answer on the screen. `wanted` is the format
  * the design asked for, `cut` what the page that drew it reports. Pure.
  */
-export function reelCutNote(wanted: unknown, cut: unknown, redo?: unknown): { name: string; ok: boolean } | null {
+export function reelCutNote(wanted: unknown, cut: unknown, redo?: unknown, /** rt762: the template asked for, by key */ tpl?: unknown): { name: string; ok: boolean } | null {
   const isF = (v: unknown): v is ReelFormat => (REEL_FORMATS as readonly string[]).includes(String(v));
   // rt704: how many times it has been designed again is said too — so "did my press do anything?" has an answer on the screen
   const times = Number.isInteger(redo) && Number(redo) > 0 ? ` · đã thiết kế lại ${Number(redo)} lần` : '';
+  // rt762: drawn in a template made for its subject or its day
+  const own = typeof cut === 'string' && cut.startsWith('tpl:') ? videoTemplateName(cut.slice(4)) : null; if (own) return { name: `Mẫu ${own}${times}`, ok: true };
+  const asked = videoTemplateName(tpl); if (asked && isF(cut)) return { name: `${REEL_NAMES_VI[cut]}${times}. Máy đã chọn mẫu "${asked}" nhưng trang này dựng kiểu cũ: tải lại trang (Ctrl+F5) rồi nhấn "Thiết kế lại toàn bộ"`, ok: false };
   // rt704: a page that drew ANOTHER edit than the one asked for is a page running older code (it does not know the edit asked for)
   if (isF(cut) && isF(wanted) && cut !== wanted) return { name: `${REEL_NAMES_VI[cut]}${times}. Máy đã chọn kiểu "${REEL_NAMES_VI[wanted]}" nhưng trang này dựng kiểu cũ: tải lại trang (Ctrl+F5) rồi nhấn "Thiết kế lại toàn bộ"`, ok: false };
   if (isF(cut)) return { name: `${REEL_NAMES_VI[cut]}${times}`, ok: true };

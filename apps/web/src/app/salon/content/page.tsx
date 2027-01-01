@@ -1292,6 +1292,9 @@ function Inner() {
       learnHint: async (body) => { const r = await apiFetch<{ learned?: { recipe?: string } }>('/ai-video/brain/learn', { method: 'POST', token, body }); return { recipe: r.learned?.recipe ?? '' }; },
       // rt686: a draft with words only gets a design; and a queued design is drawn at once in this browser
       design: (postId) => apiFetch<{ view: DayWorkView }>(`/content/plan-sheet/draft/post/${postId}/design`, { method: 'POST', token }),
+      // rt762: a video template chosen by name, then drawn at once in this browser
+      videos: (postId) => apiFetch(`/content/plan-sheet/draft/post/${postId}/video-templates`, { token }),
+      video: async (postId, key) => { try { await apiFetch(`/content/plan-sheet/draft/post/${postId}/redesign`, { method: 'POST', token, body: { tpl: key } }); } catch (e) { return e instanceof Error ? e.message : 'error'; } const { drawPostNow } = await import('../../../lib/design-run'); return drawPostNow(token, postId); },
       drawNow: async (postId) => { const { drawPostNow } = await import('../../../lib/design-run'); await drawPostNow(token, postId); },
       // rt685: "Viết lại content" — the words again, pictures and design kept
       rewrite: (postId, ask) => apiFetch<{ view: DayWorkView }>(`/content/plan-sheet/draft/post/${postId}/rewrite`, { method: 'POST', token, body: ask ? { ask } : {} }),
@@ -2438,6 +2441,15 @@ function Inner() {
             onRewrite={canEditPlan ? async (ask) => {
               try { await apiFetch(`/content/plan-sheet/draft/post/${p.id}/rewrite`, { method: 'POST', token, body: ask ? { ask } : {} }); await loadQueue(); return null; }
               catch (e) { return e instanceof Error ? e.message : 'error'; }
+            } : null}
+            onVideos={canEditPlan ? () => apiFetch(`/content/plan-sheet/draft/post/${p.id}/video-templates`, { token }) : null}
+            onVideo={canEditPlan ? async (key) => {
+              try { await apiFetch(`/content/plan-sheet/draft/post/${p.id}/redesign`, { method: 'POST', token, body: { tpl: key } }); }
+              catch (e) { return e instanceof Error ? e.message : 'error'; }
+              const { drawPostNow } = await import('../../../lib/design-run');
+              const why = await drawPostNow(token, p.id);
+              await loadQueue();
+              return why;
             } : null}
             onRedesign={canEditPlan ? async () => {
               // rt605: queued, then drawn at once in THIS browser — no waiting on the designer machine

@@ -22,6 +22,8 @@ type Pal = Record<string, string>;
 type Tones = [string, string, string];
 
 const SLUG: Record<string, TradeSlug> = { NAIL: 'nail', LASH: 'lash', HAIR: 'hair', SPA: 'spa', MASSAGE: 'massage', DENTAL: 'dental', RESTAURANT: 'rest', FAST_FOOD: 'fast', CAFE: 'cafe', REAL_ESTATE: 'home', SERVICE: 'serv' };
+/** Is this a trade whose hand we have? Pure. */
+export const handKnows = (trade: unknown): boolean => String(trade ?? '').toUpperCase() in SLUG;
 /** an occasion's inks (design-recipes-topic) and its cut pieces, the first the largest */
 const DAY: Partial<Record<Occasion, [ink: string, ...pieces: string[]]>> = {
   christmas: ['christmas', 'pine', 'bauble'], newyear: ['newyear', 'firework', 'clock'], tet: ['tet', 'blossom', 'lantern'], valentine: ['valentine', 'heart', 'letter'],
@@ -52,27 +54,27 @@ export function handOf(w: { headline?: string; salon?: string; trade?: unknown; 
 // ------------------------------------------------------------------ pieces, drawn once
 
 const kept = new Map<string, HTMLCanvasElement>(); const KEEP = 70;
-const make = (w: number, h: number): HTMLCanvasElement => { const c = document.createElement('canvas'); c.width = Math.max(1, Math.ceil(w)); c.height = Math.max(1, Math.ceil(h)); return c; };
+export const make = (w: number, h: number): HTMLCanvasElement => { const c = document.createElement('canvas'); c.width = Math.max(1, Math.ceil(w)); c.height = Math.max(1, Math.ceil(h)); return c; };
 /** Forget the pieces of the last reel. */
 export function handClear() { kept.clear(); }
-function piece(key: string, w: number, h: number, draw: (c: Ctx) => void): HTMLCanvasElement {
+export function piece(key: string, w: number, h: number, draw: (c: Ctx) => void): HTMLCanvasElement {
   const had = kept.get(key); if (had) return had;
   const c = make(w, h); draw(c.getContext('2d')!); if (kept.size >= KEEP) kept.delete(kept.keys().next().value as string); kept.set(key, c); return c;
 }
-const cl = (x: number) => Math.max(0, Math.min(1, x));
-const pr = (t: number, a: number, d: number) => cl((t - a) / d);
-const back = (x: number) => { const q = cl(x); if (q <= 0) return 0; const u = q - 1; return 1 + 2.1 * u * u * u + 1.1 * u * u; };
-const out3 = (x: number) => 1 - (1 - cl(x)) ** 3;
+export const cl = (x: number) => Math.max(0, Math.min(1, x));
+export const pr = (t: number, a: number, d: number) => cl((t - a) / d);
+export const back = (x: number) => { const q = cl(x); if (q <= 0) return 0; const u = q - 1; return 1 + 2.1 * u * u * u + 1.1 * u * u; };
+export const out3 = (x: number) => 1 - (1 - cl(x)) ** 3;
 /** put a finished piece down, its middle at cx, cy: grown by k, turned */
-function put(ctx: Ctx, c: HTMLCanvasElement, cx: number, cy: number, k = 1, deg = 0, a = 1) {
+export function put(ctx: Ctx, c: HTMLCanvasElement, cx: number, cy: number, k = 1, deg = 0, a = 1) {
   if (k <= 0 || a <= 0) return; ctx.save(); ctx.globalAlpha *= a; ctx.translate(cx, cy); ctx.rotate((deg * Math.PI) / 180); ctx.scale(k, k); ctx.drawImage(c, -c.width / 2, -c.height / 2); ctx.restore();
 }
 const hexRgb = (x: string) => [1, 3, 5].map((i) => parseInt(x.slice(i, i + 2), 16));
-const on = (ink: string, ground: string, want = 3) => legible(ink, hexRgb(ground), want);
+export const on = (ink: string, ground: string, want = 3) => legible(ink, hexRgb(ground), want);
 
 const M = 40;
 /** A sheet of paper, cut or torn, with its shade and its grain. Its box is w × h inside a margin of M. */
-function sheet(w: number, h: number, c: string, seed: number, how: 'cut' | 'torn', texture: 'fibre' | 'crumple' = 'fibre', extra?: (x: Ctx) => void): HTMLCanvasElement {
+export function sheet(w: number, h: number, c: string, seed: number, how: 'cut' | 'torn', texture: 'fibre' | 'crumple' = 'fibre', extra?: (x: Ctx) => void): HTMLCanvasElement {
   return piece(`sheet|${w}|${h}|${c}|${seed}|${how}|${texture}|${extra ? extra.toString().length : 0}`, w + 2 * M, h + 2 * M, (x) => {
     if (how === 'torn') { lay(x, 1, () => poly(x, tornEdge(M - 7, M - 7, w + 14, h + 14, seed + 3, 13)), '#FFFDF6'); x.fillStyle = c; poly(x, tornEdge(M, M, w, h, seed, 12)); x.fill(); } else lay(x, 1, () => poly(x, cutEdge(M, M, w, h, seed, 0.02)), c);
     x.save(); poly(x, how === 'torn' ? tornEdge(M, M, w, h, seed, 12) : cutEdge(M, M, w, h, seed, 0.02)); x.clip(); drawPaper(x, texture, M, M, w, h, 1, seed, '#000', 0.9); extra?.(x); x.restore();
@@ -92,9 +94,9 @@ export function stampPiece(hand: Hand, salon: string, r: number, c: string, grou
   return piece(`stamp|${salon}|${r}|${c}|${ground}|${hand.stamp}`, 2 * r + 2 * M, 2 * r + 2 * M, (x) => drawStamp(x, make, salon, hand.stamp, r + M, r + M, r, c, 1, hand.seed, (px) => bodyFont(px, 700), 0, ground));
 }
 export function tapePiece(w: number, c: string, seed: number): HTMLCanvasElement { return piece(`tape|${w}|${c}|${seed}`, w + 2 * M, w * 0.4 + 2 * M, (x) => drawTape(x, (w + 2 * M) / 2, (w * 0.4 + 2 * M) / 2, w, c, 1, seed, 0)); }
-function pen(shape: PenShape, w: number, h: number, c: string, t: number, seed: number): HTMLCanvasElement { return piece(`pen|${shape}|${w}|${h}|${c}|${t}|${seed}`, w + 2 * M, h + 2 * M, (x) => drawPen(x, shape, M, M, w, h, c, t, seed)); }
+export function pen(shape: PenShape, w: number, h: number, c: string, t: number, seed: number): HTMLCanvasElement { return piece(`pen|${shape}|${w}|${h}|${c}|${t}|${seed}`, w + 2 * M, h + 2 * M, (x) => drawPen(x, shape, M, M, w, h, c, t, seed)); }
 /** One line of type in a face, brought down until it fits; capitals where the face is all capitals. */
-function linePiece(face: Face, text: string, w: number, max: number, c: string, o: { lines?: number; align?: 'left' | 'center' } = {}): HTMLCanvasElement {
+export function linePiece(face: Face, text: string, w: number, max: number, c: string, o: { lines?: number; align?: 'left' | 'center' } = {}): HTMLCanvasElement {
   const f = viFace(face, text, 'cta'); const str = CAPS.has(f) ? text.toLocaleUpperCase('vi') : text; const key = `line|${f}|${str}|${w}|${max}|${c}|${o.lines}|${o.align}`; const had = kept.get(key); if (had) return had; const q = make(4, 4).getContext('2d')!; let px = max; let rows = [str];
   for (; px > 26; px -= 2) {
     q.font = FACE[f](px); rows = []; let line = '';
@@ -196,7 +198,7 @@ export function handHook(ctx: Ctx, W: number, hand: Hand, T: number, out: number
   ctx.restore();
 }
 /** A jagged sticker with the trade's tool on it. */
-function burst(hand: Hand): HTMLCanvasElement { return piece(`burst|${hand.seed}|${hand.art[0]}`, 380, 380, (x) => { drawBurst(x, 190, 190, 138, 20, hand.pop, 1, hand.seed); printArt(x, make, hand.art[0], 110, 110, 160, 160, ['#FFF6E6', hand.warm, hand.ink], { seed: hand.seed, s: 1 }); }); }
+export function burst(hand: Hand): HTMLCanvasElement { return piece(`burst|${hand.seed}|${hand.art[0]}`, 380, 380, (x) => { drawBurst(x, 190, 190, 138, 20, hand.pop, 1, hand.seed); printArt(x, make, hand.art[0], 110, 110, 160, 160, ['#FFF6E6', hand.warm, hand.ink], { seed: hand.seed, s: 1 }); }); }
 
 /** The invitation at the pay-off: a strip of the shop's colour, taped down, and a pen arrow to it. */
 export function handAsk(ctx: Ctx, W: number, hand: Hand, t: number, cta: string, y = 1330, arrow = true) {

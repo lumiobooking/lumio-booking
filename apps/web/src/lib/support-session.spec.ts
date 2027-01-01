@@ -88,3 +88,14 @@ describe('a refused salon session (8 hours over) stays in its own tab', () => {
     expect(planForRefusal().kind).toBe('back-to-agency');
   });
 });
+
+describe('rt758 coming back to Lumio\'s own pages from a salon', () => {
+  const at = (own: Store, pathname: string) => { tab(own); (globalThis as unknown as { window: { location: unknown } }).window.location = { pathname }; };
+  it('the Support pages use the person\'s own login; the salon is still there on the salon\'s pages', () => {
+    const t: Store = new Map(); at(t, '/salon/content'); enterSupportSession(salon('A'));
+    for (const p of ['/agency', '/agency/rollout', '/super-admin/tenants']) { at(t, p); expect(readSession()?.accessToken).toBe('agency-token'); }
+    at(t, '/salon/content'); expect(readSession()?.user.tenantId).toBe('A'); at(t, '/agency-fake'); expect(readSession()?.user.tenantId).toBe('A');
+  });
+  it('a refused login on those pages is the login itself, never a salon to renew', () => { const t: Store = new Map(); at(t, '/agency'); enterSupportSession(salon('A')); expect(planForRefusal(1, 'agency-token').kind).toBe('logout'); });
+  it('a tab left open with an old login does not sign out the new one', () => { at(new Map(), '/agency'); expect(planForRefusal(1, 'old-token').kind).toBe('reload'); expect(planForRefusal(1, 'agency-token').kind).toBe('logout'); });
+});

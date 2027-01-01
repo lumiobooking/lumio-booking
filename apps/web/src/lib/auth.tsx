@@ -2,7 +2,7 @@
 
 import { claimTenantCache } from './tenant-ui-cache';
 import { resetUiIndustry } from './ui-industry';
-import { createContext, useContext, useEffect, useState, ReactNode } from 'react';
+import { createContext, useContext, useEffect, useRef, useState, ReactNode } from 'react';
 import { apiFetch, setUnauthorizedHandler, setSessionTenant } from './api';
 import { readSession, clearAllSessions, AUTH_KEY, leaveSupportSession, planForRefusal, renewSupportSession } from './support-session';
 
@@ -59,6 +59,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [token, setToken] = useState<string | null>(null);
   const [user, setUser] = useState<AuthUser | null>(null);
   const [ready, setReady] = useState(false);
+  const using = useRef<string | null>(null); using.current = token;
 
   // Restore the session on first mount: this tab's own salon session (Lumio
   // Support working inside one salon — per tab, see support-session.ts), else
@@ -111,7 +112,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUnauthorizedHandler(() => {
       if (handling) return;
       handling = true;
-      const plan = planForRefusal();
+      const plan = planForRefusal(Date.now(), using.current);
+      if (plan.kind === 'reload') { window.location.reload(); return; }
       if (plan.kind === 'renew') {
         void apiFetch<{ accessToken: string; tenant: { id: string; name: string }; level?: string; custom?: boolean; capabilities?: string[] }>(
           `/support/enter/${plan.tenantId}`, { method: 'POST', token: plan.agencyToken, body: {} },
@@ -145,6 +147,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       method: 'POST',
       body: { email, password, ...(captchaToken ? { captchaToken } : {}) },
     });
+    leaveSupportSession(); // rt758: whoever signs in here is themselves, not the salon this tab was last inside
     setToken(res.accessToken);
     setUser(res.user);
     setSessionTenant(res.user.tenantId ?? null);
@@ -155,6 +158,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }
 
   function adopt(res: LoginResponse): AuthUser {
+    leaveSupportSession(); // rt758: whoever signs in here is themselves, not the salon this tab was last inside
     setToken(res.accessToken);
     setUser(res.user);
     setSessionTenant(res.user.tenantId ?? null);

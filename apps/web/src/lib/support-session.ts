@@ -29,6 +29,17 @@ const parse = (raw: string | null): StoredSession | null => {
 };
 
 /**
+ * rt758: the pages of Lumio itself, where nobody is inside a salon. A tab keeps its salon session when the person
+ * comes back here with the Back button or an address typed by hand; the page then took them for a salon owner, sent
+ * them to /login, and signing in again did not help because the salon session was still the one read first. On these
+ * pages the shared login is the only one that counts. The tab's salon session is left alone: going forward again works.
+ */
+export function onHomePages(path?: string): boolean {
+  const p = path ?? (typeof window === 'undefined' ? '' : window.location?.pathname ?? '');
+  return /^\/(agency|super-admin)(\/|$)/.test(p);
+}
+
+/**
  * The session this tab should run as: its own salon session first, else the
  * login shared by every tab. A salon session left in localStorage by the old
  * code is moved out of the shared slot on first sight, and the agency login
@@ -39,7 +50,7 @@ export function readSession(): StoredSession | null {
   if (typeof window === 'undefined') return null;
   try {
     const own = parse(window.sessionStorage.getItem(SUPPORT_SESSION_KEY));
-    if (own) return own;
+    if (own && !(onHomePages() && parse(window.localStorage.getItem(AUTH_KEY)))) return own;
   } catch { /* storage blocked: fall through */ }
   try {
     const shared = parse(window.localStorage.getItem(AUTH_KEY));
@@ -96,17 +107,20 @@ export function clearAllSessions(): void {
 export type RefusalPlan =
   | { kind: 'renew'; tenantId: string; agencyToken: string; session: StoredSession }
   | { kind: 'back-to-agency' }
+  /** another tab has signed in since: this tab only has to pick that login up */
+  | { kind: 'reload' }
   | { kind: 'logout' };
 
 const RENEWED_KEY = 'lumio_support_renewed_at';
 
-export function planForRefusal(now = Date.now()): RefusalPlan {
+/** `refused`: the token this tab was using. A tab left open with an old login must not sign out the new one. */
+export function planForRefusal(now = Date.now(), refused?: string | null): RefusalPlan {
   if (typeof window === 'undefined') return { kind: 'logout' };
   let own: StoredSession | null = null;
   let home: StoredSession | null = null;
   try { own = parse(window.sessionStorage.getItem(SUPPORT_SESSION_KEY)); } catch { own = null; }
   try { home = parse(window.localStorage.getItem(AUTH_KEY)); } catch { home = null; }
-  if (!own?.user?.supportSession) return { kind: 'logout' };
+  if (!own?.user?.supportSession || onHomePages()) return refused && home && home.accessToken !== refused ? { kind: 'reload' } : { kind: 'logout' };
   const tenantId = typeof own.user.tenantId === 'string' ? own.user.tenantId : '';
   if (!tenantId || !home || home.user?.supportSession) return { kind: 'back-to-agency' };
   // Renewed a moment ago and refused again: something else is wrong — do not loop.

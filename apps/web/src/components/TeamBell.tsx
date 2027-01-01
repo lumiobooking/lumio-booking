@@ -1,7 +1,6 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { ago } from '../lib/ago';
 
 /**
  * The team's bell on the agency list.
@@ -74,7 +73,14 @@ export function noticeSummary(n: RowNotice): string {
   return parts.join(' · ');
 }
 
-export { ago };
+export function ago(iso: string): string {
+  const m = Math.max(0, Math.round((Date.now() - Date.parse(iso)) / 60_000));
+  if (m < 1) return 'vừa xong';
+  if (m < 60) return `${m} phút`;
+  const h = Math.round(m / 60);
+  if (h < 24) return `${h} giờ`;
+  return `${Math.round(h / 24)} ngày`;
+}
 
 export function TeamBell({ items, onOpen, busy }: {
   /** The page owns the fetch — the same list feeds the pills on each row. */

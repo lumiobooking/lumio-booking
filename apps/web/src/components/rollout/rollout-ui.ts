@@ -9,9 +9,9 @@ export interface Line {
 }
 export type MyLine = Line & { phone: string | null; free: boolean; talkedToday: boolean };
 export interface DayCount { contacted: number; missed: number; confirmed: number; denied: number }
-export interface MineData { name: string; today: string; target: number; day: DayCount; shops: MyLine[] }
+export interface MineData { lead?: boolean; name: string; today: string; target: number; day: DayCount; shops: MyLine[] }
 export interface BoardData {
-  day: string; today: string; target: number; totals: { shops: number } & Record<Part, Record<Step, number>>; texts: number;
+  boss?: boolean; day: string; today: string; target: number; totals: { shops: number } & Record<Part, Record<Step, number>>; texts: number;
   staff: ({ id: string; name: string; team: string; done: number; total: number } & DayCount)[]; people: { id: string; name: string; team: string }[]; shops: Line[]; off: { id: string; name: string }[];
   todo: {
     denied: { id: string; name: string; by: string | null; calledAt: string | null; at: string }[]; asks: { id: string; name: string; by: string; phone: string | null; email: string | null; nowPhone: string | null; nowEmail: string | null; staff: string | null }[];

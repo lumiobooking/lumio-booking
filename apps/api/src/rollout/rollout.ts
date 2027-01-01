@@ -74,7 +74,7 @@ export function readShop(events: readonly Ev[], now = new Date()): ShopRead {
   const asks = ITEMS.filter((i) => (i === 'media' ? media : programs) === 'wait');
   const ask = asks.map((i) => saidOf(i)!).sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())[0] ?? null;
   const no = [...list].reverse().find((e) => e.kind === 'denied') ?? null;
-  const settled = no && list.some((e) => (e.kind === 'settled' || e.kind === 'assigned') && e.createdAt > no.createdAt);
+  const settled = no && list.some((e) => e.kind === 'settled' && e.createdAt > no.createdAt);
   return {
     media, programs, all: lower(media, programs), last: calls[calls.length - 1] ?? null, ask, asks,
     since: ask?.createdAt ?? null,

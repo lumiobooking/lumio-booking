@@ -77,11 +77,11 @@ function world() {
   const notes: any = { sendLumioSms: async (i: any) => { out.push({ way: 'sms', to: i.recipient, body: i.body, tenantId: i.tenantId }); return sms.ok ? { success: true } : { success: false, error: 'x' }; }, sendEmailRaw: async (i: any) => { out.push({ way: 'email', to: i.recipient, body: i.body, tenantId: i.tenantId }); return { success: true, provider: 'gmail' }; } };
   const logs: any[] = []; const svc = new RolloutService(prisma, notes, { getNotificationSettings: async () => ({ twilio: {} }) } as any, { log: async (x: any) => { logs.push(x); } } as any);
   for (const [id, team, tz, market] of [['A', 'X', 'America/Chicago', 'US'], ['B', 'Y', 'America/Chicago', 'US'], ['V', '', 'Asia/Ho_Chi_Minh', 'VN']]) { rows.tenant.push({ id, name: `Shop ${id}`, supportTeam: team, timezone: tz, market, businessType: 'SALON', status: 'ACTIVE', deletedAt: null, contactPhone: '(312) 555-0000' }); rows.user.push({ id: `o${id}`, tenantId: id, role: 'SALON_ADMIN', isActive: true, email: `owner-${id}@x.test`.toLowerCase(), phone: id === 'V' ? '0912345678' : `31255501${id === 'A' ? '11' : '22'}` }); }
-  for (const [id, team, level] of [['u1', 'X', 'content'], ['u2', 'Y', 'content']]) rows.user.push({ id, tenantId: null, role: 'SUPPORT', isActive: true, firstName: id === 'u1' ? 'Thảo' : 'Huy', email: `${id}@lumio.test`, phone: null, supportTeam: team, supportLevel: level, supportCaps: [] });
+  for (const [id, team, level] of [['u1', 'X', 'content'], ['u2', 'Y', 'content'], ['lead', 'Z', 'full']]) rows.user.push({ id, tenantId: null, role: 'SUPPORT', isActive: true, firstName: id === 'u1' ? 'Thảo' : id === 'u2' ? 'Huy' : 'Lan', email: `${id}@lumio.test`, phone: null, supportTeam: team, supportLevel: level, supportCaps: [] });
   rows.user.push({ id: 'boss', tenantId: null, role: 'SUPER_ADMIN', isActive: true, firstName: 'Anh', email: 'boss@lumio.test' });
   const as = (id: string, role = 'SUPPORT') => ({ userId: id, role: role as UserRole, tenantId: null, email: `${id}@lumio.test` }) as any;
   const code = (id: string) => rows.rolloutShop.find((r) => r.tenantId === id).code as string; const six = () => /\b(\d{6})\b/.exec(out[out.length - 1].body)![1];
-  return { rows, svc, out, sms, logs, code, six, u1: as('u1'), u2: as('u2'), boss: as('boss', 'SUPER_ADMIN'), owner: { ...as('oA', 'SALON_ADMIN'), tenantId: 'A' } };
+  return { rows, svc, out, sms, logs, code, six, u1: as('u1'), u2: as('u2'), lead: as('lead'), boss: as('boss', 'SUPER_ADMIN'), owner: { ...as('oA', 'SALON_ADMIN'), tenantId: 'A' } };
 }
 const tomorrow = () => new Date(Date.now() + 2 * 86_400_000).toISOString().slice(0, 10);
 const call = { result: 'talk', media: 'send', dueOn: tomorrow(), note: 'Chị sẽ gửi thêm hình' };
@@ -130,6 +130,16 @@ describe('rt755 the owner\'s yes', () => {
   it('what changed after the code was sent has to be read again', async () => {
     const w = world(); await w.svc.call(w.u1, 'A', call); const v: any = await w.svc.view(w.code('A')); await w.svc.sendCode(w.code('A'), { rev: v.rev }); const six = w.six(); await w.svc.call(w.u1, 'A', { ...call, note: 'Nội dung khác' });
     await expect(w.svc.confirm(w.code('A'), { rev: v.rev, code: six })).rejects.toThrow('vừa được cập nhật'); const now: any = await w.svc.view(w.code('A')); await expect(w.svc.confirm(w.code('A'), { rev: now.rev, code: six })).rejects.toThrow('chưa đúng');
+  });
+});
+
+describe('rt757 managing from a support account', () => {
+  it('a full-level account sees the whole team and hands out shops; the checks on fraud stay a Super Admin\'s', async () => {
+    const w = world(); await w.svc.call(w.u1, 'A', call); await w.svc.deny(w.code('A')); await w.svc.setOwner(w.u1, 'A', { phone: '3125559999' });
+    const b = await w.svc.board(w.lead); expect([b.boss, b.shops.length]).toEqual([false, 3]); expect((await w.svc.mine(w.lead)).lead).toBe(true); expect((await w.svc.mine(w.u1)).lead).toBe(false);
+    await w.svc.assign(w.lead, 'A', 'u2'); expect((await w.svc.board(w.boss)).todo.denied).toHaveLength(1); // moving the shop does not wipe the trace
+    for (const f of [() => w.svc.decideOwner(w.lead, 'A', true), () => w.svc.settle(w.lead, 'A'), () => w.svc.setTarget(w.lead, 3)]) await expect(f()).rejects.toThrow('quản lý'); expect((await w.svc.setOwner(w.lead, 'A', { phone: '3125559998' })).waits).toBe(true);
+    await w.svc.assign(w.boss, 'A', 'u1'); expect((await w.svc.board(w.boss)).todo.denied).toEqual([]);
   });
 });
 

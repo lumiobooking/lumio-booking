@@ -20,8 +20,8 @@ function saying(e: ShopEvent): string {
 }
 const source = (e: ShopEvent): [string, string] => (['confirm', 'change', 'denied'].includes(e.kind) ? ['Chủ tiệm bấm trên link', T.good] : e.kind === 'contact' || e.kind === 'remind' ? [`${e.by ?? 'Nhân viên'} tự ghi`, T.warn] : e.by ? [e.by, T.mute] : ['Hệ thống', T.mute]);
 
-export function ShopSheet({ id, token, boss, people, onClose, onChanged, onEnter }: { id: string; token: string; boss: boolean; people: { id: string; name: string }[]; onClose: () => void; onChanged: () => void; onEnter: (tenantId: string, href: string) => void }) {
-  const [s, setS] = useState<ShopFile | null>(null); const [err, setErr] = useState(''); const [busy, setBusy] = useState(false); const [form, setForm] = useState(!boss);
+export function ShopSheet({ id, token, boss, lead = boss, people, onClose, onChanged, onEnter }: { id: string; token: string; boss: boolean; lead?: boolean; people: { id: string; name: string }[]; onClose: () => void; onChanged: () => void; onEnter: (tenantId: string, href: string) => void }) {
+  const [s, setS] = useState<ShopFile | null>(null); const [err, setErr] = useState(''); const [busy, setBusy] = useState(false); const [form, setForm] = useState(!lead);
   const [result, setResult] = useState(''); const [media, setMedia] = useState(''); const [programs, setPrograms] = useState(''); const [note, setNote] = useState(''); const [due, setDue] = useState('');
   const [msg, setMsg] = useState<{ text: string; mailed?: boolean } | null>(null); const [copied, setCopied] = useState(false); const [own, setOwn] = useState<{ phone: string; email: string } | null>(null); const box = useRef<HTMLDivElement>(null);
   const load = useCallback(async () => { try { setS(await apiFetch<ShopFile>(`/support/rollout/shops/${id}`, { token, quiet: true })); } catch (e) { setErr(e instanceof Error ? e.message : 'Chưa tải được.'); } }, [id, token]);
@@ -70,7 +70,7 @@ export function ShopSheet({ id, token, boss, people, onClose, onChanged, onEnter
               : <button type="button" onClick={() => setOwn({ phone: s.owner.phone ?? '', email: s.owner.email ?? '' })} style={{ ...quiet, justifySelf: 'start' }}>{boss ? 'Đổi số hoặc email' : 'Đề nghị đổi số hoặc email'}</button>}
           </section>
 
-          {boss && <section style={{ ...card, display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'end' }}><label style={{ display: 'grid', gap: 6, flex: '1 1 220px', fontSize: 14 }}>Giao tiệm này cho<select value={s.assigneeId ?? ''} disabled={busy} onChange={(e) => void post('assign', { userId: e.target.value || null })} style={field}><option value="">Chưa giao</option>{people.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label><button type="button" disabled={busy} onClick={() => void post('off', { off: !s.off })} style={btn()}>{s.off ? 'Đưa lại vào danh sách' : 'Bỏ khỏi danh sách triển khai'}</button></section>}
+          {lead && <section style={{ ...card, display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'end' }}><label style={{ display: 'grid', gap: 6, flex: '1 1 220px', fontSize: 14 }}>Giao tiệm này cho<select value={s.assigneeId ?? ''} disabled={busy} onChange={(e) => void post('assign', { userId: e.target.value || null })} style={field}><option value="">Chưa giao</option>{people.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label><button type="button" disabled={busy} onClick={() => void post('off', { off: !s.off })} style={btn()}>{s.off ? 'Đưa lại vào danh sách' : 'Bỏ khỏi danh sách triển khai'}</button></section>}
 
           <section style={{ ...card, display: 'grid', gap: 4 }}>
             <h2 style={h2}>Diễn biến</h2>{!s.events.length && <span style={{ color: T.mute }}>Chưa có gì được ghi.</span>}

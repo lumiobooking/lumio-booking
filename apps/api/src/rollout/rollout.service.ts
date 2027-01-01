@@ -26,7 +26,8 @@ import {
 type Row = any; // eslint-disable-line @typescript-eslint/no-explicit-any
 const PLAN_LINK_KEY = 'post_review_link';
 const CODE_FOR = 'rollout-confirm';
-export interface Me { id: string; name: string; boss: boolean; team: string | null }
+/** `lead`: may see the whole team and hand out shops — a Super Admin, or a full-level support account (the bar that moves a salon between teams). `boss`: a Super Admin. */
+export interface Me { id: string; name: string; boss: boolean; lead: boolean; team: string | null }
 export interface Person { id: string; name: string; team: string; email: string; phone: string }
 export interface Lib { photos: number; videos: number; waiting: number }
 export interface Shop { id: string; name: string; market: string | null; businessType: string | null; timezone: string; team: string; callPhone: string | null; row: Row; sent: boolean; picks: Pick[]; lib: Lib; events: Ev[]; read: ShopRead }
@@ -53,9 +54,10 @@ export class RolloutService {
     const boss = user.role === UserRole.SUPER_ADMIN;
     const u: Row = user.userId ? await this.db.user.findUnique({ where: { id: user.userId }, select: { firstName: true, email: true, supportTeam: true, supportLevel: true, supportCaps: true } }) : null;
     if (!user.userId || (!boss && !capsFor(levelOf(u?.supportLevel ?? null), u?.supportCaps ?? null).includes('marketing' as never))) throw new ForbiddenException('Tài khoản này chưa có quyền marketing.');
-    return { id: user.userId, name: nameOf(u ?? { email: user.email }), boss, team: cleanTeam(u?.supportTeam) || null };
+    return { id: user.userId, name: nameOf(u ?? { email: user.email }), boss, lead: boss || levelOf(u?.supportLevel ?? null) === 'full', team: cleanTeam(u?.supportTeam) || null };
   }
-  private bossOnly(me: Me): void { if (!me.boss) throw new ForbiddenException('Việc này do quản lý làm.'); }
+  private bossOnly(me: Me): void { if (!me.boss) throw new ForbiddenException('Việc này do quản lý cấp cao nhất làm.'); }
+  private leadOnly(me: Me): void { if (!me.lead) throw new ForbiddenException('Việc này do quản lý làm.'); }
 
   private async people(): Promise<Person[]> {
     const rows: Row[] = await this.db.user.findMany({ where: { role: 'SUPPORT', isActive: true }, select: { id: true, firstName: true, email: true, phone: true, supportTeam: true, supportLevel: true, supportCaps: true }, take: 500 });
@@ -75,7 +77,7 @@ export class RolloutService {
 
   /** The shops a viewer works with, read in grouped queries. Paused and stopped shops are not rolled out to. */
   private async shopsFor(me: Me, only?: string): Promise<Shop[]> {
-    const own = me.boss ? {} : { OR: [{ rolloutShop: { is: { assigneeId: me.id } } }, ...(me.team ? [{ supportTeam: me.team }] : []), { supportTeam: null }, { supportTeam: '' }] };
+    const own = me.lead ? {} : { OR: [{ rolloutShop: { is: { assigneeId: me.id } } }, ...(me.team ? [{ supportTeam: me.team }] : []), { supportTeam: null }, { supportTeam: '' }] };
     const found: Row[] = await this.db.tenant.findMany({ where: { ...(only ? { id: only } : {}), deletedAt: null, status: 'ACTIVE', ...own }, select: { id: true, name: true, market: true, businessType: true, timezone: true, supportTeam: true, contactPhone: true, contactEmail: true }, orderBy: { name: 'asc' }, take: 2000 });
     if (!found.length) return [];
     const ids = found.map((s) => s.id); const today = new Date().toISOString().slice(0, 10); const next = new Date(Date.UTC(Number(today.slice(0, 4)), Number(today.slice(5, 7)), 1)).toISOString().slice(0, 7);
@@ -116,7 +118,7 @@ export class RolloutService {
 
   /** The boss's page: totals, each employee's day, what needs a decision, every shop. */
   async board(user: AuthenticatedUser, dayRaw?: string) {
-    const me = await this.me(user); this.bossOnly(me); const now = new Date(); const today = dayKeyTz(now, ROLLOUT_TZ); const day = isDay(dayRaw) && dayRaw <= today ? dayRaw : today;
+    const me = await this.me(user); this.leadOnly(me); const now = new Date(); const today = dayKeyTz(now, ROLLOUT_TZ); const day = isDay(dayRaw) && dayRaw <= today ? dayRaw : today;
     const from = startOfDayTz(day, ROLLOUT_TZ); const to = startOfDayTz(addDaysToKey(day, 1), ROLLOUT_TZ); const month = startOfDayTz(`${today.slice(0, 7)}-01`, ROLLOUT_TZ);
     const [all, people, target] = await Promise.all([this.shopsFor(me), this.people(), this.target()]); const shops = all.filter((s) => !s.row.off); const events = all.flatMap((s) => s.events);
     const who = new Map(people.map((p) => [p.id, p.name])); const count = (k: 'all' | 'media' | 'programs') => Object.fromEntries(STEPS.map((x) => [x, shops.filter((s) => s.read[k] === x).length])) as Record<Step, number>;
@@ -124,7 +126,7 @@ export class RolloutService {
     const phones = new Map(people.filter((p) => p.phone.length >= 8).map((p) => [p.phone, p.name])); const mails = new Map(people.filter((p) => p.email).map((p) => [p.email, p.name]));
     const isStaff = (phone: unknown, email: unknown) => phones.get(tail(phone)) ?? mails.get(String(email ?? '').toLowerCase()) ?? null;
     return {
-      day, today, target, totals: { shops: shops.length, all: count('all'), media: count('media'), programs: count('programs') },
+      boss: me.boss, day, today, target, totals: { shops: shops.length, all: count('all'), media: count('media'), programs: count('programs') },
       staff: [...people, ...extra].map((p) => ({ id: p.id, name: p.name, team: p.team, ...dayOf(events, p.id, from, to), done: mine(p.id).filter((s) => s.read.all === 'done').length, total: mine(p.id).length })).filter((p) => p.total || p.contacted || p.missed || people.length <= 12),
       people: people.map((p) => ({ id: p.id, name: p.name, team: p.team })), shops: shops.map((s) => this.line(s, who)), off: all.filter((s) => s.row.off).map((s) => ({ id: s.id, name: s.name })),
       todo: {
@@ -141,9 +143,9 @@ export class RolloutService {
   /** An employee's day: their shops, and how far today's number is. */
   async mine(user: AuthenticatedUser) {
     const me = await this.me(user); const today = dayKeyTz(new Date(), ROLLOUT_TZ); const from = startOfDayTz(today, ROLLOUT_TZ); const to = startOfDayTz(addDaysToKey(today, 1), ROLLOUT_TZ);
-    const [all, target] = await Promise.all([this.shopsFor(me), this.target()]); const shops = all.filter((s) => !s.row.off && (s.row.assigneeId === me.id || (!me.boss && !s.row.assigneeId)));
+    const [all, target] = await Promise.all([this.shopsFor(me), this.target()]); const shops = all.filter((s) => !s.row.off && (s.row.assigneeId === me.id || (!me.lead && !s.row.assigneeId)));
     const who = new Map([[me.id, me.name]]);
-    return { name: me.name, today, target, day: dayOf(all.flatMap((s) => s.events), me.id, from, to), shops: shops.map((s) => ({ ...this.line(s, who), phone: s.callPhone, free: !s.row.assigneeId, talkedToday: s.events.some((e) => e.kind === 'contact' && e.userId === me.id && e.createdAt >= from) })) };
+    return { lead: me.lead, name: me.name, today, target, day: dayOf(all.flatMap((s) => s.events), me.id, from, to), shops: shops.map((s) => ({ ...this.line(s, who), phone: s.callPhone, free: !s.row.assigneeId, talkedToday: s.events.some((e) => e.kind === 'contact' && e.userId === me.id && e.createdAt >= from) })) };
   }
 
   /** One shop: what is missing, the contact codes go to, and every step with who recorded it. */
@@ -223,14 +225,17 @@ export class RolloutService {
   // ---- the boss's own buttons
 
   async assign(user: AuthenticatedUser, tenantId: string, userId: unknown) {
-    const me = await this.me(user); this.bossOnly(me); const s = await this.shop(me, tenantId); const to = userId ? (await this.people()).find((p) => p.id === userId) : null;
+    const me = await this.me(user); this.leadOnly(me); const s = await this.shop(me, tenantId); const to = userId ? (await this.people()).find((p) => p.id === userId) : null;
     if (userId && !to) throw new BadRequestException('Không tìm thấy nhân viên này.');
     await this.db.rolloutShop.update({ where: { tenantId: s.id }, data: { assigneeId: to?.id ?? null } });
-    await this.add(s.id, { kind: 'assigned', data: { to: to?.name ?? null } }, me); await this.note(s.id, me, 'assigned', { to: to?.id ?? null }); return { ok: true };
+    await this.add(s.id, { kind: 'assigned', data: { to: to?.name ?? null } }, me);
+    // handed to somebody else by a Super Admin: the report nobody could back up is dealt with. By anybody else it stays on the list
+    if (me.boss && s.read.denied) await this.add(s.id, { kind: 'settled' }, me);
+    await this.note(s.id, me, 'assigned', { to: to?.id ?? null }); return { ok: true };
   }
   /** Shops nobody has, shared among the people ticked (all of them when nobody was named). */
   async spreadAll(user: AuthenticatedUser, only?: unknown) {
-    const me = await this.me(user); this.bossOnly(me); const [shops, team] = await Promise.all([this.shopsFor(me), this.people()]); const known = new Set(team.map((p) => p.id));
+    const me = await this.me(user); this.leadOnly(me); const [shops, team] = await Promise.all([this.shopsFor(me), this.people()]); const known = new Set(team.map((p) => p.id));
     const people = Array.isArray(only) ? team.filter((p) => only.includes(p.id)) : team; if (!people.length) throw new BadRequestException(team.length ? 'Chọn ít nhất một nhân viên.' : 'Chưa có nhân viên nào có quyền marketing.');
     const open = shops.filter((s) => !s.row.off && !known.has(s.row.assigneeId)); const plan = spread(open.map((s) => ({ id: s.id, team: s.team })), people.map((p) => ({ id: p.id, team: p.team, has: shops.filter((s) => !s.row.off && s.row.assigneeId === p.id).length })));
     for (const p of people) { const ids = [...plan].filter(([, u]) => u === p.id).map(([t]) => t); if (ids.length) await this.db.rolloutShop.updateMany({ where: { tenantId: { in: ids } }, data: { assigneeId: p.id } }); }
@@ -241,7 +246,7 @@ export class RolloutService {
     await this.add(s.id, { kind: 'settled' }, me); await this.note(s.id, me, 'settled'); return { ok: true };
   }
   async setOff(user: AuthenticatedUser, tenantId: string, off: unknown) {
-    const me = await this.me(user); this.bossOnly(me); const s = await this.shop(me, tenantId);
+    const me = await this.me(user); this.leadOnly(me); const s = await this.shop(me, tenantId);
     await this.db.rolloutShop.update({ where: { tenantId: s.id }, data: { off: off === true } }); await this.note(s.id, me, off === true ? 'taken_off' : 'put_back'); return { ok: true };
   }
   async setTarget(user: AuthenticatedUser, n: unknown) {
@@ -254,7 +259,7 @@ export class RolloutService {
 
   private async byCode(code: string): Promise<Shop> {
     const c = String(code ?? ''); const row: Row = /^[\w-]{16}$/.test(c) ? await this.db.rolloutShop.findUnique({ where: { code: c }, select: { tenantId: true } }) : null;
-    const s = row ? (await this.shopsFor({ id: '', name: '', boss: true, team: null }, row.tenantId))[0] : null;
+    const s = row ? (await this.shopsFor({ id: '', name: '', boss: true, lead: true, team: null }, row.tenantId))[0] : null;
     if (!s || s.row.off) throw new NotFoundException('Link không còn hiệu lực. Anh/chị vui lòng nhắn đội Lumio để nhận link mới.'); return s;
   }
   /** Where a code can go. Vietnam has no registered template for it: email there. */

@@ -1,7 +1,7 @@
 /** rt767 — the work is put where it can be seen: in a template's box, in a clip that moves, in a photo look with words over it. */
 import { frameOn, type Box } from './reel-frame';
 import { cleanSubject, detailOf, liven, placeIn, windowsIn, type Subject } from './design-clear';
-import { aimAtTime, aimedOf, momentsOf, seenScores, type Moment } from './subject-look';
+import { aimAtTime, aimedOf, guessPath, momentsOf, seenScores, type Moment } from './subject-look';
 
 const at = (v: ReturnType<typeof frameOn>, b: Box) => ({ l: v.x + b[0] * v.w, t: v.y + b[1] * v.h, r: v.x + b[2] * v.w, b: v.y + b[3] * v.h });
 describe('a source in a box', () => {
@@ -47,4 +47,12 @@ describe('rt768 a photo nobody could read is still not cut on an empty part of i
     expect(X).toBeGreaterThan(0); expect(X).toBeLessThan(500); expect(Y).toBeGreaterThan(0); expect(Y).toBeLessThan(500); expect(to.x).toBeLessThanOrEqual(0); expect(to.x + to.dw).toBeGreaterThanOrEqual(500); expect(to.y).toBeLessThanOrEqual(0); expect(to.y + to.dh).toBeGreaterThanOrEqual(500);
   });
   it('a crop that shows something is left alone, and so is a flat picture, or one that could not be looked at', () => { const r = { x: -250, y: -250, dw: 1000, dh: 1000 }; expect(liven(r, 500, 500, pic(0.5, 0.5))).toBe(r); expect(liven(r, 500, 500, pic(0.5, 0.5, 0))).toBe(r); expect(liven(r, 500, 500, null)).toBe(r); });
+});
+
+describe('rt769 a clip nobody could read', () => {
+  const at = (cx: number, cy: number) => { const d = new Uint8ClampedArray(23 * 40 * 4).fill(120); for (let y = 0; y < 40; y += 1) for (let x = 0; x < 23; x += 1) if (Math.hypot(x / 23 - cx, (y / 40 - cy) * 1.7) < 0.2 && (x + y) % 2) d[(y * 23 + x) * 4] = 230; return detailOf(d, 23, 40); };
+  const holds = (m: Moment, cx: number, cy: number) => { expect(m.box[0]).toBeLessThan(cx); expect(m.box[2]).toBeGreaterThan(cx); expect(m.box[1]).toBeLessThan(cy); expect(m.box[3]).toBeGreaterThan(cy); for (const v of [...m.box, ...m.best]) { expect(v).toBeGreaterThanOrEqual(-1e-9); expect(v).toBeLessThanOrEqual(1 + 1e-9); } };
+  it('is framed where there is most to see, and followed as it moves', () => { const g = guessPath([{ t: 1, m: at(0.3, 0.25) }, { t: 2, m: null }, { t: 3, m: at(0.65, 0.75) }])!; expect(g.map((m) => m.t)).toEqual([1, 3]); holds(g[0], 0.3, 0.25); holds(g[1], 0.65, 0.75); expect(Math.hypot(g[1].best[0] - 0.65, g[1].best[1] - 0.75)).toBeLessThan(0.2); });
+  it('the point of an older reading is kept while something is there, and left when nothing is', () => { holds(guessPath([{ t: 0, m: at(0.5, 0.5) }], [0.45, 0.55])![0], 0.45, 0.55); holds(guessPath([{ t: 0, m: at(0.5, 0.7) }], [0.3, 0.15])![0], 0.5, 0.7); });
+  it('no picture, no guess', () => { expect(guessPath([])).toBeNull(); expect(guessPath([{ t: 0, m: null }])).toBeNull(); });
 });

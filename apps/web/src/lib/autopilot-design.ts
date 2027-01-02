@@ -134,7 +134,7 @@ export function bestStart(scores: number[], step: number, len: number, duration:
 /** rt767: where the product is in each source right now — a clip is asked at the moment it stands at. Not known → the one point as before. */
 function aimsNow(spec: DesignSpec, at: readonly number[]): { foci: ([number, number] | null)[]; boxes: (readonly [number, number, number, number] | null)[] } {
   const n = Math.max(spec.foci?.length ?? 0, spec.aims?.length ?? 0); const foci: ([number, number] | null)[] = []; const boxes: (readonly [number, number, number, number] | null)[] = [];
-  for (let i = 0; i < n; i += 1) { const a = spec.aims?.[i]; const m = a?.path?.length ? aimAtTime(a.path, at[i] ?? 0) : a?.subject ?? null; foci.push(m ? [m.best[0], m.best[1]] : spec.foci?.[i] ?? null); boxes.push(m ? m.box : null); }
+  for (let i = 0; i < n; i += 1) { const a = spec.aims?.[i]; const m = a?.path?.length ? aimAtTime(a.path, at[i] ?? 0) : a?.subject ?? (a?.guess?.length ? aimAtTime(a.guess, at[i] ?? 0) : null); foci.push(m ? [m.best[0], m.best[1]] : spec.foci?.[i] ?? null); boxes.push(m ? m.box : null); }
   return { foci, boxes };
 }
 
@@ -876,7 +876,7 @@ export async function renderSpokenReel(clips: Blob[], spec: DesignSpec, words: C
 
 /** One entry point for both renderers: clips → cut reel, photos → photo reel, else the cover. */
 export async function designAny(
-  spec: DesignSpec, assets: { mediaType: string; blob: Blob; words?: CaptionWord[]; focus?: [number, number] | null; subject?: Aimed['subject']; path?: Aimed['path'] }[],
+  spec: DesignSpec, assets: { mediaType: string; blob: Blob; words?: CaptionWord[]; focus?: [number, number] | null; subject?: Aimed['subject']; path?: Aimed['path']; guess?: Aimed['guess'] }[],
 ): Promise<{ blob: Blob; name: string; kind: 'image' | 'video'; /** rt619: how a reel was actually cut — its format, or 'plain' for the older cut */ cut?: string }> {
   if (spec.kind === 'photo') {
     // rt592: a composed design places the photos itself (and may use several)
@@ -897,7 +897,7 @@ export async function designAny(
       // rt697: a board is only laid out from three or more clips (or photos); with fewer it is cut in the trade's own edit
       const fmt = cutFor(spec.reel, cl.length ? Math.min(4, cl.length) : Math.min(5, ph.length), spec.dress);
       // rt695: each source's subject point goes with it (the clips' when there are clips, else the photos' — the same order the cut loads them in)
-      const aimed: DesignSpec = { ...spec, foci: (cl.length ? clips.slice(0, 4) : stills.slice(0, 5)).map((a) => a.focus ?? null), aims: (cl.length ? clips.slice(0, 4) : stills.slice(0, 5)).map((a) => (a.subject || a.path ? { subject: a.subject ?? null, path: a.path ?? null } : null)) };
+      const aimed: DesignSpec = { ...spec, foci: (cl.length ? clips.slice(0, 4) : stills.slice(0, 5)).map((a) => a.focus ?? null), aims: (cl.length ? clips.slice(0, 4) : stills.slice(0, 5)).map((a) => (a.subject || a.path ? { subject: a.subject ?? null, path: a.path ?? null } : a.guess?.length ? { subject: null, path: null, guess: a.guess } : null)) };
       // rt762: the template made for this post's subject or day; should it fail on this footage, the trade's own edit
       if (isReelTpl(spec.tpl) && handKnows(spec.industry)) {
         const own = await renderFormatReel(fmt, cl, ph, aimed).catch(() => designFormatReel(fmt, cl, ph, aimed)).catch(() => null);

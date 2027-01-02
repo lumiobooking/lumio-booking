@@ -41,7 +41,7 @@ export function widePlan(spec: { kind: string; compose?: string; options?: { tem
 
 export async function designParts(
   spec: Spec,
-  assets: { id: string; mediaType: string; blob: Blob; words?: CaptionWord[]; focus?: [number, number] | null; /** rt767 */ subject?: Subject | null; path?: Moment[] | null }[],
+  assets: { id: string; mediaType: string; blob: Blob; words?: CaptionWord[]; focus?: [number, number] | null; /** rt767 */ subject?: Subject | null; path?: Moment[] | null; guess?: Moment[] | null }[],
   want: PartsWant | undefined,
   templatePic: (url: string) => Promise<Blob>,
   /** rt654: the shop's logo (a data: address from the API, or a file) — laid as a faint seal on every cover; none → no seal */

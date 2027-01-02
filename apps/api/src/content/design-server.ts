@@ -14,9 +14,10 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import { checkRecipe } from './recipe-check';
+import type { Subject } from './subject-look';
 import { SQUARE, samePicture, toTile, cutSquare, hasWords, shorten } from './fb-tiles';
 
-export interface DrawWords { headline: string; sub: string; salon: string; link: string; accent: string; focus?: [number, number]; occasion?: string; lang?: string; /** rt621: the shop's own lettering and paper */ sig?: { voice?: string; paper?: string } }
+export interface DrawWords { headline: string; sub: string; salon: string; link: string; accent: string; focus?: [number, number]; occasion?: string; lang?: string; /** rt621: the shop's own lettering and paper */ sig?: { voice?: string; paper?: string }; /** rt767: where the product is in each photo, in the photos' order */ subjects?: (Subject | null)[] }
 /** A look: a built-in recipe's key, or (rt613) a recipe that travels with the post as data. */
 export type Look = string | Record<string, unknown>;
 /** The page an album's sheets are set on: 4:5 as ever, or the square of a Facebook tile. */
@@ -28,6 +29,8 @@ export interface Drawer {
   /** rt720: does this look fill the tall page of a three-photo post? Absent → no. */
   fillsLead?(recipe: Look): boolean;
   /** the finished JPEG: the feed sheet (1080×1350), the wide one (1200×900) the square one (1080×1080, a Facebook tile) or the tall lead of a three-photo post (1080×2160) */
+  /** rt767: how much of the product this look shows with photos of these sizes, 0–1 (words.subjects). Absent → not known. */
+  shows?(recipe: Look, photos: { w: number; h: number }[], words: DrawWords): number;
   draw(recipe: Look, shape: 'feed' | 'wide' | 'square' | 'lead', photos: Buffer[], words: DrawWords): Promise<Buffer>;
   /** rt613: one album picture cut to the cover's shape (1080×1350), no words on it */
   slide(photo: Buffer, focus?: [number, number], brand?: string, shape?: 'feed' | 'square'): Promise<Buffer>;
@@ -188,6 +191,7 @@ export function loadDrawer(log: (m: string) => void = () => undefined, dirs: { l
           return c.toBuffer('image/jpeg', 92) as Buffer;
         },
       } : {}),
+      ...(recipe.clearOf ? { shows: (key: Look, photos: { w: number; h: number }[], words: DrawWords) => { const r = find(key); return r && recipe.recipeFits(r, photos.length) ? Number(recipe.clearOf(r, photos, words, 'feed').share) : 0; } } : {}),
       draw: async (key, shape, photos, words) => {
         const r = find(key);
         if (!r || !recipe.recipeFits(r, photos.length)) throw new Error(`recipe ${typeof key === 'string' ? key : String(key.key)}`);
@@ -205,6 +209,9 @@ export function loadDrawer(log: (m: string) => void = () => undefined, dirs: { l
   }
 }
 /* eslint-enable */
+let shared: Drawer | null | undefined;
+/** rt767: one drawer for whoever only has to measure a look. */
+export function sharedDrawer(): Drawer | null { if (shared === undefined) shared = loadDrawer(); return shared; }
 
 /**
  * Can the API draw this post by itself? Only a photo post whose every look is

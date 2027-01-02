@@ -17,6 +17,7 @@ import { useAuth } from '../../../lib/auth';
 import { apiBlob, apiFetch, apiUploadForm } from '../../../lib/api';
 import { type DesignSpec } from '../../../lib/autopilot-design';
 import { type DrawTemplate } from '../../../lib/design-template';
+import { withLooks, type Look } from '../../../lib/subject-look';
 import { designParts, type PartsWant } from '../../../lib/design-parts';
 import { designFontClass, useDesignFonts } from '../../../lib/design-fonts';
 import { clipFormat } from '../../../components/office/studio-render';
@@ -56,7 +57,7 @@ export default function RenderStation() {
         if (it.spec.kind === 'reel' && !mp4) { note(`${it.salon}: trình duyệt này không quay được MP4 — dùng Chrome hoặc Edge mới.`, false); continue; }
         setNow(`Đang dựng ${it.spec.kind === 'reel' ? 'reel' : 'ảnh bìa'} cho ${it.salon}…`);
         try {
-          const blobs = await Promise.all(it.assets.map(async (a) => ({ id: a.id, mediaType: a.mediaType, words: a.words ?? [], focus: (a as { focus?: [number, number] | null }).focus ?? null, blob: await apiBlob(`/support/autopilot-render/assets/${a.id}/bytes`, token, 300_000) })));
+          const blobs = await withLooks(await Promise.all(it.assets.map(async (a) => ({ id: a.id, mediaType: a.mediaType, words: a.words ?? [], focus: (a as { focus?: [number, number] | null }).focus ?? null, blob: await apiBlob(`/support/autopilot-render/assets/${a.id}/bytes`, token, 300_000) }))), it.assets, (id, frames) => apiFetch<Look>(`/support/autopilot-render/assets/${id}/look`, { token, method: 'POST', body: { frames }, quiet: true }));
           // rt590: a post with template options is drawn once per template; each goes up with its number.
           // rt596: the album's other pictures and the wide cover for Google come first, the cover(s) last.
           const outs = await designParts(it.spec, blobs, it.want,

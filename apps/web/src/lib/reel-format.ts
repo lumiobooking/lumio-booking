@@ -388,10 +388,10 @@ export function aimAt(zoom: number, focus: [number, number], at: readonly [numbe
   return { zoom: Math.max(zoom, need), focus: [c(at[0] + (focus[0] - 0.5) * 0.3), c(at[1] + (focus[1] - 0.5) * 0.3)] };
 }
 
-export function paintShot(ctx: Ctx, W: number, H: number, plan: ReelPlan, i: number, t: number, srcs: (Pic | undefined)[], pal: Pal, prev?: CanvasImageSource | null, dress?: unknown, foci?: readonly (readonly [number, number] | null | undefined)[], /** rt743 */ by?: { headline?: string; sub?: string; salon?: string; trade?: unknown; occasion?: unknown; lang?: string; story?: TopicStory | null } | null) {
+export function paintShot(ctx: Ctx, W: number, H: number, plan: ReelPlan, i: number, t: number, srcs: (Pic | undefined)[], pal: Pal, prev?: CanvasImageSource | null, dress?: unknown, foci?: readonly (readonly [number, number] | null | undefined)[], /** rt743 */ by?: { headline?: string; sub?: string; salon?: string; trade?: unknown; occasion?: unknown; lang?: string; story?: TopicStory | null } | null, /** rt767 */ boxes?: readonly (readonly [number, number, number, number] | null | undefined)[]) {
   const s = plan.shots[i]; const k = W / 1080; const p = Math.min(1, t / s.len); const T = s.at + t;
   // rt762: a template reel draws everything here — the sources, its words and its ending
-  if (plan.tpl) { paintTopic(ctx, W, plan.tpl, T, srcs, { headline: by?.headline ?? '', sub: by?.sub ?? '', salon: by?.salon ?? '', lang: by?.lang, occasion: str(by?.occasion), trade: str(by?.trade), story: by?.story }, pal, foci); return; }
+  if (plan.tpl) { paintTopic(ctx, W, plan.tpl, T, srcs, { headline: by?.headline ?? '', sub: by?.sub ?? '', salon: by?.salon ?? '', lang: by?.lang, occasion: str(by?.occasion), trade: str(by?.trade), story: by?.story }, pal, foci, boxes); return; }
   // rt696: a board shot is a sheet of paper with the sources laid on it as cards
   if (s.mode === 'board' && s.scene) { paintBoard(ctx, W, H, { scene: s.scene, srcs: s.srcs ?? [s.src], len: s.len, paper: s.paper ?? 0, lean: s.lean ?? 1, stay: i === plan.shots.length - 1, opens: i === 0 }, t, srcs, pal, dress, foci, by); return; }
   // rt622: the move eases out of the cut and into the next one — a hand on the lens, not a motor

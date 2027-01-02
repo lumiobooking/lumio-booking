@@ -31,6 +31,8 @@ import { stripFlags } from './no-flags';
 import { LANG_NAME, inLanguage, wrongLanguage, nameNote } from './lang-guard';
 import { fetchPicture } from './fb-tiles';
 import { countOf } from './picture-count';
+import { SubjectLookService } from './subject-look.service';
+import { lookOf } from './subject-look';
 import { SERVER_WAIT_MS, loadDrawer, serverLooks, type Drawer, type Look } from './design-server';
 import { cleanAlbum, cleanBeforeAfter } from './text-album';
 import { MusicLibraryService } from './music-library.service';
@@ -120,6 +122,8 @@ export class AutopilotService {
     @Optional() private readonly music?: MusicLibraryService,
     /** rt658: Lumio's own Drive — a copy of every file sent in is filed there by the machine, nobody makes folders */
     @Optional() private readonly drive?: GoogleDriveService,
+    /** rt767: where the product is in the files a design is made from */
+    @Optional() private readonly looks?: SubjectLookService,
   ) {
     // rt717: the publisher asks here for a post's pictures laid out for Facebook (this service depends on it, not the other way round)
     if (this.publish) this.publish.layoutForFacebook = (post) => this.facebookAlbum(post);
@@ -777,7 +781,7 @@ export class AutopilotService {
         const spec = withCompose(tuned.get(String(r.id)) ?? {}, String(r.id));
         const want = ((spec.assetIds as string[] | undefined) ?? []);
         const mine = want.map((id) => assets.find((a) => a.id === id)).filter(Boolean) as Row[];
-        return { id: r.id, spec, logo, track: tracks.get(String(r.id)) ?? null, want: this.partsWanted(r, spec, mine), assets: mine.map((a: Row) => ({ id: a.id, mediaType: a.mediaType, durationSec: a.durationSec ?? null, words: wordsOf(a.transcript), focus: focusOf(a.framing) })) };
+        return { id: r.id, spec, logo, track: tracks.get(String(r.id)) ?? null, want: this.partsWanted(r, spec, mine), assets: mine.map((a: Row) => ({ id: a.id, mediaType: a.mediaType, durationSec: a.durationSec ?? null, words: wordsOf(a.transcript), focus: focusOf(a.framing), look: lookOf(a.framing) })) };
       // rt653: the albums (words; before/after) are the API's to draw — a browser would draw an ordinary cover from the "before" photo
       }).filter((x) => x.assets.length && !(x.spec as Record<string, unknown>).ba && !(x.spec as Record<string, unknown>).text),
     };
@@ -1019,6 +1023,8 @@ export class AutopilotService {
     }
     const looks = serverLooks(spec, photos.length, drawer.has);
     if (!looks) return false;
+    // rt767: the product's place in each photo, asked now for a photo that was never looked at (kept on the file, so once)
+    const seen = await this.looks?.photos(tenantId, photos).catch(() => null); if (seen) for (const a of photos) a.framing = seen.get(String(a.id)) ?? a.framing;
     const bufs: Buffer[] = [];
     for (const a of photos.slice(0, 6)) {
       const b = await this.bytesOf({ id: String(a.id), tenantId });
@@ -1026,7 +1032,7 @@ export class AutopilotService {
       for await (const c of b.stream) { size += (c as Buffer).length; if (size > 30_000_000) throw new Error('photo too large'); parts.push(c as Buffer); }
       bufs.push(Buffer.concat(parts));
     }
-    const words = { headline: String(spec.headline ?? ''), sub: String(spec.sub ?? ''), salon: String(spec.salon ?? ''), link: String(spec.link ?? ''), accent: /^#[0-9a-f]{6}$/i.test(String(spec.accent)) ? String(spec.accent) : '#5B3FD9', focus: Array.isArray(spec.focus) ? spec.focus as [number, number] : undefined, occasion: typeof spec.occasion === 'string' ? spec.occasion : undefined, sig: spec.sig as { voice?: string; paper?: string } | undefined, lang: typeof spec.lang === 'string' ? spec.lang : undefined };
+    const words = { headline: String(spec.headline ?? ''), sub: String(spec.sub ?? ''), salon: String(spec.salon ?? ''), link: String(spec.link ?? ''), accent: /^#[0-9a-f]{6}$/i.test(String(spec.accent)) ? String(spec.accent) : '#5B3FD9', focus: Array.isArray(spec.focus) ? spec.focus as [number, number] : undefined, occasion: typeof spec.occasion === 'string' ? spec.occasion : undefined, sig: spec.sig as { voice?: string; paper?: string } | undefined, lang: typeof spec.lang === 'string' ? spec.lang : undefined, subjects: photos.map((a) => lookOf(a.framing).subject) };
     // rt654: the shop's seal on every cover the API draws (never on an album's inner pictures); a logo that cannot be laid is no seal
     const mark = drawer.seal ? await this.logoOf(tenantId).catch(() => null) : null;
     const put = async (raw: Buffer, name: string, opt: number, part: { size?: SizeKey; slide?: number }) => {
@@ -1141,7 +1147,7 @@ export class AutopilotService {
     // a browser draws from the photo put right, the API from the photo as shot (rt612): each picture is cut from whichever
     // the post shows now, so what goes to Facebook has the colours that were approved
     const shot: Buffer[] = []; const bufs: Buffer[] = []; for (const a of photos) { const b = await read(a); shot.push(b); bufs.push(await putRight(b)); }
-    const words = { ...signed, headline: String(spec.headline ?? ''), sub: String(spec.sub ?? ''), link: String(spec.link ?? ''), focus: Array.isArray(spec.focus) ? spec.focus as [number, number] : undefined, occasion: typeof spec.occasion === 'string' ? spec.occasion : undefined, lang: typeof spec.lang === 'string' ? spec.lang : undefined };
+    const words = { ...signed, headline: String(spec.headline ?? ''), sub: String(spec.sub ?? ''), link: String(spec.link ?? ''), focus: Array.isArray(spec.focus) ? spec.focus as [number, number] : undefined, occasion: typeof spec.occasion === 'string' ? spec.occasion : undefined, lang: typeof spec.lang === 'string' ? spec.lang : undefined, subjects: photos.map((a) => lookOf(a.framing).subject) };
     // three needs a cover that fills a tall page; any other goes as four squares, from the same three photos
     const chosen = countOf(spec, media.length) ?? media.length; let n = chosen === 3 && !(look && drawer.fillsLead?.(look)) ? 4 : chosen;
     const focusOf = (a: Row) => { const f = cleanFraming(a.framing); return f ? [Math.round(f.fx * 100) / 100, Math.round(f.fy * 100) / 100] as [number, number] : undefined; };
@@ -1401,7 +1407,7 @@ export class AutopilotService {
       // rt654: this shop's own logo, for the seal (by this row's tenant: never another shop's)
       const logo = spec.kind === 'photo' ? await this.logoData(String(r.tenantId)) : null;
       const track = await this.trackFor(r, spec, String(r.tenantId));
-      if (ordered.length) out.push({ id: r.id, tenantId: r.tenantId, salon: t?.name ?? '', spec, logo, track, want: this.partsWanted(r, spec, ordered as Row[]), assets: ordered.map((a: Row) => ({ id: a.id, mediaType: a.mediaType, words: wordsOf(a.transcript), focus: focusOf(a.framing) })) });
+      if (ordered.length) out.push({ id: r.id, tenantId: r.tenantId, salon: t?.name ?? '', spec, logo, track, want: this.partsWanted(r, spec, ordered as Row[]), assets: ordered.map((a: Row) => ({ id: a.id, mediaType: a.mediaType, words: wordsOf(a.transcript), focus: focusOf(a.framing), look: lookOf(a.framing) })) });
     }
     return { items: out };
   }
@@ -1415,6 +1421,16 @@ export class AutopilotService {
     const p: Row = await this.db.scheduledPost.findFirst({ where: { tenantId: a.tenantId, designState: 'todo', assetIds: { has: String(assetId) } }, select: { id: true } });
     if (!p) throw new NotFoundException('Không tìm thấy ảnh/video.');
     return this.bytesOf({ id: String(assetId), tenantId: a.tenantId });
+  }
+
+  /** rt767: the moments of a file a page is about to draw from; what is found stays on the file. The salon's own file only. */
+  async lookAt(user: AuthenticatedUser, assetId: string, body: unknown) { const tenantId = this.scope(user); return this.looks ? this.looks.frames(tenantId, assetId, body) : { done: false, subject: null, path: null }; }
+  /** The same for the station — only a file some post still waiting for its design uses, under that post's salon. */
+  async stationLook(assetId: string, body: unknown) {
+    const a: Row = await this.db.autopilotAsset.findFirst({ where: { id: String(assetId ?? '') }, select: { tenantId: true } });
+    const p: Row = a && await this.db.scheduledPost.findFirst({ where: { tenantId: a.tenantId, designState: 'todo', assetIds: { has: String(assetId) } }, select: { id: true } });
+    if (!p) throw new NotFoundException('Không tìm thấy ảnh/video.');
+    return this.looks ? this.looks.frames(String(a.tenantId), String(assetId), body) : { done: false, subject: null, path: null };
   }
 
   /** The station's finished file: stored in the post's own salon folder, then put on the post. */

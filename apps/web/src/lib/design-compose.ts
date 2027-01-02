@@ -11,6 +11,7 @@
  * Nothing is invented: only the post's own headline, line, salon name and
  * link are set. Drawn on a 1080×1350 canvas in the browser.
  */
+import type { Subject } from './design-clear';
 import { coverRect } from './design-layout';
 import { drawOccasion, occasionAccent } from './design-occasion';
 import { balancedLines, bodyFont, displayFont, fineFont, fontsReady, inkForFill, monoFont, softFont } from './design-draw';
@@ -19,7 +20,7 @@ export type Compose = 'poster' | 'grid' | 'ticket' | 'label' | 'swatch' | 'ritua
 export const COMPOSES: readonly Compose[] = ['poster', 'grid', 'ticket', 'label', 'swatch', 'ritual', 'smile', 'tag'];
 export function isCompose(v: unknown): v is Compose { return (COMPOSES as readonly string[]).includes(String(v)); }
 
-export interface ComposeWords { /** rt621: the shop's own hand — the lettering of its headlines, the paper its designs sit on */ sig?: { voice?: string; paper?: string }; headline: string; sub: string; salon: string; link: string; accent: string; place?: 'top' | 'bottom'; focus?: [number, number]; /** rt598: the occasion the post is for ('christmas', 'tet', …) */ occasion?: string; /** rt600: the shop's language, for the words the design adds itself */ lang?: string }
+export interface ComposeWords { /** rt767: where the product is in each photo, in the photos' order (design-clear); null where it is not known */ subjects?: readonly (Subject | null | undefined)[]; /** rt621: the shop's own hand — the lettering of its headlines, the paper its designs sit on */ sig?: { voice?: string; paper?: string }; headline: string; sub: string; salon: string; link: string; accent: string; place?: 'top' | 'bottom'; focus?: [number, number]; /** rt598: the occasion the post is for ('christmas', 'tet', …) */ occasion?: string; /** rt600: the shop's language, for the words the design adds itself */ lang?: string }
 
 type Ctx = CanvasRenderingContext2D;
 type Pic = { el: CanvasImageSource; w: number; h: number };

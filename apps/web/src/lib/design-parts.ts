@@ -11,6 +11,8 @@
 import { designAny, type DesignSpec } from './autopilot-design';
 import { designAllOptions, type DrawTemplate } from './design-template';
 import { isCompose, type Compose } from './design-compose';
+import type { Subject } from './design-clear';
+import type { Moment } from './subject-look';
 import { designRecipe, recipeFits } from './design-recipe';
 import { recipeFrom } from './design-recipes';
 import { designSlide, designWide } from './design-wide';
@@ -39,7 +41,7 @@ export function widePlan(spec: { kind: string; compose?: string; options?: { tem
 
 export async function designParts(
   spec: Spec,
-  assets: { id: string; mediaType: string; blob: Blob; words?: CaptionWord[]; focus?: [number, number] | null }[],
+  assets: { id: string; mediaType: string; blob: Blob; words?: CaptionWord[]; focus?: [number, number] | null; /** rt767 */ subject?: Subject | null; path?: Moment[] | null }[],
   want: PartsWant | undefined,
   templatePic: (url: string) => Promise<Blob>,
   /** rt654: the shop's logo (a data: address from the API, or a file) — laid as a faint seal on every cover; none → no seal */
@@ -62,7 +64,7 @@ export async function designParts(
     }
     if (want?.sizes?.includes('wide')) {
       const photos = fixed.filter((a) => a.mediaType !== 'video').map((a) => a.blob);
-      const words = { headline: spec.headline, sub: spec.sub, salon: spec.salon, link: spec.link, accent: spec.accent || '#5B3FD9', place: spec.place, focus: spec.focus, occasion: spec.occasion, lang: spec.lang, sig: (spec as { sig?: { voice?: string; paper?: string } }).sig };
+      const words = { headline: spec.headline, sub: spec.sub, salon: spec.salon, link: spec.link, accent: spec.accent || '#5B3FD9', place: spec.place, focus: spec.focus, occasion: spec.occasion, lang: spec.lang, sig: (spec as { sig?: { voice?: string; paper?: string } }).sig, subjects: fixed.filter((a) => a.mediaType !== 'video').map((a) => a.subject ?? null) };
       for (const w of photos.length ? widePlan(spec) : []) {
         try {
           const rec = recipeFrom(w);

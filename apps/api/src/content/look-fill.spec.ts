@@ -33,7 +33,7 @@ describe('rt766 no photo twice in one design, and not the quiet manner the CEO t
   it('whatever the trade, the shop, the day and the number of pictures: three looks, each photo once, none of the quiet ones', () => {
     for (const trade of [...TOPIC_TRADES, 'UNKNOWN']) for (const pictures of [1, 2, 3, 4, 5]) for (const purpose of [ANY, 'dichvu', 'ketqua', 'quytrinh', 'valentine', 'noel']) for (const id of ['A', 'tiem-7']) for (let day = 0; day < 24; day += 1) {
       const photos = pictures <= 3 ? pictures : pictures - 1; const got = recipesFor(trade, photos, day, { id, looks: [] }, pictures, purpose).map((r) => r.key);
-      expect(new Set(got).size).toBe(3); for (const k of got) { expect(QUIET.has(k)).toBe(false); expect(windows.get(k)!).toBeLessThanOrEqual(photos); }
+      expect(new Set(got).size).toBe(3); for (const k of got) { expect(QUIET.has(k)).toBe(false); expect(k).not.toBe('outline-type'); expect(windows.get(k)!).toBeLessThanOrEqual(photos); }
     }
   });
   it('the feed still turns: a nail shop of one-photo posts meets many looks in two months', () => {
@@ -44,7 +44,7 @@ describe('rt766 no photo twice in one design, and not the quiet manner the CEO t
   it('a waiting draft in such a look is drawn once more, by the machine only', () => {
     const now = new Date(); const p = (spec: Record<string, unknown>) => ({ status: 'draft', stage: 'review', designState: 'done', scheduledAt: new Date(now.getTime() + 80 * 3_600_000), media: [{ url: 'u1' }], designSpec: { kind: 'photo', assetIds: ['a'], options: [{ recipe: 'noel-nail-a' }, { recipe: 'pro-twin-crop' }, { recipe: 'dichvu-nail-a' }], chosen: 1, rendered: ['u0', 'u1', 'u2'], ...spec } });
     expect(autoLook('pro-twin-crop', 1)).toBe(false); expect(autoLook('dichvu-nail-b', 1)).toBe(false); expect(autoLook('dichvu-nail-b', 2)).toBe(true); expect(autoLook('learned-x', 1)).toBe(true);
-    expect(mayRestyle(p({}), now)).toBe(true); expect(mayRestyle(p({ hand: 1, redo: 1 }), now)).toBe(true); // also one drawn again in rt743
-    expect(mayRestyle(p({ look: 2 }), now)).toBe(false); expect(mayRestyle(p({ redo: 1 }), now)).toBe(false); expect(mayRestyle(p({ pickedBy: 'team' }), now)).toBe(false); expect(mayRestyle(p({ chosen: 2, rendered: ['u0', 'u2', 'u1'] }), now)).toBe(false);
+expect(mayRestyle(p({}), now)).toBe(true); expect(mayRestyle(p({ hand: 1, redo: 2, look: 2 }), now)).toBe(true); // also one drawn again in rt743 or rt766
+    expect(mayRestyle(p({ look: 3 }), now)).toBe(false); expect(mayRestyle(p({ redo: 1 }), now)).toBe(false); expect(mayRestyle(p({ pickedBy: 'team' }), now)).toBe(false);
   });
 });

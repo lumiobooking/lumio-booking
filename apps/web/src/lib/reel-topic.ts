@@ -13,7 +13,7 @@
  */
 import type { Pic } from './design-compose';
 import { BEAT, CRAFT_TIME, CRAFT_TPLS, craftLines, isCraft, paintCraft, type CraftTpl } from './reel-craft';
-import { Ht, W, ph, topicGrade, type Env, type View } from './reel-frame';
+import { Ht, W, boxOf, frameOn, ph, topicGrade, type Env, type View } from './reel-frame';
 import { FACE, greetingLine, type Face } from './design-recipe';
 import { cutEdge, drawBurst, drawPaper, drawRays, drawWindow, lay, poly, printArt, tornEdge } from './design-hand';
 import { sealWords } from './design-occasion';
@@ -106,13 +106,15 @@ const lockC = (e: Env, t: string, w: number, h: number, max: number, g: string, 
 /** a print: white border, the photo inside */
 function print(x: Ctx, e: Env, i: number, cx: number, cy: number, w: number, h: number, deg: number, k = 1, o: View & { b?: number; foot?: number } = {}) {
   if (k <= 0) return; const b = o.b ?? 18; x.save(); x.translate(cx, cy); x.rotate((deg * Math.PI) / 180); x.scale(k, k); const s = sheet(Math.round(w), Math.round(h), CREAM, e.hand.seed + i * 7 + 50, 'cut');
-  x.drawImage(s, -s.width / 2, -s.height / 2); ph(x, e, i, -w / 2 + b, -h / 2 + b, w - 2 * b, h - 2 * b - (o.foot ?? 0), { z: o.z ?? 1.06 }); x.restore();
+  x.drawImage(s, -s.width / 2, -s.height / 2); ph(x, e, i, -w / 2 + b, -h / 2 + b, w - 2 * b, h - 2 * b - (o.foot ?? 0), { z: o.z ?? 1.06, ay: o.ay, room: o.room }); x.restore();
 }
 function strip(x: Ctx, e: Env, text: string, cx: number, cy: number, k: number, deg: number, o: { left?: number; g?: string; c?: string; px?: number; w?: number; lines?: number } = {}) {
   if (!text || k <= 0) return; const g = o.g ?? e.hand.strong; const f = linePiece(fat(e.hand), text, o.w ?? 720, o.px ?? 72, on(o.c ?? e.hand.onStrong, g, 4), { lines: o.lines ?? 1, align: 'center' });
   const w = Math.round(f.width + 64); const h = Math.round(f.height + 22); const at = o.left !== undefined ? o.left + w / 2 : cx; put(x, sheet(w, h, g, e.hand.seed + text.length, 'cut'), at, cy, k, deg); put(x, f, at, cy + 4, k, deg);
 }
 function greet(x: Ctx, e: Env, cx: number, cy: number, k: number, deg: number, c: string, px = 96) { if (!e.hand.greeting || k <= 0) return; put(x, linePiece('brush', e.hand.greeting, 820, px, c), cx, cy, k, deg); }
+/** the side of the page the work of source i is not on */
+const toSide = (e: Env, i: number, l: number, r: number) => { const n = e.pics.length; const b = boxOf(e, n ? i % n : 0); return b && (b[0] + b[2]) / 2 > 0.52 ? l : r; };
 const dark = (e: Env): Env => ({ ...e, hand: { ...e.hand, strong: e.hand.ink, onStrong: CREAM } });
 const ask = (x: Ctx, e: Env, t: number, y = 1360, arrow = true) => handAsk(x, W, e.hand, t, e.w.sub, y, arrow);
 /** the shop's name on a scrap of paper, readable on a phone */
@@ -170,18 +172,18 @@ function finish(x: Ctx, e: Env, i: number, q: number, way: number, gr?: string) 
   const h = e.hand; const k = out3(pr(q, 0, 0.5)); const b = back(pr(q, 0.15, 0.4)); const G = gr ?? h.greeting; const head = (w: number, hh: number, max: number, g: string, o: Lock) => lockC(e, e.w.headline, w, hh, max, g, o);
   const say = (w: number, px: number, c: string) => linePiece('brush', G, w, px, c); const invite = (y: number, d = false) => ask(x, d ? dark(e) : e, q - 0.55, y, false);
   if (way === 0) { // the work above, a torn sheet rising under it
-    ph(x, e, i, 0, 0, W, 1060, { z: 1.05 + q * 0.02 }); const c = half(e, 'f0', (g) => { g.drawImage(ground(e, h.page), 0, 0); put(g, art(e, h.art[0], 560, [h.strong, h.warm, h.ink]), 820, 1690, 1, -14); put(g, art(e, h.art[1], 380, [h.pop, h.page, h.ink], 2), 200, 1760, 1, 12); }, 1, 'h', 0.5); halfAt(x, c, 0, (1 - k) * 960);
+    ph(x, e, i, 0, 0, W, 1060, { z: 1.05 + q * 0.02, ay: 0.46, room: 0.74 }); const c = half(e, 'f0', (g) => { g.drawImage(ground(e, h.page), 0, 0); put(g, art(e, h.art[0], 560, [h.strong, h.warm, h.ink]), 820, 1690, 1, -14); put(g, art(e, h.art[1], 380, [h.pop, h.page, h.ink], 2), 200, 1760, 1, 12); }, 1, 'h', 0.5); halfAt(x, c, 0, (1 - k) * 960);
     x.save(); x.translate(0, (1 - k) * 960); if (G) { const s = say(780, 94, on(h.pop, h.page)); put(x, s, left(s, 92), 1055, 1, -3, pr(q, 0.1, 0.3)); } put(x, head(900, G ? 250 : 300, 230, h.page, { c2: h.pop }), 532, G ? 1238 : 1180); x.restore(); tag(x, e); invite(1440);
   } else if (way === 1) { // a print on the shop's warm paper, its words on a card
     x.drawImage(ground(e, h.warm, 'crumple'), 0, 0); put(x, art(e, h.art[0], 520, [h.strong, h.page, h.ink]), 860, 1690, b, -14); put(x, art(e, h.art[1], 380, [h.ink, h.page, h.strong], 2), 190, 1740, b, 12); const kk = back(pr(q + 0.1, 0, 0.45)); print(x, e, i, 540, 600, 900, 900, -2.5, mix(1.25, 1, kk), { z: 1.06 + q * 0.02, b: 24 }); put(x, tapePiece(260, CREAM, 4), 250, 160, 1, -12);
     put(x, sheet(930, G ? 400 : 330, h.strong, 9, 'cut'), 510, 1180, b, -2.5); if (G) { const s = say(700, 86, on(h.warm, h.strong)); put(x, s, left(s, 105), 1065, b, -4); } put(x, head(820, G ? 200 : 260, 190, h.strong, { c: h.onStrong, c2: h.warm }), 510, G ? 1235 : 1180, b, -2.5); put(x, stampPiece(h, e.w.salon, 112, h.ink, h.page), 900, 960, back(pr(q, 0.45, 0.35)), 12); invite(1462, true);
   } else if (way === 2) { // a torn sheet let down from the top over the work
-    ph(x, e, i, 0, 560, W, 1360, { z: 1.05 + q * 0.02, ay: 0.4 }); const g = h.strong; const c = half(e, 'f2', (u) => { u.drawImage(ground(e, g, 'crumple'), 0, 0); drawRays(u, 900, 120, 900, 16, h.ink, 3, 0.14); }, -1, 'h', 0.325); halfAt(x, c, 0, -(1 - k) * 660);
-    x.save(); x.translate(0, -(1 - k) * 660); if (G) { const s = say(780, 92, on(h.warm, g)); put(x, s, left(s, 92), 140, 1, -3); } put(x, head(890, G ? 280 : 400, 230, g, { c: h.onStrong, c2: h.warm }), 535, G ? 390 : 330); x.restore(); put(x, art(e, h.art[0], 250, [h.warm, h.page, h.ink]), 900, 640, b, 12); ask(x, e, q - 0.5, 1440);
+    ph(x, e, i, 0, 560, W, 1360, { z: 1.05 + q * 0.02, ay: 0.38, room: 0.56, lift: true }); const g = h.strong; const c = half(e, 'f2', (u) => { u.drawImage(ground(e, g, 'crumple'), 0, 0); drawRays(u, 900, 120, 900, 16, h.ink, 3, 0.14); }, -1, 'h', 0.325); halfAt(x, c, 0, -(1 - k) * 660);
+    x.save(); x.translate(0, -(1 - k) * 660); if (G) { const s = say(780, 92, on(h.warm, g)); put(x, s, left(s, 92), 140, 1, -3); } put(x, head(890, G ? 280 : 400, 230, g, { c: h.onStrong, c2: h.warm }), 535, G ? 390 : 330); x.restore(); put(x, art(e, h.art[0], 250, [h.warm, h.page, h.ink]), toSide(e, i, 170, 900), 640, b, 12); ask(x, e, q - 0.5, 1590);
   } else if (way === 3) { // the shop's name up the side, a torn note over the work
-    ph(x, e, i, 300 * k, 0, W - 300 * k, Ht, { z: 1.05 + q * 0.02, ay: 0.4 }); const c = half(e, 'f3', (g) => g.drawImage(ground(e, h.ink, 'fibre'), 0, 0), -1, 'v', 0.3); halfAt(x, c, -(1 - k) * 420, 0);
+    ph(x, e, i, 300 * k, 0, W - 300 * k, Ht, { z: 1.05 + q * 0.02, ay: 0.3, room: 0.4, lift: true }); const c = half(e, 'f3', (g) => g.drawImage(ground(e, h.ink, 'fibre'), 0, 0), -1, 'v', 0.3); halfAt(x, c, -(1 - k) * 420, 0);
     const v = piece(`v|${e.w.salon}|${h.warm}`, 260, 1060, (g) => { g.translate(130, 530); g.rotate(-Math.PI / 2); const s = linePiece(fat(h), e.w.salon, 1000, 210, on(h.warm, h.ink)); g.drawImage(s, -s.width / 2, -s.height / 2); }); put(x, v, 165 - (1 - k) * 420, 640); put(x, art(e, h.art[0], 400, [h.warm, h.page, h.pop]), 150 - (1 - k) * 420, 1660, 1, -12);
-    put(x, sheet(800, G ? 400 : 310, h.page, 8, 'torn'), 610, 1200, b, -2); if (G) { const s = say(640, 84, on(h.pop, h.page)); put(x, s, left(s, 265), 1085, b, -3); } put(x, head(680, G ? 200 : 240, 180, h.page, { c2: h.pop }), 610, G ? 1250 : 1200, b, -2); if (q > 0.55) { x.save(); x.translate(190, 0); invite(1470); x.restore(); }
+    put(x, sheet(800, G ? 400 : 310, h.page, 8, 'torn'), 610, 1235, b, -2); if (G) { const s = say(640, 84, on(h.pop, h.page)); put(x, s, left(s, 265), 1085, b, -3); } put(x, head(680, G ? 200 : 240, 180, h.page, { c2: h.pop }), 610, G ? 1250 : 1200, b, -2); if (q > 0.55) { x.save(); x.translate(190, 0); invite(1470); x.restore(); }
   } else { // the work in a round window, the words centred under it
     x.drawImage(ground(e, h.page), 0, 0); const R = 430 * back(pr(q + 0.2, 0, 0.45)); x.save(); lay(x, 1, () => { x.beginPath(); x.arc(540, 560, R + 22, 0, 7); }, h.strong); x.restore(); x.save(); x.beginPath(); x.arc(540, 560, R, 0, 7); x.clip(); ph(x, e, i, 110, 130, 860, 860, { z: 1.08 + q * 0.02 }); x.restore();
     put(x, art(e, h.art[0], 560, [h.strong, h.warm, h.ink]), 200, 1700, b, -14); put(x, art(e, h.art[1], 500, [h.pop, h.page, h.ink], 2), 890, 1710, b, 14); if (G) greet(x, e, 540, 1085, b, -3, on(h.pop, h.page), 98); put(x, head(900, G ? 190 : 270, 200, h.page, { align: 'center' }), 540, G ? 1245 : 1190, 1, 0, pr(q, 0.2, 0.3));
@@ -195,22 +197,22 @@ type Draw = (x: Ctx, t: number, e: Env) => void;
 const DRAW: Record<DrawnHere, Draw> = {
   /** the shop's sheet torn in two, the work behind it */
   tear(x, t, e) {
-    const h = e.hand; const more = e.pics.length > 1; if (t < 3.7) full(x, e, 0, 0, { z: 1.22 + Math.max(0, t - 1.3) * 0.022 - out3(pr(t, 1.3, 1.6)) * 0.16 }); else full(x, e, more ? 1 : 0, 0, { z: (more ? 1.16 : 1.5) + (t - 3.7) * 0.022 });
+    const h = e.hand; const more = e.pics.length > 1; if (t < 3.7) full(x, e, 0, 0, { z: 1.22 + Math.max(0, t - 1.3) * 0.022 - out3(pr(t, 1.3, 1.6)) * 0.16 }); else full(x, e, more ? 1 : 0, 0, { z: (more ? 1.1 : 1.4) + (t - 3.7) * 0.022, ay: 0.4, room: 0.58, lift: true });
     const k = io(pr(t, 1.35, 0.95)); const paint = (q: Ctx) => { q.drawImage(ground(e, h.strong, 'crumple'), 0, 0); put(q, art(e, h.art[0], 560, [h.warm, h.page, h.ink]), 800, 1560, 1, -16); put(q, lockC(e, e.w.headline, 920, 760, 400, h.strong, { c: h.onStrong, c2: h.warm }), 510, 800); put(q, tapePiece(260, h.warm, 3), 230, 420, 1, -9); };
     if (k < 1) { const a = half(e, 'tear', paint, -1); const b = half(e, 'tear', paint, 1); const j = t > 0.9 && t < 1.35 ? Math.sin(t * 90) * 5 : 0; x.save(); x.translate(j, 0); halfAt(x, a, -k * 760, k * 60); halfAt(x, b, k * 760, -k * 30); x.restore(); }
     if (t > 1.9) { const s = out3(pr(t, 1.9, 0.5)); const sheetOf = (q: Ctx) => q.drawImage(ground(e, h.page), 0, 0); halfAt(x, half(e, 'rim', sheetOf, -1, 'v', 0.055), -(1 - s) * 120, 0); halfAt(x, half(e, 'rim', sheetOf, 1, 'v', 0.965), (1 - s) * 120, 0); tag(x, e); }
-    if (t > 3.9) ask(x, e, t - 3.9);
+    if (t > 3.9) ask(x, e, t - 3.9, 1590);
   },
   /** a torn edge drawn across: the hand as it came in, the hand as it left. Source 0 is before, 1 after */
   before(x, t, e) {
-    const h = e.hand; full(x, e, 1, t); const d = t < 1.1 ? mix(1080, 930, Math.sin(t * 3) * 0.5 + 0.5) : t < 2.2 ? mix(930, 430, io(pr(t, 1.1, 1.1))) : t < 3 ? mix(430, 620, io(pr(t, 2.2, 0.8))) : mix(620, -80, io(pr(t, 3, 0.9)));
+    const h = e.hand; const V: View = { ay: 0.33, room: 0.5, lift: true }; full(x, e, 1, t, V); const d = t < 1.1 ? mix(1080, 930, Math.sin(t * 3) * 0.5 + 0.5) : t < 2.2 ? mix(930, 430, io(pr(t, 1.1, 1.1))) : t < 3 ? mix(430, 620, io(pr(t, 2.2, 0.8))) : mix(620, -80, io(pr(t, 3, 0.9)));
     if (d > -60) {
-      x.save(); poly(x, tornEdge(-200, -200, 200 + d, 2400, 5, 13)); x.clip(); x.filter = 'saturate(.45) brightness(.94)'; full(x, e, 0, t); x.filter = 'none'; x.restore();
+      x.save(); poly(x, tornEdge(-200, -200, 200 + d, 2400, 5, 13)); x.clip(); x.filter = 'saturate(.45) brightness(.94)'; full(x, e, 0, t, V); x.filter = 'none'; x.restore();
       x.save(); x.beginPath(); x.rect(d - 26, -10, 52, 1950); x.clip(); x.drawImage(piece('rip', 90, 2000, (q) => lay(q, 1, () => poly(q, tornEdge(26, -60, 30, 2200, 8, 12)), CREAM)), d - 41, -20); x.restore();
-      put(x, piece(`grip${h.pop}`, 190, 190, (q) => { drawBurst(q, 95, 95, 74, 18, h.pop, 1, 4); line(q, [[72, 72], [50, 95], [72, 118]], LIGHT, 11); line(q, [[118, 72], [140, 95], [118, 118]], LIGHT, 11); }), d, 1010);
+      put(x, piece(`grip${h.pop}`, 190, 190, (q) => { drawBurst(q, 95, 95, 74, 18, h.pop, 1, 4); line(q, [[72, 72], [50, 95], [72, 118]], LIGHT, 11); line(q, [[118, 72], [140, 95], [118, 118]], LIGHT, 11); }), d, 960);
     }
-    tag(x, e); if (d > 420) strip(x, e, e.w.ba[0], 0, 470, back(pr(t, 0.15, 0.35)), -3, { left: 90, g: h.page, c: h.ink, px: 86 }); if (d < 640) strip(x, e, e.w.ba[1], 0, 470, back(pr(t, 1.9, 0.35)), 3, { left: 560, px: 86, w: 420 });
-    const hk = back(pr(t, 3.7, 0.4)); if (hk > 0) { halfAt(x, half(e, 'bf', (g) => { g.drawImage(ground(e, h.page), 0, 0); put(g, art(e, h.art[0], 560, [h.strong, h.warm, h.ink]), 840, 1720, 1, -14); }, 1, 'h', 0.58), 0, (1 - hk) * 900); put(x, lockC(e, e.w.headline, 880, 230, 220, h.page, { c2: h.pop }), 530, 1265 + (1 - hk) * 900, 1, -1); } if (t > 4.3) ask(x, e, t - 4.3, 1460, false);
+    tag(x, e, 130); if (d > 420) strip(x, e, e.w.ba[0], 0, 1130, back(pr(t, 0.15, 0.35)), -3, { left: 90, g: h.page, c: h.ink, px: 86 }); if (d < 640) strip(x, e, e.w.ba[1], 0, 1130, back(pr(t, 1.9, 0.35)) * (1 - pr(t, 3.55, 0.15)), 3, { left: 560, px: 86, w: 420 });
+    const hk = back(pr(t, 3.7, 0.4)); if (hk > 0) { halfAt(x, half(e, 'bf', (g) => { g.drawImage(ground(e, h.page), 0, 0); put(g, art(e, h.art[0], 560, [h.strong, h.warm, h.ink]), 840, 1720, 1, -14); }, 1, 'h', 0.58), 0, (1 - hk) * 900); put(x, lockC(e, e.w.headline, 880, 230, 220, h.page, { c2: h.pop }), 530, 1265 + (1 - hk) * 900, 1, -1); } if (t > 4.3) ask(x, e, t - 4.3, 1530, false);
   },
   /** two to four prints dropped on the table, each numbered and named, then the finished work */
   steps(x, t, e) {
@@ -218,7 +220,7 @@ const DRAW: Record<DrawnHere, Draw> = {
     x.drawImage(ground(e, h.page), 0, 0); put(x, art(e, h.art[0], 520, [h.strong, h.warm, h.ink]), 860, 1730, 1, -14); put(x, art(e, h.art[1], 360, [h.pop, h.page, h.ink], 2), 190, 1760, 1, 14); put(x, lockC(e, e.w.headline, 920, 310, 220, h.page), 540, 250, 1, 0, out3(pr(t + 0.3, 0, 0.35)));
     for (let i = 0; i < L.length; i += 1) {
       const s = 0.55 + i * 0.95; if (t < s) continue; const k = back(pr(t, s, 0.4)); const y = y0 + i * gap; const odd = i % 2 === 1; const cx = odd ? 580 : 500; const last = i === L.length - 1;
-      print(x, e, i, cx, y - (1 - k) * 700, 930, ch, odd ? 2.2 : -2.2, 1, { z: 1.25 + pr(t, s, 3) * 0.12, b: 14 }); put(x, badge(h, String(i + 1), 104, 140, h.pop, 17, 9 + i), odd ? 930 : 160, y - ch * 0.22, back(pr(t, s + 0.2, 0.35)), -8);
+      print(x, e, i, cx, y - (1 - k) * 700, 930, ch, odd ? 2.2 : -2.2, 1, { z: 1.25 + pr(t, s, 3) * 0.12, b: 14, ay: 0.38, room: 0.66 }); put(x, badge(h, String(i + 1), 84, 112, h.pop, 17, 9 + i), odd ? 1000 : 84, y - ch * 0.4, back(pr(t, s + 0.2, 0.35)), -8);
       strip(x, e, L[i], cx + (odd ? -90 : 90), y + ch * 0.37, back(pr(t, s + 0.28, 0.35)), odd ? -2 : 2, { g: last ? h.strong : CREAM, c: last ? h.onStrong : h.ink, px: 66, w: 640 });
     }
     if (t > end) { const k = io(pr(t, end, 0.6)); x.save(); x.beginPath(); x.rect(540 - 540 * k, 1440 - 1440 * k, 1080 * k, 390 * (1 - k) + 1920 * k); x.clip(); finish(x, e, L.length - 1, t - end - 0.2, 2); x.restore(); }
@@ -228,20 +230,24 @@ const DRAW: Record<DrawnHere, Draw> = {
     const h = e.hand; const r = t < 1.6 ? 0.5 : t < 2.6 ? mix(0.5, 0.66, io(pr(t, 1.6, 0.45))) : t < 3.8 ? mix(0.66, 0.34, io(pr(t, 2.6, 0.5))) : mix(0.34, 0.5, io(pr(t, 3.8, 0.45))); const y = Ht * r;
     ph(x, e, 0, 0, 0, W, y + 40, { z: 1.08 + t * 0.01 }); ph(x, e, 1, 0, y - 10, W, Ht - y + 10, { z: 1.08 + t * 0.01, ay: 0.42 }); put(x, sheet(1220, 300, h.page, 7, 'torn'), 540, y, 1, -3); put(x, lockC(e, e.w.headline, 800, 220, 170, h.page, { c2: h.pop }), 510, y, 1, -3);
     for (const [name, cy, i] of [['A', y - 330, 0], ['B', y + 350, 1]] as const) {
-      const big = (i === 0 && t > 1.6 && t < 2.6) || (i === 1 && t > 2.6 && t < 3.8); const X = i ? 860 : 200; put(x, badge(h, name, 128, 190, i ? h.strong : h.pop, 20, i + 3), X, Math.max(430, cy), back(pr(t, 0.35 + i * 0.2, 0.4)) * (big ? 1.28 : 1), i ? 9 : -9);
-      if (big) put(x, pen('spark', 150, 150, LIGHT, 16, 3), X + (i ? -190 : 190), Math.max(430, cy) - 120, 1, i ? -50 : 40);
+      const big = (i === 0 && t > 1.6 && t < 2.6) || (i === 1 && t > 2.6 && t < 3.8); const X = toSide(e, i, 150, 930); put(x, badge(h, name, 128, 190, i ? h.strong : h.pop, 20, i + 3), X, Math.max(430, cy), back(pr(t, 0.35 + i * 0.2, 0.4)) * (big ? 1.28 : 1), i ? 9 : -9);
+      if (big) put(x, pen('spark', 150, 150, LIGHT, 16, 3), X + (X > 540 ? -190 : 190), Math.max(430, cy) - 120, 1, X > 540 ? -50 : 40);
     }
-    tag(x, e); if (t > 4.2) ask(x, e, t - 4.2, 1400, false);
+    tag(x, e, 130); if (t > 4.2) ask(x, e, t - 4.2, 1600, false);
   },
-  /** a magnifying glass over the work, moving along it and then opening to the whole frame */
+  /** a magnifying glass on the work, moving along it and never off it, then opening to the whole frame */
   loupe(x, t, e) {
-    const h = e.hand; const p = e.pics[0]; full(x, e, 0, 0, { ay: 0.5 }); x.fillStyle = 'rgba(18,11,8,.34)'; x.fillRect(0, 0, W, Ht); const at = e.foci?.[0] ?? [0.5, 0.5];
-    // where the work really is on screen, and two looks beside it on the way
-    const s = p && p.w ? Math.max(W / p.w, Ht / p.h) * 1.04 : 1; const dw = (p?.w || W) * s; const dh = (p?.h || Ht) * s; const ox = Math.min(0, Math.max(W - dw, W / 2 - dw * at[0])); const oy = Math.min(0, Math.max(Ht - dh, Ht / 2 - dh * at[1])); const hx = Math.max(250, Math.min(830, ox + at[0] * dw)); const hy = Math.max(620, Math.min(1120, oy + at[1] * dh));
-    const P: [number, number][] = [[hx + (hx > 540 ? -150 : 150), hy - 210], [hx + (hx > 540 ? 110 : -110), hy - 40], [hx, hy]]; const sg = Math.min(1.999, Math.max(0, (t - 0.5) / 1.45)); const i = Math.floor(sg); const f = io(sg - i); const fx = mix(P[i][0], P[i + 1][0], f); const fy = mix(P[i][1], P[i + 1][1], f);
-    const grow = io(pr(t, 4, 0.6)); const R = mix(330, 1250, grow); const cx = mix(fx, 540, grow); const cy = mix(fy, 960, grow); const land = back(pr(t + 0.25, 0, 0.5)); x.save(); x.beginPath(); x.arc(cx, cy, R * land, 0, 7); x.clip(); const z = mix(1.9, 1.5, grow); x.translate(cx, cy); x.scale(z, z); x.translate(-fx, -fy); full(x, e, 0, 0, { ay: 0.5 }); x.restore();
-    if (grow < 1) put(x, piece(`lens${h.strong}`, 900, 1100, (q) => { q.save(); q.translate(450, 400); q.rotate(0.7); lay(q, 1, () => { q.beginPath(); q.roundRect(-38, 360, 76, 330, 34); }, h.strong); q.restore(); q.save(); q.shadowColor = 'rgba(20,10,5,.5)'; q.shadowBlur = 30; q.shadowOffsetY = 14; q.strokeStyle = CREAM; q.lineWidth = 40; q.beginPath(); q.arc(450, 400, 345, 0, 7); q.stroke(); q.restore(); q.strokeStyle = h.ink; q.lineWidth = 7; q.beginPath(); q.arc(450, 400, 322, 0, 7); q.stroke(); }), cx, cy + 150 * (R / 330), (R / 330) * land);
-    tag(x, e); if (t < 4) { const k = back(pr(t + 0.3, 0, 0.4)); put(x, sheet(1240, 420, h.page, 14, 'torn'), 540, 1490 + (1 - k) * 600, 1, -1.6); put(x, lockC(e, e.w.headline, 860, 300, 230, h.page, { c2: h.pop }), 510, 1470 + (1 - k) * 600, 1, -1.6); } else ask(x, e, t - 4.5, 1430);
+    const h = e.hand; const p = e.pics[0]; const f0 = e.foci?.[0]; const V: View = { z: 1.04, ay: 0.36, room: 0.46, lift: true, ...(f0 && Number.isFinite(f0[0]) && Number.isFinite(f0[1]) ? { fx: f0[0], fy: f0[1] } : {}) }; ph(x, e, 0, 0, 0, W, Ht, V); x.fillStyle = 'rgba(18,11,8,.34)'; x.fillRect(0, 0, W, Ht);
+    // rt767: where the work really lies on this page, at this moment of the clip. The glass shows what is under its own middle, so its
+    // middle is kept on the work's clearest point
+    const box = boxOf(e, 0) ?? [0.38, 0.42, 0.62, 0.58]; const v = frameOn(p?.w || W, p?.h || Ht, W, Ht, box, V); const at = (u: number, w: number): [number, number] => [v.x + (box[0] + (box[2] - box[0]) * u) * v.w, v.y + (box[1] + (box[3] - box[1]) * w) * v.h];
+    // (never across the gap between two nails or two dishes: it breathes round the one clearest point)
+    const best: [number, number] = f0 && f0[0] >= box[0] && f0[0] <= box[2] && f0[1] >= box[1] && f0[1] <= box[3] ? [v.x + f0[0] * v.w, v.y + f0[1] * v.h] : at(0.5, 0.5);
+    const calm = 1 - io(pr(t, 2.6, 0.9)); const reach = Math.min(46, (box[2] - box[0]) * v.w * 0.12); const fx = best[0] + Math.cos(t * 1.5) * reach * calm; const fy = best[1] + Math.sin(t * 1.5) * reach * 0.8 * calm;
+    const grow = io(pr(t, 4, 0.6)); const R = mix(330, 1500, grow); const land = back(pr(t + 0.25, 0, 0.5)); const z = mix(1.55 + pr(t, 0, 3.6) * 0.35, 1.06, grow);
+    x.save(); x.beginPath(); x.arc(fx, fy, R * land, 0, 7); x.clip(); x.translate(fx, fy); x.scale(z, z); x.translate(-fx, -fy); ph(x, e, 0, 0, 0, W, Ht, V); x.restore();
+    if (grow < 1) put(x, piece(`lens${h.strong}`, 900, 1100, (q) => { q.save(); q.translate(450, 400); q.rotate(0.7); lay(q, 1, () => { q.beginPath(); q.roundRect(-38, 360, 76, 330, 34); }, h.strong); q.restore(); q.save(); q.shadowColor = 'rgba(20,10,5,.5)'; q.shadowBlur = 30; q.shadowOffsetY = 14; q.strokeStyle = CREAM; q.lineWidth = 40; q.beginPath(); q.arc(450, 400, 345, 0, 7); q.stroke(); q.restore(); q.strokeStyle = h.ink; q.lineWidth = 7; q.beginPath(); q.arc(450, 400, 322, 0, 7); q.stroke(); }), fx, fy + 150 * (R / 330), (R / 330) * land);
+    tag(x, e); if (t < 4) { const k = back(pr(t + 0.3, 0, 0.4)); put(x, sheet(1240, 420, h.page, 14, 'torn'), 540, 1490 + (1 - k) * 600, 1, -1.6); put(x, lockC(e, e.w.headline, 860, 300, 230, h.page, { c2: h.pop }), 510, 1470 + (1 - k) * 600, 1, -1.6); } else ask(x, e, t - 4.5, 1590);
   },
   /** the colours of the work brushed out under it */
   palette(x, t, e) {
@@ -256,7 +262,7 @@ const DRAW: Record<DrawnHere, Draw> = {
   /** a list written by hand, each item ticked as it comes */
   list(x, t, e) {
     const h = e.hand; const L = e.w.lines; const end = listEnd(Math.max(2, L.length)); if (t > end) { finish(x, e, 1, t - end, 2); return; }
-    ph(x, e, 0, 0, 0, W, 900, { z: 1.08 + t * 0.02, ay: 0.42 }); const k = out3(pr(t + 0.3, 0, 0.45)); halfAt(x, half(e, 'ls', (g) => { g.drawImage(ground(e, h.page), 0, 0); put(g, art(e, h.art[0], L.length > 3 ? 400 : 520, [h.strong, h.warm, h.ink]), L.length > 3 ? 900 : 850, L.length > 3 ? 1790 : 1720, 1, -14); }, 1, 'h', 0.42), 0, (1 - k) * 500);
+    ph(x, e, 0, 0, 0, W, 900, { z: 1.08 + t * 0.02, ay: 0.38, room: 0.62 }); const k = out3(pr(t + 0.3, 0, 0.45)); halfAt(x, half(e, 'ls', (g) => { g.drawImage(ground(e, h.page), 0, 0); put(g, art(e, h.art[0], L.length > 3 ? 400 : 520, [h.strong, h.warm, h.ink]), L.length > 3 ? 900 : 850, L.length > 3 ? 1790 : 1720, 1, -14); }, 1, 'h', 0.42), 0, (1 - k) * 500);
     put(x, sheet(920, 300, h.strong, 6, 'cut'), 500, 790, k, -2.5); put(x, lockC(e, e.w.headline, 820, 230, 190, h.strong, { c: h.onStrong, c2: h.warm }), 500, 790, k, -2.5); tag(x, e);
     L.forEach((w, i) => {
       const Y = 1060 + i * 150; const s0 = 0.7 + i * 0.9; const a = out3(pr(t, s0, 0.35)); if (a <= 0) return; x.save(); x.globalAlpha = a; x.drawImage(piece(`bx${h.ink}`, 110, 110, (g) => line(g, [[14, 16], [94, 12], [97, 95], [12, 98], [14, 14]], h.ink, 8)), 90, Y - 55); const ln = linePiece(h.n, w, 720, 92, h.ink);
@@ -268,11 +274,11 @@ const DRAW: Record<DrawnHere, Draw> = {
   magazine(x, t, e) {
     const h = e.hand; const name = e.w.salon; const k = io(pr(t, 2.5, 0.8));
     const cover = (q: Ctx) => {
-      ph(q, e, 0, 0, 0, W, Ht, { z: 1.04 + t * 0.02, ay: 0.4 }); shade(q, 560, 0, 0.62); put(q, linePiece(fat(h), name, 980, 270, LIGHT, { align: 'center' }), 540, 300); const o = out3(pr(t, 0.1, 0.45));
-      halfAt(q, half(e, 'mg', (g) => { g.drawImage(ground(e, h.strong, 'crumple'), 0, 0); put(g, art(e, h.art[1], 430, [h.warm, h.page, h.ink]), 860, 1730, 1, -12); }, 1, 'h', 0.6), 0, (1 - o) * 840); put(q, lockC(e, e.w.headline, 880, 330, 230, h.strong, { c: h.onStrong, c2: h.warm }), 530, 1350 + (1 - o) * 840); put(q, burst(h), 900, 1120, back(pr(t, 0.5, 0.4)), 10);
+      ph(q, e, 0, 0, 0, W, Ht, { z: 1.04 + t * 0.02, ay: 0.4, room: 0.34, lift: true }); shade(q, 560, 0, 0.62); put(q, linePiece(fat(h), name, 980, 270, LIGHT, { align: 'center' }), 540, 300); const o = out3(pr(t, 0.1, 0.45));
+      halfAt(q, half(e, 'mg', (g) => { g.drawImage(ground(e, h.strong, 'crumple'), 0, 0); put(g, art(e, h.art[1], 430, [h.warm, h.page, h.ink]), 860, 1730, 1, -12); }, 1, 'h', 0.6), 0, (1 - o) * 840); put(q, lockC(e, e.w.headline, 880, 330, 230, h.strong, { c: h.onStrong, c2: h.warm }), 530, 1350 + (1 - o) * 840); put(q, burst(h), 930, 1200, back(pr(t, 0.5, 0.4)), 10);
     };
     if (k <= 0) { cover(x); return; }
-    x.drawImage(ground(e, h.page), 0, 0); put(x, art(e, h.art[0], 560, [h.strong, h.warm, h.ink]), 880, 1660, 1, -14); ph(x, e, 1, 60, 640, 690, 980, { z: 1.1 + (t - 2.8) * 0.02 }); put(x, sheet(290, 700, h.strong, 8, 'cut'), 860, 1000, 1, 0); put(x, piece(`vt|${name}|${h.onStrong}`, 300, 620, (q) => { q.translate(150, 310); q.rotate(Math.PI / 2); const s = linePiece(fat(h), name, 560, 120, h.onStrong); q.drawImage(s, -s.width / 2, -s.height / 2); }), 860, 1000);
+    x.drawImage(ground(e, h.page), 0, 0); put(x, art(e, h.art[0], 560, [h.strong, h.warm, h.ink]), 880, 1660, 1, -14); ph(x, e, 1, 60, 640, 690, 980, { z: 1.1 + (t - 2.8) * 0.02, ay: 0.42, room: 0.68 }); put(x, sheet(290, 700, h.strong, 8, 'cut'), 860, 1000, 1, 0); put(x, piece(`vt|${name}|${h.onStrong}`, 300, 620, (q) => { q.translate(150, 310); q.rotate(Math.PI / 2); const s = linePiece(fat(h), name, 560, 120, h.onStrong); q.drawImage(s, -s.width / 2, -s.height / 2); }), 860, 1000);
     put(x, lockC(e, e.w.headline, 940, 420, 260, h.page, { c2: h.pop }), 540, 380); if (t > 4.4) ask(x, dark(e), t - 4.4, 1480, false);
     if (k < 1) { const c = blank(); cover(of(c)); const w = W * Math.cos((k * Math.PI) / 2); x.save(); x.shadowColor = 'rgba(0,0,0,.5)'; x.shadowBlur = 60; x.shadowOffsetX = 20; for (let i = 0; i < 40; i += 1) { const s = i / 40; const rise = Math.sin((s * Math.PI) / 2) * k * 90; x.drawImage(c, s * W, 0, W / 40 + 1, Ht, s * w, -rise, w / 40 + 1, Ht + rise * 2); x.shadowColor = 'transparent'; } x.restore(); x.fillStyle = `rgba(0,0,0,${0.35 * k})`; x.fillRect(0, 0, w, Ht); }
   },
@@ -295,39 +301,39 @@ const DRAW: Record<DrawnHere, Draw> = {
     const h = e.hand; x.drawImage(ground(e, h.ink), 0, 0); const fh = 700; const pos = t < 2.6 ? out3(pr(t, 0, 2.6)) * fh * 4 : fh * 4; const z = io(pr(t, 3.7, 0.7)); const sc = mix(1, 1.62, z); x.save(); x.translate(540, 960); x.scale(sc, sc); x.rotate((-4 * (1 - z) * Math.PI) / 180); x.translate(-540, -960); x.fillStyle = '#14100E'; x.fillRect(130, -900, 820, 4200);
     for (let y = -880; y < 3000; y += 92) { const Y = ((((y + pos) % 92) + 92) % 92) + Math.floor(y / 92) * 92; x.fillStyle = h.page; x.beginPath(); x.roundRect(152, Y, 46, 54, 9); x.fill(); x.beginPath(); x.roundRect(882, Y, 46, 54, 9); x.fill(); }
     for (let i = -1; i < 7; i += 1) { const Y = 960 - fh / 2 + i * fh - pos; if (Y < -1200 || Y > 2900) continue; ph(x, e, i + 1, 222, Y + 16, 636, fh - 32, { z: 1.12 + pr(t, 2.6, 3) * 0.05 }); } x.restore();
-    if (z < 1) { x.globalAlpha = 1 - z; if (t > 2.6) put(x, pen('ring', 820, 700, h.pop, 20, 4), 545, 965, back(pr(t, 2.6, 0.35)), -4); const k = back(pr(t + 0.3, 0, 0.4)); put(x, sheet(840, 250, h.page, 5, 'torn'), 500, 360 - (1 - k) * 500, 1, -2); put(x, lockC(e, e.w.headline, 740, 190, 150, h.page, { c2: h.pop }), 500, 360 - (1 - k) * 500, 1, -2); x.globalAlpha = 1; } else { full(x, e, 5, t - 4.4, { z: 1.12 }); tag(x, e); }
-    if (t > 4.5) ask(x, e, t - 4.5);
+    if (z < 1) { x.globalAlpha = 1 - z; if (t > 2.6) put(x, pen('ring', 820, 700, h.pop, 20, 4), 545, 965, back(pr(t, 2.6, 0.35)), -4); const k = back(pr(t + 0.3, 0, 0.4)); put(x, sheet(840, 250, h.page, 5, 'torn'), 500, 360 - (1 - k) * 500, 1, -2); put(x, lockC(e, e.w.headline, 740, 190, 150, h.page, { c2: h.pop }), 500, 360 - (1 - k) * 500, 1, -2); x.globalAlpha = 1; } else { full(x, e, 5, t - 4.4, { z: 1.12, ay: 0.4, room: 0.55, lift: true }); tag(x, e); }
+    if (t > 4.5) ask(x, e, t - 4.5, 1590);
   },
   /** a letter drawn out of its envelope and written line by line. The quotation mark is there only when the words are a quotation */
   letter(x, t, e) {
-    const h = e.hand; const say = e.w.headline; full(x, e, 0, t); x.fillStyle = `rgba(18,11,8,${0.28 * out3(pr(t, 0, 0.5))})`; x.fillRect(0, 0, W, Ht); const inn = back(pr(t + 0.2, 0, 0.5)); const open = io(pr(t, 0.7, 0.5)); const rise = out3(pr(t, 1.15, 0.8)); const ey = 1290 + (1 - inn) * 900 + io(pr(t, 4.3, 0.6)) * 900;
+    const h = e.hand; const say = e.w.headline; full(x, e, 0, t, { ay: 0.235, room: 0.34, lift: true }); x.drawImage(piece('ltsh', W, Ht, (q) => shade(q, 620, Ht, 0.5)), 0, 0); const S = 0.78; const inn = back(pr(t + 0.2, 0, 0.5)); const open = io(pr(t, 0.7, 0.5)); const rise = out3(pr(t, 1.15, 0.8)); const ey = 1290 + (1 - inn) * 900 + io(pr(t, 4.3, 0.6)) * 900;
     put(x, piece(`env${h.warm}`, 960, 640, (q) => { lay(q, 1, () => poly(q, cutEdge(40, 60, 860, 540, 5, 0.01)), h.warm); drawPaper(q, 'fibre', 40, 60, 860, 540, 1, 3, '#000', 0.9); }), 500, ey, 1, -2);
     const L = piece(`let|${h.pop}|${e.w.quoted}`, 840, 860, (q) => { lay(q, 1, () => poly(q, cutEdge(40, 40, 740, 780, 8, 0.01)), CREAM); drawPaper(q, 'fibre', 40, 40, 740, 780, 1, 6, '#000', 0.9); q.strokeStyle = 'rgba(70,110,160,.2)'; q.lineWidth = 2; for (let y = 190; y < 800; y += 78) { q.beginPath(); q.moveTo(80, y); q.lineTo(750, y); q.stroke(); } q.drawImage(e.w.quoted ? art(e, 'quote', 150, [h.pop, h.page, h.ink]) : art(e, h.art[0], 150, [h.pop, h.page, h.ink]), 60, 40); });
-    const ly = mix(ey - 40, 690, rise); x.save(); if (rise < 1) { x.beginPath(); x.rect(0, 0, W, ey + 250); x.clip(); } put(x, L, 500, ly, 1, mix(-2, 1.6, rise)); x.restore(); const s = linePiece(h.n, say, 620, say.length > 30 ? 112 : 128, h.ink, { lines: say.length > 30 ? 4 : 3 }); const wr = cl(pr(t, 1.9, 1.5));
-    if (rise > 0) { x.save(); x.translate(500, ly); x.rotate((mix(-2, 1.6, rise) * Math.PI) / 180); const rows = Math.max(1, Math.round(s.height / 140)); const top = -190; for (let r = 0; r < rows; r += 1) { const k = cl(wr * rows - r); if (k <= 0) continue; x.save(); x.beginPath(); x.rect(-310, top + r * (s.height / rows), 640 * k, s.height / rows + 4); x.clip(); x.drawImage(s, -310, top); x.restore(); } if (wr >= 1) put(x, pen('heart', 110, 100, h.pop, 11, 3), 250, 330, back(pr(t, 3.4, 0.35)), 8); x.restore(); }
+    const ly = mix(ey - 40, 1150, rise); x.save(); if (rise < 1) { x.beginPath(); x.rect(0, 0, W, ey + 250); x.clip(); } put(x, L, 500, ly, S, mix(-2, 1.6, rise)); x.restore(); const s = linePiece(h.n, say, 620, say.length > 30 ? 112 : 128, h.ink, { lines: say.length > 30 ? 4 : 3 }); const wr = cl(pr(t, 1.9, 1.5));
+    if (rise > 0) { x.save(); x.translate(500, ly); x.rotate((mix(-2, 1.6, rise) * Math.PI) / 180); x.scale(S, S); const rows = Math.max(1, Math.round(s.height / 140)); const top = -190; for (let r = 0; r < rows; r += 1) { const k = cl(wr * rows - r); if (k <= 0) continue; x.save(); x.beginPath(); x.rect(-310, top + r * (s.height / rows), 640 * k, s.height / rows + 4); x.clip(); x.drawImage(s, -310, top); x.restore(); } if (wr >= 1) put(x, pen('heart', 110, 100, h.pop, 11, 3), 250, 330, back(pr(t, 3.4, 0.35)), 8); x.restore(); }
     put(x, piece(`envf${h.warm}`, 960, 640, (q) => { const face = () => { q.beginPath(); q.moveTo(42, 62); q.lineTo(480, 370); q.lineTo(900, 62); q.lineTo(900, 600); q.lineTo(40, 600); q.closePath(); }; q.save(); q.shadowColor = 'rgba(28,18,10,.35)'; q.shadowBlur = 18; q.shadowOffsetY = -4; q.fillStyle = h.warm; face(); q.fill(); q.restore(); q.save(); face(); q.clip(); drawPaper(q, 'fibre', 40, 60, 860, 540, 1, 9, '#000', 0.9); q.restore(); }), 500, ey, 1, -2);
     if (open < 1) { x.save(); x.translate(500, ey - 260); x.scale(1, 1 - open); x.translate(-500, -(ey - 260)); put(x, piece(`flap${h.strong}`, 960, 640, (q) => lay(q, 1, () => { q.beginPath(); q.moveTo(42, 62); q.lineTo(480, 400); q.lineTo(900, 62); q.closePath(); }, h.strong)), 500, ey, 1, -2); x.restore(); put(x, stampPiece(h, e.w.salon, 86, h.ink, h.page), 500, ey + 40, 1 - open, 8); }
-    tag(x, e); if (t > 4.5) ask(x, e, t - 4.5, 1340);
+    tag(x, e, 130); if (t > 4.5) ask(x, e, t - 4.5, 1560, false);
   },
   /** prints falling on the table, the last one signed and stamped */
   postcards(x, t, e) {
     const h = e.hand; x.drawImage(ground(e, h.warm, 'crumple'), 0, 0);
     ([[350, 620, 660, 800, -9], [730, 900, 660, 800, 7], [380, 1260, 700, 800, -4], [540, 880, 900, 1080, 2]] as const).forEach(([a, b, w, hh, d], i) => { const s = 0.1 + i * 0.72; if (t < s) return; const k = out3(pr(t, s, 0.34)); print(x, e, i === 3 ? 0 : i + 1, a, b, w, hh, d + (1 - k) * 16, mix(1.9, 1, k), { z: 1.1 + pr(t, s, 3) * 0.08, b: 22, foot: i === 3 ? 170 : 0 }); if (k >= 1 && t - s < 0.55) put(x, pen('spark', 140, 130, h.ink, 13, i), a + w * 0.36, b - hh * 0.55, 1, 20); });
-    if (t > 2.7) { put(x, lockPiece({ ...h, a: h.h }, e.w.salon, 600, 130, 110, h.ink, h.ink, {}), 420, 1325, 1, 2, out3(pr(t, 2.7, 0.3))); const k = pr(t, 3.1, 0.22); if (k > 0) put(x, stampPiece(h, e.w.salon, 150, h.pop), 820, 1170, mix(2.1, 1, out3(k)), 14, k); }
+    if (t > 2.7) { put(x, lockPiece({ ...h, a: h.h }, e.w.salon, 600, 130, 110, h.ink, h.ink, {}), 420, 1325, 1, 2, out3(pr(t, 2.7, 0.3))); const k = pr(t, 3.1, 0.22); if (k > 0) put(x, stampPiece(h, e.w.salon, 120, h.pop), 880, 1345, mix(2.1, 1, out3(k)), 14, k); }
     const k = back(pr(t + 0.3, 0, 0.4)); put(x, sheet(960, 300, h.strong, 4, 'cut'), 510, 270, k, -2); put(x, lockC(e, e.w.headline, 860, 240, 200, h.strong, { c: h.onStrong, c2: h.page }), 510, 270, k, -2); if (t > 4) ask(x, dark(e), t - 4, 1490, false);
   },
   /** a coupon cut out along its dashes */
   coupon(x, t, e) {
-    const h = e.hand; full(x, e, 0, t, { ay: 0.3 }); const k0 = back(pr(t + 0.3, 0, 0.45)); const c = pr(t, 0.8, 1.5); const drop = io(pr(t, 2.35, 0.5)); const cy = 1130 + (1 - k0) * 900;
+    const h = e.hand; full(x, e, 0, t, { ay: 0.225, room: 0.35, lift: true }); const k0 = back(pr(t + 0.3, 0, 0.45)); const c = pr(t, 0.8, 1.5); const drop = io(pr(t, 2.35, 0.5)); const cy = 1130 + (1 - k0) * 900;
     put(x, piece(`cps${h.page}`, 1240, 1040, (q) => { const edge = () => poly(q, tornEdge(40, 60, 1160, 940, 4, 13)); lay(q, 1, edge, h.page); q.save(); edge(); q.clip(); drawPaper(q, 'fibre', 40, 60, 1160, 940, 1, 3, '#000', 1); q.restore(); }), 540, cy + 120 + drop * 900, 1, 0);
     x.save(); x.translate(500, cy - drop * 40); x.rotate((-drop * 4 * Math.PI) / 180); x.scale(1 + drop * 0.06, 1 + drop * 0.06); if (drop > 0) { put(x, sheet(820, 520, h.strong, 12, 'cut'), 14, 16, drop, 3); const s = sheet(820, 520, CREAM, 11, 'cut'); x.drawImage(s, -s.width / 2, -s.height / 2); }
     x.strokeStyle = h.ink; x.lineWidth = 7; x.setLineDash([26, 18]); x.strokeRect(-385, -235, 770, 470); x.setLineDash([]); put(x, art(e, h.art[0], 170, [h.strong, h.warm, h.ink]), 300, -160, 1, 12); put(x, lockC(e, e.w.headline, 700, 400, 240, CREAM, { c2: h.pop, mark: 'swipe', markC: h.warm }), -10, 10); x.restore();
     if (c < 1 && t > 0.6) { const per = c * 4; const s = Math.min(3, Math.floor(per)); const f = per - s; const C = [[-385, -235], [385, -235], [385, 235], [-385, 235], [-385, -235]]; put(x, art(e, 'scissors', 230, [h.ink, h.pop, h.page]), 500 + mix(C[s][0], C[s + 1][0], f), cy + mix(C[s][1], C[s + 1][1], f), 1 + Math.sin(t * 34) * 0.05, [90, 180, 270, 0][s]); }
-    tag(x, e); if (t > 3.2) ask(x, e, t - 3.2, 1440, false);
+    tag(x, e, 130); if (t > 3.2) ask(x, e, t - 3.2, 1440, false);
   },
   /** a page of the calendar, one square ringed. It names no date: the days carry no numbers */
   date(x, t, e) {
-    const h = e.hand; const warm = (g: Ctx) => g.drawImage(ground(e, h.warm, 'crumple'), 0, 0); warm(x); ph(x, e, 0, 0, 0, W, 860, { z: 1.06 + t * 0.02, ay: 0.42 }); halfAt(x, half(e, 'dt', (g) => { warm(g); put(g, art(e, h.art[0], 480, [h.strong, h.page, h.ink]), 880, 1740, 1, -14); }, 1, 'h', 0.42), 0, 0); const k = back(pr(t + 0.3, 0, 0.45)); x.save(); x.translate(500, 1050 + (1 - k) * 900); x.rotate(-0.03);
+    const h = e.hand; const warm = (g: Ctx) => g.drawImage(ground(e, h.warm, 'crumple'), 0, 0); warm(x); ph(x, e, 0, 0, 0, W, 860, { z: 1.06 + t * 0.02, ay: 0.38, room: 0.6 }); halfAt(x, half(e, 'dt', (g) => { warm(g); put(g, art(e, h.art[0], 480, [h.strong, h.page, h.ink]), 880, 1740, 1, -14); }, 1, 'h', 0.42), 0, 0); const k = back(pr(t + 0.3, 0, 0.45)); x.save(); x.translate(500, 1050 + (1 - k) * 900); x.rotate(-0.03);
     x.drawImage(piece(`cal|${h.page}|${h.strong}`, 940, 900, (q) => {
       lay(q, 1, () => poly(q, cutEdge(50, 50, 840, 790, 6, 0.01)), h.page); drawPaper(q, 'fibre', 50, 50, 840, 790, 1, 3, '#000', 1); q.fillStyle = h.strong; poly(q, cutEdge(50, 50, 840, 210, 3, 0.02)); q.fill(); for (let i = 0; i < 8; i += 1) { q.fillStyle = 'rgba(30,18,10,.55)'; q.beginPath(); q.arc(120 + i * 100, 72, 14, 0, 7); q.fill(); line(q, [[120 + i * 100, 72], [120 + i * 100, 26]], '#8d8a86', 9); }
       q.strokeStyle = h.ink; q.globalAlpha = 0.55; q.lineWidth = 3; for (let r = 0; r <= 4; r += 1) { q.beginPath(); q.moveTo(95, 300 + r * 125); q.lineTo(845, 300 + r * 125); q.stroke(); } for (let r = 0; r <= 7; r += 1) { q.beginPath(); q.moveTo(95 + r * 107, 300); q.lineTo(95 + r * 107, 800); q.stroke(); }
@@ -338,8 +344,8 @@ const DRAW: Record<DrawnHere, Draw> = {
   /** the headline cut out large, a beat for each piece of it */
   bigtype(x, t, e) {
     const h = e.hand; const P = beatWords(e.w.headline); const per = 2.6 / P.length; const i = Math.floor(t / per); if (i >= P.length) { finish(x, e, 0, t - 2.6, 3); return; }
-    const f = t - i * per; const odd = i % 2 === 1; const g = [h.strong, h.warm, h.page, h.pop][i % 4]; if (odd) { ph(x, e, i, 0, 0, W, Ht, { z: 1.4 - f * 0.1 }); x.fillStyle = 'rgba(18,11,8,.28)'; x.fillRect(0, 0, W, Ht); } else x.drawImage(ground(e, g, 'crumple'), 0, 0);
-    const c = odd ? on(LIGHT, h.pop, 2.4) : on(g === h.strong ? h.onStrong : h.ink, g, 4.5); const s = linePiece(fat(h), P[i], 900, 460, c, { align: 'center' }); const k = mix(1.5, 1, out3(pr(f, 0, 0.16))); if (!odd) put(x, art(e, h.art[i % 4 ? 1 : 0], 430, [on(h.page, g, 1.6), g, c]), i % 4 ? 250 : 830, 1400, 1, i % 4 ? -14 : 14); if (odd) put(x, sheet(Math.round(s.width + 70), Math.round(s.height * 0.9), h.pop, i + 4, 'cut'), 540, 900, k, -3); put(x, s, 540, 900, k, odd ? -3 : 3);
+    const f = t - i * per; const odd = i % 2 === 1; const g = [h.strong, h.warm, h.page, h.pop][i % 4]; const wy = odd ? 1260 : 900; if (odd) { ph(x, e, i, 0, 0, W, Ht, { z: 1.4 - f * 0.1, ay: 0.32, room: 0.46, lift: true }); x.fillStyle = 'rgba(18,11,8,.28)'; x.fillRect(0, 0, W, Ht); } else x.drawImage(ground(e, g, 'crumple'), 0, 0);
+    const c = odd ? on(LIGHT, h.pop, 2.4) : on(g === h.strong ? h.onStrong : h.ink, g, 4.5); const s = linePiece(fat(h), P[i], 900, 460, c, { align: 'center' }); const k = mix(1.5, 1, out3(pr(f, 0, 0.16))); if (!odd) put(x, art(e, h.art[i % 4 ? 1 : 0], 430, [on(h.page, g, 1.6), g, c]), i % 4 ? 250 : 830, 1400, 1, i % 4 ? -14 : 14); if (odd) put(x, sheet(Math.round(s.width + 70), Math.round(s.height * 0.9), h.pop, i + 4, 'cut'), 540, wy, k, -3); put(x, s, 540, wy, k, odd ? -3 : 3);
   },
 
   /** Christmas: the bow undone, the wrapping torn across */
@@ -354,7 +360,7 @@ const DRAW: Record<DrawnHere, Draw> = {
   newyear(x, t, e) {
     const h = e.hand; if (t > 3.7) { finish(x, e, 1, t - 3.7, 2); bits(x, t, 24, [h.warm, h.pop, h.page], { s: 28, v: 420 }); return; } x.drawImage(ground(e, h.ink, 'fibre', (q) => drawRays(q, 540, 860, 1500, 22, h.strong, 3, 0.5), 'ny'), 0, 0);
     for (const [X, Y, s, n, i] of [[210, 420, 420, 0.1, 0], [850, 560, 480, 0.45, 1], [250, 1330, 440, 0.8, 2], [820, 1480, 420, 1.1, 3], [540, 300, 360, 1.5, 4]]) put(x, art(e, h.art[0], s, [h.warm, h.page, h.pop], i), X, Y, back(pr(t, n, 0.45)), t * 6 + i * 30);
-    const k = back(pr(t, 1.1, 0.6)); const big = io(pr(t, 3.1, 0.6)); const R = mix(430 * k, 1300, big); if (k > 0) { x.save(); const rim = () => { x.beginPath(); for (let i = 0; i <= 36; i += 1) { const a = (i / 36) * Math.PI * 2; const r = R * (i % 2 ? 1 : 0.93); x.lineTo(540 + Math.cos(a + t * 0.12) * r, 880 + Math.sin(a + t * 0.12) * r); } x.closePath(); }; x.save(); x.shadowColor = 'rgba(0,0,0,.5)'; x.shadowBlur = 40; x.fillStyle = h.page; rim(); x.fill(); x.restore(); rim(); x.clip(); full(x, e, 0, t, { ay: 0.46 }); x.restore(); }
+    const k = back(pr(t, 1.1, 0.6)); const big = io(pr(t, 3.1, 0.6)); const R = mix(430 * k, 1300, big); if (k > 0) { x.save(); const rim = () => { x.beginPath(); for (let i = 0; i <= 36; i += 1) { const a = (i / 36) * Math.PI * 2; const r = R * (i % 2 ? 1 : 0.93); x.lineTo(540 + Math.cos(a + t * 0.12) * r, 880 + Math.sin(a + t * 0.12) * r); } x.closePath(); }; x.save(); x.shadowColor = 'rgba(0,0,0,.5)'; x.shadowBlur = 40; x.fillStyle = h.page; rim(); x.fill(); x.restore(); rim(); x.clip(); { const w = mix(880, W, big); const hh = mix(880, Ht, big); ph(x, e, 0, 540 - w / 2, mix(440, 0, big), w, hh, { z: 1.04 + t * 0.02, ay: mix(0.5, 0.44, big), room: mix(0.72, 0.8, big) }); } x.restore(); }
     bits(x, t, 46, [h.warm, h.pop, h.page, h.strong], { s: 30, v: 420 }); if (big <= 0) { const g = back(pr(t + 0.3, 0, 0.4)); put(x, sheet(820, 210, h.page, 6, 'torn'), 540, 1450, g, -4); greetIn(x, e, 540, 1450, g, -4, on(h.strong, h.page), 740, 124); }
   },
   /** Tết: a red envelope opening, the work drawn out of it */
@@ -369,7 +375,7 @@ const DRAW: Record<DrawnHere, Draw> = {
   },
   /** Valentine's: a heart cut in red paper, growing until the work fills the frame */
   valentine(x, t, e) {
-    const h = e.hand; if (t >= 3.8) { finish(x, e, 1, t - 3.8, 4); return; } full(x, e, t > 2.6 ? 1 : 0, t > 2.6 ? t - 2.6 : t, { ay: 0.46 }); const beat = 1 + Math.max(0, Math.sin(t * 7)) * 0.035 * (t < 2.6 ? 1 : 0); const z = Math.max(0.02, t < 2.6 ? mix(0.001, 1, back(pr(t + 0.15, 0, 0.55))) * beat : mix(1, 4.4, io(pr(t, 2.9, 0.9))));
+    const h = e.hand; if (t >= 3.8) { finish(x, e, 1, t - 3.8, 4); return; } { const g = pr(t, 2.9, 0.55); const w = mix(900, W, g); ph(x, e, t > 2.6 ? 1 : 0, 540 - w / 2, mix(440, 0, g), w, mix(900, Ht, g), { z: 1.04 + t * 0.02, ay: mix(0.47, 0.44, g), room: mix(0.62, 0.8, g) }); } const beat = 1 + Math.max(0, Math.sin(t * 7)) * 0.035 * (t < 2.6 ? 1 : 0); const z = Math.max(0.02, t < 2.6 ? mix(0.001, 1, back(pr(t + 0.15, 0, 0.55))) * beat : mix(1, 4.4, io(pr(t, 2.9, 0.9))));
     x.save(); x.translate(540, 890); x.scale(z, z); x.translate(-540, -890); x.drawImage(piece(`hw${h.strong}`, 1080, 1920, (q) => drawWindow(q, make, 1080, 1920, { x: 150, y: 500, w: 780, h: 780 }, 'heart', h.strong, 1, 4, 'crumple')), 0, 0); x.restore();
     if (z < 1) { x.fillStyle = h.strong; const a = 540 - 540 * z; const b = 890 - 890 * z; x.fillRect(0, 0, W, b + 4); x.fillRect(0, b + 1920 * z - 4, W, Ht); x.fillRect(0, 0, a + 4, Ht); x.fillRect(a + 1080 * z - 4, 0, W, Ht); }
     if (t < 2.9) { greet(x, e, 540, 360, back(pr(t, 0.2, 0.4)), -4, h.page, 120); put(x, lockC(e, e.w.headline, 800, 230, 150, h.strong, { c: h.page, c2: h.warm, align: 'center' }), 540, 1420, 1, 0, out3(pr(t, 0.4, 0.3))); for (let i = 0; i < 5; i += 1) put(x, pen('heart', 90 + i * 12, 84 + i * 12, i % 2 ? h.warm : h.page, 10, i), [120, 960, 900, 150, 960][i], [640, 520, 1250, 1210, 860][i], back(pr(t, 0.5 + i * 0.15, 0.35)), i * 17 - 30); }
@@ -390,9 +396,9 @@ const DRAW: Record<DrawnHere, Draw> = {
   },
   /** Halloween: a carved pumpkin with a flickering light in it */
   halloween(x, t, e) {
-    const h = e.hand; if (t > 3.9) { finish(x, e, 1, t - 3.9, 3); return; } full(x, e, 0, t, { z: 1.1 + t * 0.03, ay: 0.46 }); const fl = t < 2.7 ? 0.18 + Math.abs(Math.sin(t * 9) * Math.sin(t * 23)) * 0.34 : 0; if (fl) { x.fillStyle = `rgba(240,120,20,${fl})`; x.fillRect(0, 0, W, Ht); } const fall = io(pr(t, 2.7, 0.7));
+    const h = e.hand; if (t > 3.9) { finish(x, e, 1, t - 3.9, 3); return; } { const g = pr(t, 2.7, 0.3); const w = mix(900, W, g); x.fillStyle = '#F2921F'; x.fillRect(0, 0, W, Ht); ph(x, e, 0, 540 - w / 2, mix(400, 0, g), w, mix(960, Ht, g), { z: 1.06 + t * 0.03, ay: 0.46, room: 0.66 }); } const fl = t < 2.7 ? 0.18 + Math.abs(Math.sin(t * 9) * Math.sin(t * 23)) * 0.34 : 0; if (fl) { x.fillStyle = `rgba(240,120,20,${fl})`; x.fillRect(0, 0, W, Ht); } const fall = io(pr(t, 2.7, 0.7));
     if (fall < 1) { x.save(); x.translate(540, 1900); x.rotate(fall * 0.9); x.translate(-540, -1900 + fall * 700); const k = mix(1.12, 1, out3(pr(t, 0, 0.5))); x.translate(540, 900); x.scale(k, k); x.translate(-540, -900); x.drawImage(piece(`pk${h.ink}`, 1080, 1920, (q) => drawWindow(q, make, 1080, 1920, { x: 130, y: 430, w: 820, h: 900 }, 'pumpkin', h.ink, 1, 4, 'crumple')), 0, 0); x.fillStyle = h.ink; x.fillRect(-300, -300, 1700, 302); x.fillRect(-300, 1918, 1700, 300); x.fillRect(-300, -300, 302, 2500); x.fillRect(1078, -300, 400, 2500); x.restore(); }
-    for (let i = 0; i < 6; i += 1) { const X = ((t * (240 + i * 50) + i * 260) % 1500) - 200; put(x, art(e, 'bat', 150 + i * 22, [t > 3.3 ? h.ink : h.strong, h.page, h.warm], i), i % 2 ? 1080 - X : X, 330 + i * 170 + Math.sin(t * 5 + i) * 46, 1, Math.sin(t * 9 + i) * 14); }
+    for (let i = 0; i < 6; i += 1) { const X = ((t * (240 + i * 50) + i * 260) % 1500) - 200; put(x, art(e, 'bat', 150 + i * 22, [t > 3.3 ? h.ink : h.strong, h.page, h.warm], i), i % 2 ? 1080 - X : X, (t > 2.7 ? [190, 270, 350, 1500, 1590, 1680] : [200, 290, 380, 1330, 1620, 1740])[i] + Math.sin(t * 5 + i) * 30, 1, Math.sin(t * 9 + i) * 14); }
     if (fall <= 0) { greet(x, e, 540, 300, back(pr(t, 0.15, 0.4)), -4, on(h.warm, h.ink), 128); put(x, lockC(e, e.w.headline, 800, 210, 140, h.ink, { c: h.page, c2: h.strong, align: 'center' }), 540, 1470, 1, 0, out3(pr(t, 0.5, 0.3))); }
   },
   /** Thanksgiving: a table of leaves blown off the work */
@@ -413,9 +419,9 @@ const DRAW: Record<DrawnHere, Draw> = {
     const h = e.hand; const Y = '#FFD21F'; const K = '#111111'; x.drawImage(ground(e, t < 0.5 ? Y : K, 'crumple'), 0, 0); const mid = io(pr(t, 1.1, 0.5));
     if (mid > 0) { const hh = mix(0, 660, mid); ph(x, e, t > 2.6 ? 1 : 0, 0, 780 - hh / 2, W, hh, { z: 1.12 + t * 0.03 }); for (const s of [-1, 1]) x.drawImage(piece(`fr${s}`, 1180, 90, (q) => lay(q, 1, () => poly(q, tornEdge(-20, 30, 1220, 26, s + 4, 12)), CREAM)), -50, 780 + (s * hh) / 2 - 44); }
     sealWords('blackfriday', e.w.headline, e.w.lang).forEach((w, i) => { const s = i * 0.38; if (t < s) return; const k = mix(2.4, 1, out3(pr(t, s, 0.2))); const c = linePiece('sign', w.toLocaleUpperCase('fr'), 1000, 420, i ? Y : t < 0.5 ? K : LIGHT, { align: 'center' }); put(x, c, 540 + (t - s < 0.35 ? Math.sin(t * 80) * 7 : 0), i ? mix(1010, 1640, mid) : mix(700, 290, mid), k * mix(1, 0.92, mid), i ? 2 : -2); });
-    if (t > 1.7) { x.save(); x.translate(890, 420); x.rotate((Math.sin(t * 3) * 9 * Math.exp(-(t - 1.7) * 0.5) * Math.PI) / 180); put(x, art(e, 'pricetag', 330, ['#E5311D', Y, K]), 0, 150, back(pr(t, 1.7, 0.4)), 14); x.restore(); }
+    if (t > 1.7) { x.save(); x.translate(toSide(e, t > 2.6 ? 1 : 0, 180, 890), 420); x.rotate((Math.sin(t * 3) * 9 * Math.exp(-(t - 1.7) * 0.5) * Math.PI) / 180); put(x, art(e, 'pricetag', 330, ['#E5311D', Y, K]), 0, 150, back(pr(t, 1.7, 0.4)), 14); x.restore(); }
     if (t > 2.6) { const k = back(pr(t, 2.6, 0.35)); put(x, sheet(940, 250, '#E5311D', 5, 'cut'), 520, 1200, k, -3); put(x, lockC(e, e.w.headline, 840, 200, 170, '#E5311D', { c: LIGHT, c2: Y }), 520, 1200, k, -3); }
-    if (t > 3.5) { put(x, stampPiece(h, e.w.salon, 104, K, LIGHT), 900, 1400, back(pr(t, 3.5, 0.35)), 12); ask(x, { ...e, hand: { ...h, strong: Y, onStrong: K } }, t - 3.5, 1400, false); }
+    if (t > 3.5) { put(x, stampPiece(h, e.w.salon, 104, K, LIGHT), 900, 1400, back(pr(t, 3.5, 0.35)), 12); ask(x, { ...e, hand: { ...h, strong: Y, onStrong: K } }, t - 3.5, 1440, false); }
   },
   /** Father's Day: a paper shirt opening down the middle, the tie swinging away */
   father(x, t, e) {
@@ -440,8 +446,8 @@ export function beatWords(text: string): string[] {
  * One frame of a template at T seconds. False when there is no hand for this trade (the caller then cuts the reel as
  * before). `pics` are the sources as they stand at this moment; `foci` where the work is in each.
  */
-export function paintTopic(ctx: Ctx, w: number, tpl: ReelTpl, T: number, pics: (Pic | undefined)[], words: TopicWords, pal: Record<string, string>, foci?: Env['foci']): boolean {
+export function paintTopic(ctx: Ctx, w: number, tpl: ReelTpl, T: number, pics: (Pic | undefined)[], words: TopicWords, pal: Record<string, string>, foci?: Env['foci'], /** rt767: where the work is at this moment */ boxes?: Env['boxes']): boolean {
   const hand = handOf(words, pal); if (!hand) return false; const [a, b] = tpl === 'father' || tpl === 'boxfather' ? sealWords('fathers', words.headline, words.lang) : ['', ''];
-  const e: Env = { hand, pics, foci, trade: words.trade, occasion: words.occasion, w: { ...topicWords(tpl, words), sub: words.sub, salon: words.salon, lang: words.lang, day: a ? greetingLine('fathers', a, b) : '' } };
+  const e: Env = { hand, pics, foci, boxes, trade: words.trade, occasion: words.occasion, w: { ...topicWords(tpl, words), sub: words.sub, salon: words.salon, lang: words.lang, day: a ? greetingLine('fathers', a, b) : '' } };
   ctx.save(); ctx.scale(w / W, w / W); ctx.textBaseline = 'alphabetic'; ctx.textAlign = 'left'; if (isCraft(tpl)) paintCraft(ctx, tpl, T / PACE, T, e); else DRAW[tpl](ctx, T / PACE, e); ctx.restore(); return true;
 }

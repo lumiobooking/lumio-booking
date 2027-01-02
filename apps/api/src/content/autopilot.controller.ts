@@ -72,6 +72,11 @@ export class AutopilotController {
     stream.pipe(res);
   }
 
+  /** rt767: a few moments of one of the salon's own files, looked at so the design is framed on the product */
+  @Post('assets/:id/look')
+  @HttpCode(200)
+  look(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string, @Body() body: unknown) { return this.svc.lookAt(user, id, body); }
+
   @Post('design/:id')
   @HttpCode(200)
   designDone(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string, @Body() body: { url?: unknown; skip?: unknown; opt?: unknown; slide?: unknown; size?: unknown }) {

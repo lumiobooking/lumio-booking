@@ -17,6 +17,7 @@ import { occasionAccent } from './design-occasion';
 import { handClear, handKnows } from './reel-hand';
 import { cutFor, isReelFormat, isStory, paintEnd, paintShot, paintStory, paintWords, storyPunch, storyShape, reelPalette, reelPlan, reelRich, rateAt, shotAt, sourcesOf, takeStarts, topicPlan, type ReelFormat, type ReelPlan } from './reel-format';
 import { isReelTpl, topicWords } from './reel-topic';
+import { aimAtTime, seenScores, type Aimed } from './subject-look';
 
 export interface DesignSpec {
   /** rt621: the shop's own lettering and paper */
@@ -57,6 +58,8 @@ export interface DesignSpec {
   boardTurn?: number;
   /** rt695: where the work is in each source of a reel (0–1 across, 0–1 down), in the order the cut loads them; null = not known */
   foci?: ([number, number] | null)[];
+  /** rt767: and the product itself — its box in a photo, or its way through a clip */
+  aims?: (Aimed | null)[];
 }
 
 /** How long each clip plays in the reel: one clip up to 15 s, several up to 5 s each. Pure. */
@@ -126,6 +129,13 @@ export function bestStart(scores: number[], step: number, len: number, duration:
     if (sum > bestSum) { bestSum = sum; best = i; }
   }
   return Math.min(best * step, Math.max(0, duration - len));
+}
+
+/** rt767: where the product is in each source right now — a clip is asked at the moment it stands at. Not known → the one point as before. */
+function aimsNow(spec: DesignSpec, at: readonly number[]): { foci: ([number, number] | null)[]; boxes: (readonly [number, number, number, number] | null)[] } {
+  const n = Math.max(spec.foci?.length ?? 0, spec.aims?.length ?? 0); const foci: ([number, number] | null)[] = []; const boxes: (readonly [number, number, number, number] | null)[] = [];
+  for (let i = 0; i < n; i += 1) { const a = spec.aims?.[i]; const m = a?.path?.length ? aimAtTime(a.path, at[i] ?? 0) : a?.subject ?? null; foci.push(m ? [m.best[0], m.best[1]] : spec.foci?.[i] ?? null); boxes.push(m ? m.box : null); }
+  return { foci, boxes };
 }
 
 /** Score a clip every 0.5 s: how sharp each moment is, and how much moves (a nail being painted beats a still hand). */
@@ -498,7 +508,7 @@ export async function designFormatReel(format: ReelFormat, clips: Blob[], photos
     for (let i = 0; i < vids.length; i += 1) {
       const v = vids[i].v; const mine = takesOf(i); const lens = mine.map((u) => u.shot.len * u.shot.rate + (u.shot.ramp ? 0.2 : 0));
       const D = v.duration || 0; const hero = Math.max(0, mine.findIndex((u) => u.shot.hero && u.shot.src === i));
-      const { scores, step } = await scoreClip(v).catch(() => ({ scores: [] as number[], step: 0.5 }));
+      const { scores: raw, step } = await scoreClip(v).catch(() => ({ scores: [] as number[], step: 0.5 })); const scores = seenScores(raw, step, spec.aims?.[i]?.path ?? null, D); // rt767: the best stretch is one where the product is there
       starts.push(takeStarts(D, lens, hero, bestStart(scores, step, Math.min(lens[hero] ?? 2, Math.max(0.5, D - 0.1)), D)));
       // a second player only for a reel cut from ONE clip long enough for its takes to differ (with several clips, each simply plays on)
       let other: HTMLVideoElement | null = null;
@@ -555,7 +565,7 @@ export async function designFormatReel(format: ReelFormat, clips: Blob[], photos
         { // rt640: the picture pushes in a touch as each line of the story lands
           const pz = isStory(spec.story) ? storyPunch(plan, plan.shots[i].at + t, spec.story) : 1;
           if (pz > 1) { ctx.save(); ctx.translate(W / 2, H / 2); ctx.scale(pz, pz); ctx.translate(-W / 2, -H / 2); }
-          paintShot(ctx, W, H, plan, i, t, pics(), pal, i > 0 ? snapshot : null, spec.dress, spec.foci, words);
+          { const aim = aimsNow(spec, vids.map((x, n) => (now[n] ?? x.v).currentTime)); paintShot(ctx, W, H, plan, i, t, pics(), pal, i > 0 ? snapshot : null, spec.dress, aim.foci, words, aim.boxes); }
           if (pz > 1) ctx.restore();
         }
         // the clean frame is kept only where it is needed (the opening, and the last moments before a cut): a full-frame copy on every frame costs frames
@@ -677,7 +687,7 @@ export async function renderFormatReel(format: ReelFormat, clips: Blob[], photos
     for (let i = 0; i < vids.length; i += 1) {
       const v = vids[i].v; v.pause(); const mine = uses.flat().filter((u) => u.src === i); const lens = mine.map((u) => u.shot.len);
       const D = v.duration || 0; const hero = Math.max(0, mine.findIndex((u) => u.shot.hero && u.shot.src === i));
-      const { scores, step } = await scoreClip(v).catch(() => ({ scores: [] as number[], step: 0.5 }));
+      const { scores: raw, step } = await scoreClip(v).catch(() => ({ scores: [] as number[], step: 0.5 })); const scores = seenScores(raw, step, spec.aims?.[i]?.path ?? null, D); // rt767: the best stretch is one where the product is there
       starts.push(takeStarts(D, lens, hero, bestStart(scores, step, Math.min(lens[hero] ?? 2, Math.max(0.5, D - 0.1)), D)));
     }
     const count = new Array(n).fill(0) as number[];
@@ -718,7 +728,7 @@ export async function renderFormatReel(format: ReelFormat, clips: Blob[], photos
         { // rt640: the picture pushes in a touch as each line of the story lands
           const pz = isStory(spec.story) ? storyPunch(plan, plan.shots[i].at + t, spec.story) : 1;
           if (pz > 1) { ctx.save(); ctx.translate(W / 2, H / 2); ctx.scale(pz, pz); ctx.translate(-W / 2, -H / 2); }
-          paintShot(ctx, W, H, plan, i, t, pics(), pal, i > 0 ? snapshot : null, spec.dress, spec.foci, words);
+          { const aim = aimsNow(spec, vids.map((x) => x.v.currentTime)); paintShot(ctx, W, H, plan, i, t, pics(), pal, i > 0 ? snapshot : null, spec.dress, aim.foci, words, aim.boxes); }
           if (pz > 1) ctx.restore();
         }
         holdCtx.drawImage(canvas, 0, 0);
@@ -866,7 +876,7 @@ export async function renderSpokenReel(clips: Blob[], spec: DesignSpec, words: C
 
 /** One entry point for both renderers: clips → cut reel, photos → photo reel, else the cover. */
 export async function designAny(
-  spec: DesignSpec, assets: { mediaType: string; blob: Blob; words?: CaptionWord[]; focus?: [number, number] | null }[],
+  spec: DesignSpec, assets: { mediaType: string; blob: Blob; words?: CaptionWord[]; focus?: [number, number] | null; subject?: Aimed['subject']; path?: Aimed['path'] }[],
 ): Promise<{ blob: Blob; name: string; kind: 'image' | 'video'; /** rt619: how a reel was actually cut — its format, or 'plain' for the older cut */ cut?: string }> {
   if (spec.kind === 'photo') {
     // rt592: a composed design places the photos itself (and may use several)
@@ -887,7 +897,7 @@ export async function designAny(
       // rt697: a board is only laid out from three or more clips (or photos); with fewer it is cut in the trade's own edit
       const fmt = cutFor(spec.reel, cl.length ? Math.min(4, cl.length) : Math.min(5, ph.length), spec.dress);
       // rt695: each source's subject point goes with it (the clips' when there are clips, else the photos' — the same order the cut loads them in)
-      const aimed: DesignSpec = { ...spec, foci: (cl.length ? clips.slice(0, 4) : stills.slice(0, 5)).map((a) => a.focus ?? null) };
+      const aimed: DesignSpec = { ...spec, foci: (cl.length ? clips.slice(0, 4) : stills.slice(0, 5)).map((a) => a.focus ?? null), aims: (cl.length ? clips.slice(0, 4) : stills.slice(0, 5)).map((a) => (a.subject || a.path ? { subject: a.subject ?? null, path: a.path ?? null } : null)) };
       // rt762: the template made for this post's subject or day; should it fail on this footage, the trade's own edit
       if (isReelTpl(spec.tpl) && handKnows(spec.industry)) {
         const own = await renderFormatReel(fmt, cl, ph, aimed).catch(() => designFormatReel(fmt, cl, ph, aimed)).catch(() => null);

@@ -17,6 +17,7 @@ import { useAuth } from '../../lib/auth';
 import { apiBlob, apiFetch, apiUploadForm, liveRead } from '../../lib/api';
 import { type DesignSpec } from '../../lib/autopilot-design';
 import { type DrawTemplate } from '../../lib/design-template';
+import { withLooks, type Look } from '../../lib/subject-look';
 import { designParts, type PartsWant } from '../../lib/design-parts';
 import { designFontClass, useDesignFonts } from '../../lib/design-fonts';
 import { clipFormat } from './studio-render';
@@ -129,7 +130,7 @@ function Inner({ binOnly = false }: { binOnly?: boolean }) {
       for (const it of items) {
         setDesign({ n: n + 1, of: items.length });
         try {
-          const blobs = await Promise.all(it.assets.map(async (a) => ({ id: a.id, mediaType: a.mediaType, words: a.words ?? [], focus: (a as { focus?: [number, number] | null }).focus ?? null, blob: await apiBlob(`/autopilot/assets/${a.id}/bytes`, token, 300_000) })));
+          const blobs = await withLooks(await Promise.all(it.assets.map(async (a) => ({ id: a.id, mediaType: a.mediaType, words: a.words ?? [], focus: (a as { focus?: [number, number] | null }).focus ?? null, blob: await apiBlob(`/autopilot/assets/${a.id}/bytes`, token, 300_000) }))), it.assets, (id, frames) => apiFetch<Look>(`/autopilot/assets/${id}/look`, { token, method: 'POST', body: { frames }, quiet: true }));
           const outs = await designParts(it.spec, blobs, it.want,
             (url) => apiBlob(`/content/design-templates/image?url=${encodeURIComponent(url)}`, token, 120_000), (it as { logo?: string | null }).logo ?? null,
             await trackBlob((it as { track?: { id: string } | null }).track, token), (it as { track?: { id: string } | null }).track?.id ?? null);

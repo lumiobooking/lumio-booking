@@ -10,6 +10,7 @@
  * the cover(s).
  */
 import { trackBlob } from './library-track';
+import { withLooks, type Look } from './subject-look';
 import { apiBlob, apiFetch, apiUploadForm } from './api';
 import { designParts, type PartsWant } from './design-parts';
 import type { DesignSpec } from './autopilot-design';
@@ -26,7 +27,7 @@ export async function drawPostNow(token: string | null, postId: string): Promise
     const it = items.find((x) => x.id === postId);
     if (!it) return 'Bài sắp tới giờ đăng hoặc không còn chờ thiết kế.';
     if (it.spec.kind !== 'photo' && clipFormat()?.ext !== 'mp4') return 'Trình duyệt này không dựng được video. Bài đã xếp hàng cho máy dựng (trang Máy dựng ảnh, video).';
-    const blobs = await Promise.all(it.assets.map(async (a) => ({ id: a.id, mediaType: a.mediaType, words: a.words ?? [], focus: (a as { focus?: [number, number] | null }).focus ?? null, blob: await apiBlob(`/autopilot/assets/${a.id}/bytes`, token, 300_000) })));
+    const blobs = await withLooks(await Promise.all(it.assets.map(async (a) => ({ id: a.id, mediaType: a.mediaType, words: a.words ?? [], focus: (a as { focus?: [number, number] | null }).focus ?? null, blob: await apiBlob(`/autopilot/assets/${a.id}/bytes`, token, 300_000) }))), it.assets, (id, frames) => apiFetch<Look>(`/autopilot/assets/${id}/look`, { token, method: 'POST', body: { frames }, quiet: true }));
     const outs = await designParts(it.spec, blobs, it.want, (url) => apiBlob(`/content/design-templates/image?url=${encodeURIComponent(url)}`, token, 120_000), (it as { logo?: string | null }).logo ?? null,
             await trackBlob((it as { track?: { id: string } | null }).track, token), (it as { track?: { id: string } | null }).track?.id ?? null);
     for (const out of outs) {

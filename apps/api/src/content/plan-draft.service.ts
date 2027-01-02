@@ -16,6 +16,9 @@ import { checkPost } from './post-kit';
 import { fixYears, yearNote, yearSlips } from './post-year';
 import { COMPOSE_NAMES, cleanFraming, composesFor, composesWith, styleFor, withHouseStyle } from './design-style';
 import { recipesFor } from './design-recipes';
+import { lookOf, pickClear, sizeOf } from './subject-look';
+import { SubjectLookService } from './subject-look.service';
+import { sharedDrawer } from './design-server';
 import { reelDressFor, reelFormatFor, reelSeed, woreEdit } from './reel-formats';
 import { triedNow, videoChoices, videoTemplate, videoTemplateFor, wornMarks, type VideoChoice } from './reel-topics';
 import { wornLately, nextBoardTurn } from './shop-signature';
@@ -43,7 +46,7 @@ import { cleanTune } from './music-library';
 import { occasionOf, occasionText } from './design-occasion';
 import { ANY, purposeOf } from './design-topics';
 import { storeReport } from '../uploads/store-link';
-import { REELS_A_DAY, REELS_A_PASS, REELS_SHOP_DAY, RESTYLE_REEL_ACTION, RETRY_A_PASS, mayRestyleReel, twinReels, mayRetry, RESTYLE_ACTION, RESTYLE_A_DAY, RESTYLE_A_PASS, RESTYLE_MAX_DAYS, RESTYLE_MIN_HOURS, RESTYLE_SHOP_DAY, mayRestyle } from './hand-restyle';
+import { REELS_A_DAY, REELS_A_PASS, REELS_SHOP_DAY, RESTYLE_REEL_ACTION, RETRY_A_PASS, mayRestyleReel, mayRetry, RESTYLE_ACTION, RESTYLE_A_DAY, RESTYLE_A_PASS, RESTYLE_MAX_DAYS, RESTYLE_MIN_HOURS, RESTYLE_SHOP_DAY, mayRestyle } from './hand-restyle';
 import { isWashHouse, WASH_BRIEF } from '../common/wash-house';
 import { FreeMediaService } from './free-media.service';
 import { FREE_A_DAY, FREE_A_PASS, FREE_ASK, FREE_HAVE, FREE_KEY, FREE_NOTE, FREE_SHOP_DAY, FREE_SOURCE, OWN_DAYS, capFree, claimsOwnWork, freeDraft, freeWant, isFreeSpec, wordsOnly } from './free-media';
@@ -102,6 +105,8 @@ export class PlanDraftService {
     @Optional() private readonly templates?: DesignTemplatesService,
     /** rt764: real pictures from the free libraries, for a day the shop sent nothing for */
     @Optional() private readonly free?: FreeMediaService,
+    /** rt767: where the product is in the photos a design is made from */
+    @Optional() private readonly looks?: SubjectLookService,
   ) {}
 
   private get db(): Row { return this.prisma as Row; }
@@ -896,23 +901,39 @@ export class PlanDraftService {
     // reel is made to the strictest channel's rule: no web link (and never a phone number) is drawn inside the video.
     // TikTok keeps such videos off its For You page and its checklist makes the staff confirm there is none; the link is
     // in the caption or the bio on every channel anyway.
-    const turned = spec.kind === 'reel' ? { ...plain, link: '', reel: edit, ...(edit === 'board' ? { boardTurn: nextBoardTurn(worn.boards) + Math.max(0, Math.floor(redo)) /* rt704: a board designed again turns to OTHER scenes — the post's own earlier board is no longer in its spec to be counted */ } : {}), vary: reelSeed(tenantId, turn), dress: reelDressFor(style.key), tv: 2 /* rt762: made since the templates exist; rt763: since the library doubled */, ...(tpl ? { tpl } : {}), ...(film.tried?.length ? { tried: [...film.tried] } : {}), ...(film.pick ? { pickedBy: 'team' } : {}), ...(e.pillar ? { pillar: e.pillar } : {}) /* rt707: what the post is for sets the pace of its music */, ...(story ? { story } : {}), ...(tag ? { tag } : {}), ...(proof ? { proof } : {}), ...(redo > 0 ? { redo } : {}) } : spec;
+    const turned = spec.kind === 'reel' ? { ...plain, link: '', reel: edit, ...(edit === 'board' ? { boardTurn: nextBoardTurn(worn.boards) + Math.max(0, Math.floor(redo)) /* rt704: a board designed again turns to OTHER scenes — the post's own earlier board is no longer in its spec to be counted */ } : {}), vary: reelSeed(tenantId, turn), dress: reelDressFor(style.key), tv: 3 /* rt762: made since the templates exist; rt763: since the library doubled; rt767: since they follow the product */, ...(tpl ? { tpl } : {}), ...(film.tried?.length ? { tried: [...film.tried] } : {}), ...(film.pick ? { pickedBy: 'team' } : {}), ...(e.pillar ? { pillar: e.pillar } : {}) /* rt707: what the post is for sets the pace of its music */, ...(story ? { story } : {}), ...(tag ? { tag } : {}), ...(proof ? { proof } : {}), ...(redo > 0 ? { redo } : {}) } : spec;
     const dressed = occasion ? { ...turned, occasion } : turned;
     // rt607: a trade with recipes (layouts that are data — nail first) is offered three of those instead, walking
     // through the library day by day. Each keeps a composition beside it: that is what the wide Google cover is
     // drawn in when a recipe cannot be, and what an older open page draws. rt608: an occasion post wears them too.
     // rt721: only looks that hold up in a post of this many pictures: none that would stand small in a tile, for three only those that fill a tall cover
     const pictures = design.pictures ?? (photoCount === 3 ? 4 : photoCount);
-    const recs = spec.kind === 'photo' && !tpls.length ? recipesFor(style.key, photoCount, turn, shop, pictures, purposeOf(occasion, slotOfEntry(e)) ?? ANY) : [];
+    const purpose = purposeOf(occasion, slotOfEntry(e)) ?? ANY; const first = spec.kind === 'photo' && !tpls.length ? recipesFor(style.key, photoCount, turn, shop, pictures, purpose) : [];
+    const recs = first.length ? await this.clearLooks(tenantId, design.assetIds, first, () => [1, 2, 3, 4, 5].flatMap((k) => recipesFor(style.key, photoCount, turn + k * 7, shop, pictures, k > 2 ? ANY : purpose)), { headline, sub: spec.sub, salon: spec.salon, link: spec.link, accent: String(spec.accent ?? '#5B3FD9'), occasion: occasion ?? undefined, lang: info.lang, sig: (spec as { sig?: { voice?: string; paper?: string } }).sig }) : first;
     if (recs.length) {
       const fall = comps[0] ?? 'poster';
       // rt613: on one day in three the last of the three is a look the monthly refresh added (when this trade has any)
       const opts = withLearned(recs.map((r) => ({ compose: fall, recipe: r.key, name: r.name })), (await this.learnedLooks()).filter((l) => subjectHidden(l.recipe.layers) <= HIDDEN_MOST).filter((l) => windowsOf(l.recipe.layers) <= photoCount && !thinType(l.recipe.layers) /* rt766 */).filter((l) => pictures < 2 || (pictures !== 3 && lookFill(l.recipe.layers) >= fullEnough(l.recipe.photos[0]))), style.key, photoCount, turn);
-      return { ...dressed, compose: fall, options: opts, rendered: [], look: 2 /* rt766: chosen without the quiet looks, no photo twice */, ...(redo > 0 ? { redo } : {}) };
+      return { ...dressed, compose: fall, options: opts, rendered: [], look: 3 /* rt766: chosen without the quiet looks, no photo twice; rt767: and none that hides the product */, ...(redo > 0 ? { redo } : {}) };
     }
     return tpls.length ? { ...dressed, template: tpls[0], options: tpls.map((t) => ({ template: t })), rendered: [] }
       : comps.length > 1 ? { ...dressed, compose: comps[0], options: comps.map((c) => ({ compose: c, name: COMPOSE_NAMES[c] })), rendered: [] }
         : comps.length === 1 ? { ...dressed, compose: comps[0] } : dressed;
+  }
+
+  /**
+   * rt767 — the looks that would lay their words, notes or second photo over the product give way to others of the same walk.
+   * Each photo is asked about once (the shop's own files only); nothing known, or no way to measure → the looks as they were.
+   */
+  private async clearLooks<T extends { key: string }>(tenantId: string, assetIds: string[], chosen: T[], more: () => T[], words: Parameters<NonNullable<NonNullable<ReturnType<typeof sharedDrawer>>['shows']>>[2]): Promise<T[]> {
+    const drawer = this.looks?.available() ? sharedDrawer() : null; if (!drawer?.shows) return chosen;
+    try {
+      const rows: Row[] = await this.db.autopilotAsset.findMany({ where: { tenantId, id: { in: assetIds }, mediaType: 'photo' }, select: { id: true, mediaType: true, url: true, width: true, height: true, framing: true } });
+      const photos = assetIds.map((id) => rows.find((r) => r.id === id)).filter(Boolean) as Row[]; if (!photos.length) return chosen;
+      const seen = await this.looks!.photos(tenantId, photos); const subjects = photos.map((r) => lookOf(seen.get(String(r.id))).subject); if (!subjects.some(Boolean)) return chosen;
+      const sizes = photos.map((r) => sizeOf(seen.get(String(r.id)), r.width, r.height));
+      return await pickClear(chosen, more(), async (r) => { await new Promise((res) => setImmediate(res)); return drawer.shows!(r.key, sizes, { ...words, subjects }); });
+    } catch (e) { this.log.warn(`clear looks ${tenantId}: ${(e as Error).message}`); return chosen; }
   }
 
   /**
@@ -1068,10 +1089,8 @@ export class PlanDraftService {
       select: { id: true, tenantId: true, status: true, stage: true, designState: true, scheduledAt: true, approvedAt: true, reviewRequestedAt: true, designerName: true, designSpec: true, assetIds: true, message: true, media: true, updatedAt: true },
     });
     const who = { userId: null, email: 'Lumio (mẫu thủ công)', role: UserRole.SUPER_ADMIN } as unknown as AuthenticatedUser; let sent = 0; let more = false;
-    // rt763: and one in a template that an earlier waiting reel of the same shop already wears
-    const twins = twinReels(rows);
     for (const p of rows) {
-      const tenantId = String(p.tenantId); if (this.notAgain.has(p.id) || !mayRestyleReel(p, now, twins.has(String(p.id)))) continue;
+      const tenantId = String(p.tenantId); if (this.notAgain.has(p.id) || !mayRestyleReel(p, now)) continue;
       if (sent >= REELS_A_PASS || done.length + sent >= REELS_A_DAY) { more = true; break; }
       if ((perShop.get(tenantId) ?? 0) >= REELS_SHOP_DAY) continue;
       const t = await this.lastTouch(tenantId, String(p.id));

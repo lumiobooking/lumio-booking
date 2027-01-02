@@ -18,6 +18,7 @@
  * Only the post's own words are drawn (headline, booking line, shop, link).
  * A recipe may not invent copy: there is no layer for free text.
  */
+import { clearViews, type Clear, type Laid } from './design-clear';
 import { coverRect } from './design-layout';
 import { bodyFont, brushFont, displayFont, fineFont, grandFont, handFont, markerFont, monoFont, signFont, softFont, swashFont } from './design-draw';
 import { fitBlock, shade, tint, type ComposeWords, type Pic } from './design-compose';
@@ -209,7 +210,7 @@ function turned(ctx: Ctx, cx: number, cy: number, deg: number | undefined, draw:
   ctx.save(); if (deg) { ctx.translate(cx, cy); ctx.rotate((deg * Math.PI) / 180); ctx.translate(-cx, -cy); } draw(); ctx.restore();
 }
 
-function drawPhoto(ctx: Ctx, l: Extract<Layer, { k: 'photo' }>, s: number, pics: Pic[], pal: Record<string, string>, focus?: [number, number], seed = 1) {
+function drawPhoto(ctx: Ctx, l: Extract<Layer, { k: 'photo' }>, s: number, pics: Pic[], pal: Record<string, string>, focus?: [number, number], seed = 1, /** rt767: where the photo was found to show its subject best */ laid?: Laid) {
   const p = pics[photoIndex(l.i, pics.length)]; if (!p) return;
   const x = l.x * s; const y = l.y * s; const w = l.w * s; const h = l.h * s;
   turned(ctx, x + w / 2, y + h / 2, l.rot, () => {
@@ -234,7 +235,7 @@ function drawPhoto(ctx: Ctx, l: Extract<Layer, { k: 'photo' }>, s: number, pics:
       ctx.save(); poly(ctx, l.torn ? tornEdge(px, py, pw, ph, seed + l.torn + 5, 7 * s) : b ? cutEdge(px, py, pw, ph, seed + 9, 0.004) : edge); ctx.clip();
     } else { ctx.save(); shapePath(ctx, l.polaroid ? 'rect' : l.shape ?? 'rect', px, py, pw, ph, (l.r ?? 0) * s); ctx.clip(); }
     const lead = photoIndex(l.i, pics.length) === 0;
-    const r = coverRect(p.w, p.h, pw, ph, l.zoom ?? 1, lead ? focus?.[0] ?? 0.5 : 0.5, (lead ? focus?.[1] : undefined) ?? ((l.zoom ?? 1) > 1.25 ? 0.34 : 0.5)); // rt741: a close-up with no marked subject looks a little above the middle, where a face or the work is
+    const r = laid ? { x: laid.x * s, y: laid.y * s, dw: laid.w * s, dh: laid.h * s } : coverRect(p.w, p.h, pw, ph, l.zoom ?? 1, lead ? focus?.[0] ?? 0.5 : 0.5, (lead ? focus?.[1] : undefined) ?? ((l.zoom ?? 1) > 1.25 ? 0.34 : 0.5)); // rt741: a close-up with no marked subject looks a little above the middle, where a face or the work is
     ctx.filter = `${l.blur ? `blur(${l.blur * s}px) ` : ''}contrast(1.05) saturate(1.07)${l.dim ? ` brightness(${1 - l.dim})` : ''}`;
     if (l.duo) ctx.filter = 'grayscale(1) contrast(1.25)';
     ctx.drawImage(p.el, px + r.x, py + r.y, r.dw, r.dh);
@@ -532,9 +533,10 @@ export function leadLayers(layers: readonly Layer[]): Layer[] {
  * 'wide' the wide one (4:3). For an occasion the season's colour stands in for
  * the shop's and the seal goes where the recipe says.
  */
-export function drawRecipe(ctx: Ctx, W: number, H: number, recipe: Recipe, pics: Pic[], words: ComposeWords, shape: 'feed' | 'wide' | 'square' | 'lead' = 'feed') {
+export function drawRecipe(ctx: Ctx, W: number, H: number, recipe: Recipe, pics: Pic[], words: ComposeWords, shape: 'feed' | 'wide' | 'square' | 'lead' = 'feed', /** rt767: a drawing made only to be measured keeps the real one's colours */ tone?: [number, number, number] | null) {
   const wide = shape === 'wide'; const layers = wide ? recipe.wide : shape === 'square' ? sheetLayers(recipe.layers, SQUARE_SHEET.h) : shape === 'lead' ? leadLayers(recipe.layers) : recipe.layers;
-  const s = W / (wide ? WIDE_SHEET.w : SHEET.w); const pal = paletteOf(occasionAccent(words.occasion, words.accent), pics[0] ? averageOf(pics[0]) : null, words.sig?.paper);
+  const s = W / (wide ? WIDE_SHEET.w : SHEET.w); const pal = paletteOf(occasionAccent(words.occasion, words.accent), tone !== undefined ? tone : pics[0] ? averageOf(pics[0]) : null, words.sig?.paper);
+  const views = tone === undefined && words.subjects?.some(Boolean) ? clearOf(recipe, pics.map((p) => ({ w: p.w, h: p.h })), words, shape, pics[0] ? averageOf(pics[0]) : null).views : {};
   ctx.save(); ctx.textBaseline = 'alphabetic'; ctx.textAlign = 'left';
   const post = seedOf(`${words.headline}|${words.salon}`) % 9973; const make = scratch ?? ((a: number, b: number) => { const c = document.createElement('canvas'); c.width = a; c.height = b; return c; });
   const made = layers.some((l) => l.k === 'scan');
@@ -542,7 +544,7 @@ export function drawRecipe(ctx: Ctx, W: number, H: number, recipe: Recipe, pics:
     const seed = post + at * 31;
     if (l.k === 'fill') { ctx.fillStyle = colourOf(l.c, pal); ctx.fillRect(0, 0, W, H); }
     else if (l.k === 'grain') grain(ctx, W, H, l.a ?? 0.05);
-    else if (l.k === 'photo') drawPhoto(ctx, l, s, pics, pal, words.focus, seed);
+    else if (l.k === 'photo') drawPhoto(ctx, l, s, pics, pal, words.focus, seed, views[at]);
     else if (l.k === 'rect') {
       turned(ctx, (l.x + l.w / 2) * s, (l.y + l.h / 2) * s, l.rot, () => {
         if (l.cut || l.torn) { const e = l.torn ? tornEdge(l.x * s, l.y * s, l.w * s, l.h * s, seed + l.torn, 11 * s) : cutEdge(l.x * s, l.y * s, l.w * s, l.h * s, seed + (l.cut ?? 0)); if (l.torn) lay(ctx, s, () => poly(ctx, tornEdge(l.x * s - 5 * s, l.y * s - 5 * s, l.w * s + 10 * s, l.h * s + 10 * s, seed + l.torn! + 3, 12 * s)), '#FFFDF6'); if (l.torn) { ctx.fillStyle = colourOf(l.c, pal); poly(ctx, e); ctx.fill(); } else lay(ctx, s, () => poly(ctx, e), colourOf(l.c, pal)); ctx.save(); poly(ctx, e); ctx.clip(); drawPaper(ctx, 'fibre', l.x * s, l.y * s, l.w * s, l.h * s, s, seed, '#000', 0.8); ctx.restore(); return; }
@@ -603,6 +605,14 @@ export function drawRecipe(ctx: Ctx, W: number, H: number, recipe: Recipe, pics:
   }
   ctx.restore();
   if (!recipe.event) drawOccasion(ctx, W, H, words.occasion, { compose: 'recipe', shape: wide ? 'wide' : 'feed', headline: words.headline, lang: words.lang, spot: wide ? recipe.sealWide : shape === 'lead' ? [recipe.seal[0], 0.125 + recipe.seal[1] * 0.75] : recipe.seal });
+}
+
+const pages = { feed: SHEET, wide: WIDE_SHEET, square: SQUARE_SHEET, lead: LEAD_SHEET };
+/** rt767: where each photo goes in this look so that its subject is seen, and how much of it then is. Only the photos' sizes are needed. */
+export function clearOf(recipe: Recipe, sizes: readonly { w: number; h: number }[], words: ComposeWords, shape: 'feed' | 'wide' | 'square' | 'lead' = 'feed', tone: [number, number, number] | null = null): Clear {
+  const make = scratch ?? ((a: number, b: number) => { const c = document.createElement('canvas'); c.width = a; c.height = b; return c; });
+  const layers = shape === 'wide' ? recipe.wide : shape === 'square' ? sheetLayers(recipe.layers, SQUARE_SHEET.h) : shape === 'lead' ? leadLayers(recipe.layers) : recipe.layers;
+  return clearViews(layers, pages[shape], sizes.slice(0, recipe.photos[1]), words.subjects ?? [], make, (x, w, h, pics) => drawRecipe(x, w, h, recipe, pics, words, shape, tone));
 }
 
 /** The cover drawn from a recipe: 1080×1350 JPEG. */

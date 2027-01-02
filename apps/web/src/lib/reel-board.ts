@@ -162,7 +162,7 @@ function photo(ctx: Ctx, s: Shown, x: number, y: number, w: number, h: number, r
   ctx.save(); rr(ctx, x, y, w, h, r); ctx.clip(); ctx.fillStyle = '#1b1917'; ctx.fillRect(x, y, w, h);
   const p = s.p;
   if (p && p.w && p.h) {
-    const z = zoom * (1 + 0.42 * Math.min(2, s.again)); const fx = cl(s.at[0] + (s.again % 2 ? 0.06 : s.again ? -0.06 : 0)); const fy = cl(s.at[1] + (s.again > 1 ? 0.06 : 0));
+    const z = zoom * (1 + 0.42 * Math.min(2, s.again)); const fx = cl(s.at[0] + (s.again % 2 ? 0.02 : s.again ? -0.02 : 0)); const fy = cl(s.at[1] + (s.again > 1 ? 0.02 : 0));
     const c = coverRect(p.w, p.h, w, h, z, fx, fy);
     if (rich) ctx.filter = GRADE; ctx.drawImage(p.el, x + c.x, y + c.y, c.dw, c.dh); ctx.filter = 'none';
   }

@@ -127,7 +127,9 @@ export const HIDES = new Set(['craft-pinned-note']);
  */
 export const QUIET = new Set([...'mag-cover arch-deep checker-frame plaid-label circle-stamp side-rail triptych ticket shade-row fanned-cards thin-frame close-bands soft-split calm-band kraft-label craft-instant-stack craft-torn-edge craft-shade-dabs craft-appointment craft-sticky-notes craft-film-ring craft-notebook craft-typed-letter craft-paper-cut craft-specimen craft-calendar pro-gallery-mat pro-poster-rule pro-pill-column pro-block-overlap pro-twin-crop pro-caption-rail pro-moon pro-triple-arch pro-horizon pro-inset-frame pro-quiet-column pro-pebbles pro-two-ink-arch pro-menu-card pro-postcard pro-shelf pro-morning-paper pro-cup-rings pro-top-bar pro-side-panel pro-two-circles pro-fine-grid pro-accent-frame'.split(' ')]);
 /** May the machine choose this look by itself for a post of this many photos? Looks it does not know (learned ones) are judged by their layers. Pure. */
-export function autoLook(key: string, photos: number): boolean { const n = NEEDS.get(key); return !QUIET.has(key) && (n === undefined || photos >= n); }
+/** rt767: words written straight across the middle of the photo, where the product is. Staff may still choose it. */
+export const ACROSS = new Set(['outline-type']);
+export function autoLook(key: string, photos: number): boolean { const n = NEEDS.get(key); return !QUIET.has(key) && !ACROSS.has(key) && (n === undefined || photos >= n); }
 
 /** Does this look hold up in a post of this many pictures? Pure. */
 export function suitsCount(key: string, pictures: number): boolean { return !HIDES.has(key) && (pictures === 3 ? TALL.has(key) : pictures < 2 || !AIRY.has(key)); }
@@ -140,7 +142,9 @@ export function suitsCount(key: string, pictures: number): boolean { return !HID
  * post of this many `pictures` (rt721; when none is given, three photos go to Facebook as four squares). Pure.
  */
 export function recipesFor(tradeKey: string | null | undefined, photos: number, index = 0, shop?: { id: string; looks?: readonly string[] } | null, pictures: number = photos === 3 ? 4 : photos, /** rt740: what the post is for (design-topics purposeOf) */ purpose: string | null = null): RecipeRef[] {
-  const general = generalLooks(tradeKey, photos, index, shop, pictures, !!purpose);
+  // rt767: with a purpose the older library is worn one turn in three, so it walks one step each time it is worn — stepping by
+  // three through a wardrobe of nine would meet the same three starts for ever
+  const general = generalLooks(tradeKey, photos, purpose ? Math.floor(index / 3) : index, shop, pictures, !!purpose);
   if (!purpose) return general;
   // rt743: every post is made by hand (the CEO, 30/12/2026) — two sheets for its day or subject and a plain one; one turn in three
   // the last is a look of the trade's older library, so a feed is not all of one manner
@@ -149,7 +153,7 @@ export function recipesFor(tradeKey: string | null | undefined, photos: number, 
 }
 function generalLooks(tradeKey: string | null | undefined, photos: number, index: number, shop: { id: string; looks?: readonly string[] } | null | undefined, pictures: number, auto = false): RecipeRef[] {
   // rt610: a trade we have no wardrobe for wears the clean one, as it wears the service compositions
-  const ok = (RECIPES_BY_TRADE[String(tradeKey ?? '').toUpperCase()] ?? CLEAN_ALL).filter((r) => photos >= r.min && suitsCount(r.key, pictures) && (!auto || !QUIET.has(r.key)));
+  const ok = (RECIPES_BY_TRADE[String(tradeKey ?? '').toUpperCase()] ?? CLEAN_ALL).filter((r) => photos >= r.min && suitsCount(r.key, pictures) && (!auto || autoLook(r.key, photos)));
   if (ok.length < 3) return [];
   // rt621: a shop wears its own cut of the trade's looks, in its own order, and not what it wore last
   if (shop?.id) return freshLooks(shopWardrobe(shop.id, ok), index, shop.looks ?? []);

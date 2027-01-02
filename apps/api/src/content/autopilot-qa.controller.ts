@@ -71,6 +71,11 @@ export class AutopilotQaController {
   }
 
   @Roles(SUPPORT_ROLE, UserRole.SUPER_ADMIN)
+  @Post('autopilot-render/assets/:id/look')
+  @HttpCode(200)
+  renderLook(@Param('id') id: string, @Body() body: unknown) { return this.svc.stationLook(id, body); }
+
+  @Roles(SUPPORT_ROLE, UserRole.SUPER_ADMIN)
   @Post('autopilot-render/:id')
   @HttpCode(200)
   @UseInterceptors(FileInterceptor('file', BIG_UPLOAD), DropSpool)

@@ -18,6 +18,7 @@ import { handClear, handKnows } from './reel-hand';
 import { cutFor, isReelFormat, isStory, paintEnd, paintShot, paintStory, paintWords, storyPunch, storyShape, reelPalette, reelPlan, reelRich, rateAt, shotAt, sourcesOf, takeStarts, topicPlan, type ReelFormat, type ReelPlan } from './reel-format';
 import { isReelTpl, topicWords } from './reel-topic';
 import { aimAtTime, seenScores, type Aimed } from './subject-look';
+import { isLength } from './reel-chapter';
 
 export interface DesignSpec {
   /** rt621: the shop's own lettering and paper */
@@ -52,6 +53,8 @@ export interface DesignSpec {
   reel?: string;
   /** rt762: the template made for this post's subject or day (lib/reel-topic); `reel` stays beside it as the edit to fall back to */
   tpl?: string;
+  /** rt770: how long the reel is to run, by what the post is for: 'short' | 'show' | 'tell'; absent → as long as its template */
+  len?: string;
   /** rt693: what the reel is made of — its trade's dress (lib/reel-dress): 'craft' | 'dish' | 'calm' | 'steps' | 'print' */
   dress?: string;
   /** rt699: the shop's turn through its board scenes (set by the API on a board reel) */
@@ -466,9 +469,9 @@ function averageOfSource(p: Pic): [number, number, number] | null {
 }
 
 /** rt762: the plan of this reel: its template when it has one, else its trade's edit. Pure. */
-export function planOf(format: ReelFormat, n: number, spec: Pick<DesignSpec, 'tpl' | 'vary' | 'story' | 'dress' | 'boardTurn' | 'headline' | 'sub' | 'salon' | 'lang'>): ReelPlan {
+export function planOf(format: ReelFormat, n: number, spec: Pick<DesignSpec, 'tpl' | 'vary' | 'story' | 'dress' | 'boardTurn' | 'headline' | 'sub' | 'salon' | 'lang'> & { len?: string }, /** rt770: the clips' lengths, when it is cut from clips */ durs?: readonly number[] | null): ReelPlan {
   const story = isStory(spec.story) ? spec.story : null;
-  if (isReelTpl(spec.tpl)) return topicPlan(spec.tpl, n, topicWords(spec.tpl, { headline: spec.headline, sub: spec.sub, salon: spec.salon, lang: spec.lang, story }).lines.length);
+  if (isReelTpl(spec.tpl)) return topicPlan(spec.tpl, n, topicWords(spec.tpl, { headline: spec.headline, sub: spec.sub, salon: spec.salon, lang: spec.lang, story }).lines.length, { len: isLength(spec.len) ? spec.len : 'short', durs: durs ?? null, seed: Math.max(0, Math.floor(spec.vary ?? 0)) });
   return reelPlan(format, n, spec.vary ?? 0, !!story, story ? storyShape(story) : undefined, spec.dress, spec.boardTurn);
 }
 /** rt705: which sound marks which moment — the trade's own, turned by this video's seed (reel-sound). A template says its own moments; it is paper being handled, like the board. */
@@ -492,7 +495,7 @@ export async function designFormatReel(format: ReelFormat, clips: Blob[], photos
     else for (const b of photos.slice(0, 5)) { const u = URL.createObjectURL(b); urls.push(u); imgs.push(await loadImg(u)); }
     const n = vids.length || imgs.length;
     if (!n) throw new Error('Không có clip hay ảnh để dựng.');
-    const plan = planOf(format, n, spec);
+    const plan = planOf(format, n, spec, vids.length ? vids.map((x) => x.v.duration || 0) : null);
     // rt622: every take of a clip is ANOTHER MOMENT of it (one clip cut four ways used to be the same seconds
     // reframed). The hero take sits on the clip's best-looking stretch; the others are spread along it.
     //
@@ -680,7 +683,7 @@ export async function renderFormatReel(format: ReelFormat, clips: Blob[], photos
     else for (const b of photos.slice(0, 5)) { const u = URL.createObjectURL(b); urls.push(u); imgs.push(await loadImg(u)); }
     const n = vids.length || imgs.length;
     if (!n) throw new Error('Không có clip hay ảnh để dựng.');
-    const plan = planOf(format, n, spec);
+    const plan = planOf(format, n, spec, vids.length ? vids.map((x) => x.v.duration || 0) : null);
     // where each take of each clip starts (the hero take on the clip's best stretch, the others spread along it)
     const uses = plan.shots.map((sh) => sourcesOf(sh).map((src) => ({ src, shot: sh })));
     const starts: number[][] = [];

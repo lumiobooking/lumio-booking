@@ -36,14 +36,14 @@ export interface Hand {
   h: Face; a: Face; n: Face;
   /** the sheet, the ink on it, the strong colour and the ink on that, the small bright one, and a pen's red */
   page: string; ink: string; strong: string; onStrong: string; warm: string; pop: string;
-  art: [string, string]; stamp: string; greeting: string; seed: number; /** laid on its warmer paper: the bright strips turn cream there */ warmed?: boolean;
+  art: [string, string]; stamp: string; greeting: string; seed: number; /** the shop's name, kept whole wherever it is written */ name?: string; /** laid on its warmer paper: the bright strips turn cream there */ warmed?: boolean;
 }
 
 /** This reel's hand: its trade's faces, colours and tools, or the day's when it is made for one. Null for a trade we cannot place (the reel then keeps its older dress) and where no scratch canvas can be made. Pure. */
 export function handOf(w: { headline?: string; salon?: string; trade?: unknown; occasion?: unknown; lang?: string } | null | undefined, pal: Pal): Hand | null {
   if (typeof document === 'undefined' || typeof document.createElement !== 'function') return null;
   const slug = SLUG[String(w?.trade ?? '').toUpperCase()]; if (!slug || !w) return null; const t = KITS[slug]; const seed = seedOf(`${w.headline ?? ''}|${w.salon ?? ''}`) % 9973;
-  const day = isOccasion(w.occasion) ? DAY[w.occasion] : undefined; const base = { h: t.h, a: t.a, n: t.n, stamp: t.art[0], seed };
+  const day = isOccasion(w.occasion) ? DAY[w.occasion] : undefined; const base = { h: t.h, a: t.a, n: t.n, stamp: t.art[0], seed, name: w.salon };
   if (day && isOccasion(w.occasion)) {
     const e = INKS[day[0]][t.tint]; const [a, b] = sealWords(w.occasion, w.headline ?? '', w.lang);
     return { ...base, page: e.l, ink: e.d, strong: day[0] === 'friday' ? e.d : e.p, onStrong: day[0] === 'friday' ? e.p : e.l, warm: e.g, pop: day[0] === 'friday' ? e.q : e.p, art: [day[1], day[2]], greeting: greetingLine(w.occasion, a, b) };
@@ -83,8 +83,8 @@ export function sheet(w: number, h: number, c: string, seed: number, how: 'cut' 
 /** The key words of a line large, the others round them, in the trade's two faces. */
 export function lockPiece(hand: Hand, text: string, w: number, h: number, max: number, c: string, c2: string, o: { align?: 'left' | 'center' | 'right'; mark?: 'under' | 'swipe'; markC?: string; off?: string; worn?: boolean } = {}): HTMLCanvasElement {
   const two = viFace(hand.a, text, 'headline'); const thin = hand.h === 'fine' || hand.h === 'fineItalic';
-  return piece(`lock|${text}|${w}|${h}|${max}|${c}|${c2}|${o.align}|${o.mark}|${o.off}|${hand.h}|${two}`, w + 2 * M, h + 2 * M, (x) => {
-    setLock(x, make, text, M, M, w, h, max, { big: FACE[hand.h], small: FACE[two], bigCaps: CAPS.has(hand.h), smallCaps: CAPS.has(two), c, c2, off: thin ? undefined : o.off, align: o.align ?? 'left', mark: o.mark, markC: o.markC, worn: thin ? false : o.worn ?? true, smallScale: two === hand.a ? SMALL[two] : 0.44, fatBig: FAT[hand.h], fatSmall: FAT[two] }, 1, hand.seed + seedOf(text) % 97, 'middle');
+  return piece(`lock|${text}|${hand.name ?? ''}|${w}|${h}|${max}|${c}|${c2}|${o.align}|${o.mark}|${o.off}|${hand.h}|${two}`, w + 2 * M, h + 2 * M, (x) => {
+    setLock(x, make, text, M, M, w, h, max, { name: hand.name, big: FACE[hand.h], small: FACE[two], bigCaps: CAPS.has(hand.h), smallCaps: CAPS.has(two), c, c2, off: thin ? undefined : o.off, align: o.align ?? 'left', mark: o.mark, markC: o.markC, worn: thin ? false : o.worn ?? true, smallScale: two === hand.a ? SMALL[two] : 0.44, fatBig: FAT[hand.h], fatSmall: FAT[two] }, 1, hand.seed + seedOf(text) % 97, 'middle');
   });
 }
 export function artPiece(name: string, size: number, tones: Tones, seed: number, lift = true): HTMLCanvasElement {

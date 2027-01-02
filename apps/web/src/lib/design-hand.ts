@@ -220,8 +220,22 @@ const halved = (list: string[]): [string, string] => {
  * never a word split from its half. Two settings are given when the large words can also be stacked; the setter takes
  * the one that fills its place better. Pure.
  */
-export function lockSettings(text: string): LockLine[][] {
-  const w = text.trim().split(/\s+/).filter(Boolean); if (!w.length) return [];
+/** rt770: a shop's name is one thing ("Pedi N Nails West" was set as "Pedi" in script and "N Nails West" in capitals): inside `name` no line breaks and no face changes. Pure. */
+const TIE = '\uE000'; const untie = (x: string) => x.split(TIE).join(' ');
+export function tied(text: string, name?: string | null): string {
+  const n = String(name ?? '').trim().split(/\s+/).filter(Boolean); if (n.length < 2) return text; const rx = new RegExp(n.map((v) => v.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('\\s+'), 'giu'); return text.replace(rx, (m) => m.trim().split(/\s+/).join(TIE));
+}
+/** The words of a text with the shop's name as one of them. Pure. */
+export const wordsOf = (text: string, name?: string | null): string[] => tied(text, name).split(/\s+/).filter(Boolean).map(untie);
+export function lockSettings(text: string, /** the shop's name, kept whole */ name?: string | null): LockLine[][] {
+  const w = tied(text, name).trim().split(/\s+/).filter(Boolean); const k = name ? w.findIndex((v) => v.includes(TIE)) : -1; if (k < 0) return settingsOf(w);
+  // the name on a line of its own and the rest on theirs, all in the heavy face: a name in script cannot be read, and set large
+  // alone it would leave what the post is about in small letters
+  const line = (list: string[]): LockLine[] => { const t = list.map(untie).join(' '); return !t ? [] : (t.length <= 20 || list.length < 2 ? [t] : halved(list)).map((v) => ({ t: untie(v), big: true })); };
+  return [[...line(w.slice(0, k)), { t: untie(w[k]), big: true }, ...line(w.slice(k + 1))]];
+}
+function settingsOf(w: string[]): LockLine[][] {
+  const text = w.join(' '); if (!w.length) return [];
   const vi = /[ăâđêôơưàáạảãèéẹẻẽìíịỉĩòóọỏõùúụủũỳýỵỷỹếềệểễốồộổỗớờợởỡứừựửữấầậẩẫắằặẳẵ]/i.test(text.normalize('NFC')); const stop = (x: string) => /[,.:;!?]$/.test(x);
   const tiny: boolean[] = []; w.forEach((x, i) => tiny.push(vi && i > 0 && CLING.has(bare(x)) && !stop(w[i - 1]) ? tiny[i - 1] : SMALL.has(bare(x)) || !bare(x)));
   let a = 0; let b = w.length - 1; let best = -1;
@@ -243,10 +257,10 @@ export function lockSettings(text: string): LockLine[][] {
   return out;
 }
 
-export interface LockStyle { big: (px: number) => string; small: (px: number) => string; bigCaps: boolean; smallCaps: boolean; c: string; c2: string; /** the second impression, a touch out of register */ off?: string; align: 'left' | 'center' | 'right'; mark?: 'under' | 'ring' | 'swipe'; markC?: string; worn?: boolean; smallScale?: number; /** a thin script gets a little more ink */ fatBig?: number; fatSmall?: number }
+export interface LockStyle { /** the shop's name, kept whole */ name?: string; big: (px: number) => string; small: (px: number) => string; bigCaps: boolean; smallCaps: boolean; c: string; c2: string; /** the second impression, a touch out of register */ off?: string; align: 'left' | 'center' | 'right'; mark?: 'under' | 'ring' | 'swipe'; markC?: string; worn?: boolean; smallScale?: number; /** a thin script gets a little more ink */ fatBig?: number; fatSmall?: number }
 /** Set a lock-up in a box: every line measured by its real ink, stacked tight, the whole brought to the size the box takes. */
 export function setLock(ctx: Ctx, make: Maker, text: string, x: number, y: number, w: number, h: number, maxPx: number, st: LockStyle, s: number, seed: number, valign: 'top' | 'middle' | 'bottom') {
-  const settings = lockSettings(text); if (!settings.length) return; const q = make(8, 8).getContext('2d')!;
+  const settings = lockSettings(text, st.name); if (!settings.length) return; const q = make(8, 8).getContext('2d')!;
   const at = (l: LockLine, px: number) => { q.font = (l.big ? st.big : st.small)(px); const t = (l.big ? st.bigCaps : st.smallCaps) ? l.t.toLocaleUpperCase('vi') : l.t; const m = q.measureText(t); return { t, w: m.width, up: m.actualBoundingBoxAscent, down: m.actualBoundingBoxDescent }; };
   const k = st.smallScale ?? 0.42; const gap = 0.13; type Set = { m: ReturnType<typeof at>; px: number; big: boolean }[];
   const fit = (lines: LockLine[]): { set: Set; total: number; ink: number } => {

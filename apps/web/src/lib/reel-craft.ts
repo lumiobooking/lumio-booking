@@ -12,7 +12,7 @@
  * whether that comes out clean; if not, it is a round, an arch, a scalloped badge or a torn print instead). Words: only
  * the post's own, and the day's greeting. They stand on paper, and the invitation keeps off the work.
  */
-import { cutEdge, drawBurst, drawPaper, drawRays, lay, poly, seedOf, tornEdge } from './design-hand';
+import { cutEdge, drawBurst, drawPaper, drawRays, lay, poly, seedOf, tornEdge, wordsOf } from './design-hand';
 import { artPiece, cl, lockPiece, make, on, linePiece, pen, piece, pr, put, sheet, stampPiece, tapePiece, type Hand } from './reel-hand';
 import { Ht, W, gradeNow, ph, type Env } from './reel-frame';
 import type { Face } from './design-recipe';
@@ -47,7 +47,7 @@ export const craftLines = (tpl: CraftTpl, lines: number) => (tpl === 'stitch' ||
 // ------------------------------------------------------------------ papers and colours
 
 /** a colour story: the strong paper, the second, the bright one, the pale sheet for words, the ink */
-interface Story { a: string; b: string; c: string; p: string; k: string }
+export interface Story { a: string; b: string; c: string; p: string; k: string }
 const S = (a: string, b: string, c: string, p: string, k: string): Story => ({ a, b, c, p, k });
 const STORIES: Record<string, Story[]> = {
   NAIL: [S('#E2482F', '#F6B7C3', '#F5B82E', '#FFF3E6', '#3A1226'), S('#2B4FC7', '#F8D56B', '#EE5A7B', '#FFF6E4', '#16214F'), S('#1F6B4C', '#D5BDF0', '#F47B33', '#FFF4E2', '#143126'), S('#8E2358', '#F79C7F', '#F6C944', '#FFF0E8', '#3D0F2A')],
@@ -88,7 +88,7 @@ const shake = (id: number, a = 1): [number, number, number] => [(rnd(id + tick *
 const land = (s: number) => (s < 0 ? 0 : s < 0.083 ? 1.3 : s < 0.166 ? 0.94 : s < 0.25 ? 1.04 : 1);
 const set = (x: Ctx, c: Can, cx: number, cy: number, k = 1, deg = 0, id = 1, a = 1) => { if (k <= 0) return; const j = shake(id, a); put(x, c, cx + j[0], cy + j[1], k, deg + j[2]); };
 
-interface Stage { e: Env; s: Story; t: number; b: number }
+export interface Stage { e: Env; s: Story; t: number; b: number }
 /** seconds since beat n */
 const since = (g: Stage, n: number) => (g.b - n) * BEAT;
 
@@ -106,7 +106,7 @@ function cutPath(x: Ctx, w: number, h: number, kind: Cut, seed: number, g: numbe
   else poly(x, kind === 'torn' ? tornEdge(g, g, w - 2 * g, h - 2 * g, seed, 15) : cutEdge(g, g, w - 2 * g, h - 2 * g, seed, g ? 0.004 : 0.02));
 }
 /** a source in a piece of cut paper: its white rim and shade are made once, the footage inside it is live */
-function card(x: Ctx, g: Stage, i: number, cx: number, cy: number, w: number, h: number, kind: Cut, o: { k?: number; deg?: number; id?: number; z?: number; seed?: number; rim?: number; a?: number; fx?: number; fy?: number; /** rt767: where in the card the work is set, and how much of its height is free */ ay?: number; room?: number } = {}) {
+export function card(x: Ctx, g: Stage, i: number, cx: number, cy: number, w: number, h: number, kind: Cut, o: { k?: number; deg?: number; id?: number; z?: number; seed?: number; rim?: number; a?: number; fx?: number; fy?: number; /** rt767: where in the card the work is set, and how much of its height is free */ ay?: number; room?: number } = {}) {
   const k = o.k ?? 1; if (k <= 0) return; const seed = o.seed ?? i + 3; const rim = o.rim ?? (kind === 'print' ? 23 : 17); const j = shake(o.id ?? i + 1, o.a ?? 1); const n = Math.max(1, g.e.pics.length);
   // the same source a second time stands closer, so one clip does not look like the same card twice
   const z = (o.z ?? 1.1) * (1 + 0.28 * Math.min(2, Math.floor(i / n)));
@@ -172,10 +172,22 @@ function hero(x: Ctx, g: Stage, i: number, cx: number, cy: number, w: number, o:
   if (lifted(g, i)) sticker(x, g, i, cx, cy, w, o); else card(x, g, i, cx, cy, w, o.h ?? Math.round(w * 1.16), o.cut ?? CUTS[(o.seed ?? i) % 4], { ...o, seed: o.seed ?? i + 3 });
 }
 
+/**
+ * rt770 — NO PICTURE TWICE ON ONE TABLE. Scenes that lay two or three prints side by side used to show the first one again when
+ * the post has fewer (a real video, 11/01/2027: one hand, twice in the same frame). In its place lies a sheet of the trade's own
+ * cut paper, in the same shape. `seen` = the sources already lying there.
+ */
+function other(x: Ctx, g: Stage, i: number, seen: readonly number[], cx: number, cy: number, w: number, h: number, kind: Cut, o: Parameters<typeof card>[8] = {}) {
+  const n = Math.max(1, g.e.pics.length); const k = ((i % n) + n) % n; if (!seen.some((v) => ((v % n) + n) % n === k)) { card(x, g, i, cx, cy, w, h, kind, o); return; }
+  const q = o.k ?? 1; if (q <= 0) return; const seed = o.seed ?? i + 3; const j = shake(o.id ?? i + 1, o.a ?? 1); const s = g.s; const C: [string, Pattern, string][] = [[s.c, 'dots', s.b], [s.a, 'stripes', s.c], [s.b, 'gingham', RIM]]; const c = C[seed % 3];
+  const p = piece(`other|${w}|${h}|${kind}|${seed}|${c.join()}|${s.k}`, w + 2 * M, h + 2 * M, (y) => { y.translate(M, M); lay(y, 1, () => cutPath(y, w, h, kind, seed, 0), RIM); y.save(); cutPath(y, w, h, kind, seed, o.rim ?? (kind === 'print' ? 23 : 17)); y.clip(); y.drawImage(ground(c[0], c[1], c[2], seed), 0, 0); put(y, artPiece(g.e.hand.art[seed % 2], Math.round(Math.min(w, h) * 0.66), [c[0] === s.a ? s.b : s.a, s.p, s.k], g.e.hand.seed + seed), w / 2, h / 2, 1, seed % 2 ? 12 : -12); y.restore(); });
+  put(x, p, cx + j[0], cy + j[1], q, (o.deg ?? 0) + j[2]);
+}
+
 // ------------------------------------------------------------------ papers
 
 type Pattern = '' | 'gingham' | 'dots' | 'stripes' | 'rays' | 'grid' | 'terrazzo' | 'half' | 'linen' | 'crumple';
-const ground = (c: string, pat: Pattern = '', c2 = '#FFFFFF', seed = 3, w = W, h = Ht) => piece(`gd|${c}|${pat}|${c2}|${seed}|${w}|${h}`, w, h, (x) => {
+export const ground = (c: string, pat: Pattern = '', c2 = '#FFFFFF', seed = 3, w = W, h = Ht) => piece(`gd|${c}|${pat}|${c2}|${seed}|${w}|${h}`, w, h, (x) => {
   x.fillStyle = c; x.fillRect(0, 0, w, h); x.fillStyle = c2; x.strokeStyle = c2;
   if (pat === 'gingham') { x.globalAlpha = 0.42; for (let i = 0; i < w; i += 120) x.fillRect(i, 0, 60, h); for (let j = 0; j < h; j += 120) x.fillRect(0, j, w, 60); }
   else if (pat === 'dots') { for (let j = 0; j < h / 90; j += 1) for (let i = 0; i < w / 104 + 1; i += 1) { x.beginPath(); x.arc(i * 104 + (j % 2 ? 52 : 0), j * 90 + 30, 15 + rnd(i * 7 + j) * 3, 0, TAU); x.fill(); } }
@@ -188,7 +200,7 @@ const ground = (c: string, pat: Pattern = '', c2 = '#FFFFFF', seed = 3, w = W, h
   x.globalAlpha = 1; const v = [1, 3, 5].reduce((s, i) => s + parseInt(c.slice(i, i + 2), 16), 0) / 3; drawPaper(x, 'crumple', 0, 0, w, h, 1.2, seed, '#000', v > 195 ? 0.22 : 0.55); drawPaper(x, 'fibre', 0, 0, w, h, 1, seed, '#000', 1);
 });
 /** the part of a sheet on one side of a tear. side −1 above or left of it, 1 below or right */
-const torn = (src: () => Can, key: string, at: number, side: -1 | 1, way: 'h' | 'v' = 'h', slant = 0) => piece(`tn|${key}|${at}|${side}|${way}|${slant}`, W + 200, Ht + 200, (x) => {
+export const torn = (src: () => Can, key: string, at: number, side: -1 | 1, way: 'h' | 'v' = 'h', slant = 0) => piece(`tn|${key}|${at}|${side}|${way}|${slant}`, W + 200, Ht + 200, (x) => {
   const L: Pt[] = []; const len = way === 'h' ? W + 200 : Ht + 200; let v = 0; for (let i = 0; i <= len; i += 22) { v = v * 0.8 + (rnd(i + at * 3 + side) - 0.5) * 26; L.push([i, 100 + at + v + (i / len - 0.5) * slant]); }
   const E = (d: number): Pt[] => { const P = L.map(([a, b]): Pt => (way === 'h' ? [a, b + d * (1 + rnd(a) * 0.5)] : [b + d * (1 + rnd(a) * 0.5), a])); return way === 'h' ? (side < 0 ? [[0, -50], ...P, [len, -50]] : [[0, Ht + 400], ...P, [len, Ht + 400]]) : side < 0 ? [[-50, 0], ...P, [-50, len]] : [[W + 400, 0], ...P, [W + 400, len]]; };
   lay(x, 1, () => poly(x, E(side < 0 ? 17 : -17)), RIM); x.save(); poly(x, E(0)); x.clip(); const c = src(); x.drawImage(c, 100, 100, W, Ht); x.drawImage(c, 0, 0, W, 2, 100, 0, W, 102); x.drawImage(c, 0, Ht - 2, W, 2, 100, Ht + 98, W, 102); x.restore();
@@ -238,7 +250,7 @@ const art = (g: Stage, n: string, size: number, tones: Tones, seed = 0) => artPi
 const mark = (x: Ctx, shape: PenShape, X: number, Y: number, w: number, h: number, c: string, th: number, s: number, seed: number, deg = 0) => { if (s >= 0) set(x, pen(shape, w, h, c, th, seed), X, Y, 1, deg, seed * 13); };
 const burstOf = (r: number, c: string, n = 18) => piece(`bp|${r}|${c}|${n}`, r * 2 + 80, r * 2 + 80, (x) => drawBurst(x, r + 40, r + 40, r, n, c, 1, 4));
 /** the headline in so many pieces, no piece a lone "a" where it can be helped, closing marks left off. Pure. */
-export function share(text: string, n: number): string[] { const w = text.split(/\s+/).filter(Boolean); if (!w.length) return []; const m = Math.min(n, w.length); return Array.from({ length: m }, (_, i) => w.slice(Math.round((i * w.length) / m), Math.round(((i + 1) * w.length) / m)).join(' ').replace(/[,.;:]+$/, '')); }
+export function share(text: string, n: number, /** rt770: the shop's name, never cut in two */ name?: string): string[] { const w = wordsOf(text, name); if (!w.length) return []; const m = Math.min(n, w.length); return Array.from({ length: m }, (_, i) => w.slice(Math.round((i * w.length) / m), Math.round(((i + 1) * w.length) / m)).join(' ').replace(/[,.;:]+$/, '')); }
 const cam = (x: Ctx, cx: number, cy: number, z: number, deg: number, f: () => void) => { x.save(); x.translate(W / 2, Ht / 2); x.scale(z, z); x.rotate((deg * Math.PI) / 180); x.translate(-cx, -cy); f(); x.restore(); };
 /** paper tooth over the whole picture, and a breath of light from one picture to the next */
 const tooth = (n: number) => piece(`tooth|${n}`, 270, 480, (x) => { const d = x.createImageData(270, 480); for (let i = 0; i < d.data.length; i += 4) { const v = 128 + (rnd(i + n * 977) + rnd(i * 3 + n * 31) - 1) * 120; d.data[i] = v; d.data[i + 1] = v; d.data[i + 2] = v; d.data[i + 3] = 255; } x.putImageData(d, 0, 0); });
@@ -259,7 +271,7 @@ const DRAW: Record<string, (x: Ctx, g: Stage) => void> = {
       if (i <= 1) edge(1290, -700, 2200, 90); edge(-700, 1510, 1960, 0); if (i >= 1) edge(1180, 1570, 2300, 0); if (i >= 2) { edge(1215, 1560, 1700, 90); edge(-700, 3240, 2900, 0); }
       if (near(0)) { set(x, piece(`disc|${s.c}|${s.b}`, 1100, 1100, (q) => { lay(q, 1, () => { q.beginPath(); q.arc(550, 550, 500, 0, TAU); }, s.c); q.save(); q.beginPath(); q.arc(550, 550, 496, 0, TAU); q.clip(); drawRays(q, 550, 550, 700, 16, s.b, 3, 0.9); drawPaper(q, 'fibre', 0, 0, 1100, 1100, 1, 4, '#000', 1); q.restore(); }), 700, 820, 1, tick * 1.2, 1); title(x, g, 690, 520, 800, 330, s.c, -3, L(0), 240); hero(x, g, 0, 720, 1230, 760, { k: land(L(0) + 0.1), deg: 4, id: 3, seed: 3 }); set(x, art(g, e.hand.art[0], 330, [s.a, s.b, s.k]), 330, 1170, land(L(0, 1)), -16, 4); stamp(x, g, 1060, 890, 118, s.k, s.b, L(0, 1.8)); mark(x, 'spark', 300, 830, 130, 130, s.k, 13, L(0, 1.4), 4, -20); tag(x, g, 440, 262, L(0), 196); }
       if (near(1)) { set(x, burstOf(560, s.b, 24), 1980, 960, land(L(1, 0.5)), tick * 2, 11); hero(x, g, 1, 1990, 1030, 980, { k: land(L(1, 0.9)), deg: -4, id: 12, seed: 5 }); set(x, tapePiece(260, CREAM, 7), 1640, 560, land(L(1, 1.3)), -32, 13); mark(x, 'crown', 2010, 300, 250, 170, s.b, 17, L(1, 1.8), 6, -6); mark(x, 'squiggle', 2330, 1540, 260, 90, s.p, 14, L(1, 2.2), 8, -12); }
-      if (near(2)) { set(x, art(g, e.hand.art[1], 430, [s.a, s.c, s.k]), 2290, 3080, land(L(2, 2.1)), 12, 39); ([[1740, 2080, -8, 580, 700], [2210, 2200, 7, 580, 700], [1890, 2790, -3, 720, 840]] as const).forEach((v, j) => { card(x, g, j + 2, v[0], v[1], v[3], v[4], 'print', { k: land(L(2, 0.3 + j * 0.7)), deg: v[2], id: 20 + j, z: 1.15, seed: j + 4 }); if (L(2, 0.7 + j * 0.7) > 0) set(x, tapePiece(190, j % 2 ? s.a : s.c, j + 3), v[0] - 120 + j * 90, v[1] - 340, 1, -14 + j * 17, 30 + j); }); mark(x, 'heart', 1560, 2660, 170, 160, s.c, 16, L(2, 2.6), 9, -10); }
+      if (near(2)) { set(x, art(g, e.hand.art[1], 430, [s.a, s.c, s.k]), 2290, 3080, land(L(2, 2.1)), 12, 39); ([[1740, 2080, -8, 580, 700], [2210, 2200, 7, 580, 700], [1890, 2790, -3, 720, 840]] as const).forEach((v, j) => { other(x, g, j + 2, [0, 1, 2].slice(0, j).map((u) => u + 2), v[0], v[1], v[3], v[4], 'print', { k: land(L(2, 0.3 + j * 0.7)), deg: v[2], id: 20 + j, z: 1.15, seed: j + 4 }); if (L(2, 0.7 + j * 0.7) > 0) set(x, tapePiece(190, j % 2 ? s.a : s.c, j + 3), v[0] - 120 + j * 90, v[1] - 340, 1, -14 + j * 17, 30 + j); }); mark(x, 'heart', 1560, 2660, 170, 160, s.c, 16, L(2, 2.6), 9, -10); }
       if (near(3)) { card(x, g, 0, 640, 2420, 900, 900, 'round', { k: land(L(3, 0.4)), deg: -3, id: 40, z: 2, seed: 8, ...bestOf(g, 0) }); mark(x, 'ring', 660, 2430, 560, 520, s.b, 20, L(3, 1.2), 5); }
       if (i >= 4) { card(x, g, 1, 720, 4230, 900, 830, 'torn', { k: land(L(4, 0.3)), deg: 3, id: 50, seed: 12 }); title(x, g, 690, 3600, 860, 330, s.c, -2.5, L(4, 0.5), 240); stamp(x, g, 1090, 3830, 120, s.k, s.p, L(4, 1.5), 51); ask(x, g, L(4, 1.2), 700, 4680, -3, s.k); }
     }); void t;
@@ -268,12 +280,12 @@ const DRAW: Record<string, (x: Ctx, g: Stage) => void> = {
   jump(x, g) {
     const { s, b } = g; const G: [string, Pattern, string][] = [[s.a, 'rays', s.c], [s.b, 'dots', s.p], [s.c, 'stripes', s.b], [s.k, 'half', s.a]]; const gr = (i: number) => ground(...G[((i % 4) + 4) % 4]);
     if (b < 8) {
-      const ws = share(g.e.w.headline, 4); const i = Math.floor(b / 2); const l = since(g, i * 2); const k = xo(l / 0.3); const up = i % 2 === 1; if (!i) x.drawImage(gr(0), 0, 0); else if (k > 0.6) x.drawImage(gr(i), 0, 0); else { x.drawImage(gr(i - 1), 0, 0); at(x, torn(() => gr(i), `j${i}${s.a}`, 960, up ? 1 : -1, up ? 'v' : 'h', 260), up ? (1 - k) * 1100 : 0, up ? 0 : -(1 - k) * 2000); }
+      const ws = share(g.e.w.headline, 4, g.e.w.salon); const i = Math.floor(b / 2); const l = since(g, i * 2); const k = xo(l / 0.3); const up = i % 2 === 1; if (!i) x.drawImage(gr(0), 0, 0); else if (k > 0.6) x.drawImage(gr(i), 0, 0); else { x.drawImage(gr(i - 1), 0, 0); at(x, torn(() => gr(i), `j${i}${s.a}`, 960, up ? 1 : -1, up ? 'v' : 'h', 260), up ? (1 - k) * 1100 : 0, up ? 0 : -(1 - k) * 2000); }
       const hit = b % 2 >= 1; hero(x, g, i, up ? 560 : 550, up ? 690 : 1260, up ? 900 : 1000, { k: land(l), deg: (up ? 5 : -5) + (hit ? -7 : 0), id: i + 2, seed: i + 2, ay: up ? 0.4 : 0.56, room: 0.66 });
       const w = (ws[i] ?? '').toLocaleUpperCase('vi'); const paper = [s.p, s.c, s.p, s.b][i]; if (w) { const c = word(w, 860, 330, on(s.k, paper, 5)); const Y = up ? 1210 : 520; set(x, sheet(Math.round(c.width + 80), Math.round(c.height * 0.86), paper, i + 3, 'torn'), 540, Y, land(l - 0.16), hit ? 3 : -4, 31); set(x, c, 540, Y + 16, land(l - 0.16), hit ? 3 : -4, 31); }
       const m = [s.b, s.c, s.a, s.p][i]; if (b % 2 >= 0.5) { mark(x, (['burst', 'crown', 'spark', 'squiggle'] as const)[i], up ? 230 : 880, [820, 300, 980, 1480][i], 230, 200, m, 16, 1, i + 4, -12); if (hit) mark(x, (['squiggle', 'spark', 'under', 'burst'] as const)[i], [200, 870, 240, 880][i], [900, 420, 760, 350][i], 220, 150, m, 14, 1, i + 9, 10); } return;
     }
-    x.drawImage(gr(0), 0, 0); const L = (n: number) => since(g, n); set(x, burstOf(500, s.b, 22), 540, 1290, land(L(8)), tick * 2, 3); hero(x, g, 1, 235, 1260, 640, { k: land(L(8.8)), deg: -13, id: 5, seed: 7 }); hero(x, g, 2, 850, 1230, 640, { k: land(L(9.4)), deg: 12, id: 6, seed: 4 }); hero(x, g, 0, 545, 1330, 880, { k: land(L(8)), deg: -2, id: 7, seed: 6 });
+    x.drawImage(gr(0), 0, 0); const L = (n: number) => since(g, n); set(x, burstOf(500, s.b, 22), 540, 1290, land(L(8)), tick * 2, 3); const few = g.e.pics.length; if (few > 1) hero(x, g, 1, 235, 1260, 640, { k: land(L(8.8)), deg: -13, id: 5, seed: 7 }); else other(x, g, 1, [0], 235, 1260, 560, 650, 'arch', { k: land(L(8.8)), deg: -13, id: 5, seed: 7 }); if (few > 2) hero(x, g, 2, 850, 1230, 640, { k: land(L(9.4)), deg: 12, id: 6, seed: 4 }); else other(x, g, 2, [0, 1], 850, 1230, 560, 650, 'round', { k: land(L(9.4)), deg: 12, id: 6, seed: 4 }); hero(x, g, 0, 545, 1330, 880, { k: land(L(8)), deg: -2, id: 7, seed: 6 });
     title(x, g, 540, 470, 860, 390, s.a, -2.5, L(8.4), 270); tag(x, g, 300, 206, L(8.8)); mark(x, 'spark', 960, 800, 140, 140, s.p, 15, L(10.4), 4, 20); ask(x, g, L(11.6), 720, 758, -3, s.k);
   },
   /** every picture printed and coloured in by hand */
@@ -283,14 +295,14 @@ const DRAW: Record<string, (x: Ctx, g: Stage) => void> = {
       const i = Math.min(3, Math.floor(b / 2.85)); const l = since(g, i * 2.85); const Y = 230; const H = 1440; const k = pr(l + 0.17, 0, 0.45); x.drawImage(crayon(960, H, C[i], v + i * 4), 0, 0, 960, H * k, 60, Y, 960, H * k);
       const big = i % 2 === 1; if (lifted(g, i)) { const p = g.e.pics[i % g.e.pics.length]!; const w = big ? 1080 : 940; sticker(x, g, i, 540 + (big ? -20 : 0), Y + H - ((w * p.h) / p.w) / 2 - 16, w, { k: l < 0.1 ? 1.05 : 1, deg: big ? -2 : 2, id: i + 4, rim: 12 }); } else card(x, g, i, 540, Y + H - 650 + 30, 880, 1130, CUTS[(i + 1) % 4], { k: l < 0.1 ? 1.06 : 1, deg: big ? -3 : 2, id: i + 4, z: big ? 1.4 : 1.1, seed: i + 5, rim: 14 });
       x.save(); x.strokeStyle = s.k; x.lineWidth = 9; x.lineCap = 'round'; for (let r = 0; r < 2; r += 1) { const j = (n: number) => (rnd(n + v * 7 + r * 3) - 0.5) * 14; x.beginPath(); ([[56, Y - 6], [1026, Y + 2], [1020, Y + H + 6], [52, Y + H], [56, Y - 8]] as const).forEach(([a, c], n) => (n ? x.lineTo(a + j(n), c + j(n + 9)) : x.moveTo(a + j(n), c + j(n + 9)))); x.stroke(); } x.restore();
-      const w = share(g.e.w.headline, 4)[i]; if (w && l > 0.25) { const c = linePiece('marker', w, 860, 210, on(s.k, CREAM, 5)); const X = 86 + c.width / 2; set(x, sheet(Math.round(c.width + 50), Math.round(c.height * 0.84), CREAM, i + 2, 'torn'), X, 390, 1, -3, 21); set(x, c, X, 400, 1, -3, 21); }
+      const w = share(g.e.w.headline, 4, g.e.w.salon)[i]; if (w && l > 0.25) { const c = linePiece('marker', w, 860, 210, on(s.k, CREAM, 5)); const X = 86 + c.width / 2; set(x, sheet(Math.round(c.width + 50), Math.round(c.height * 0.84), CREAM, i + 2, 'torn'), X, 390, 1, -3, 21); set(x, c, X, 400, 1, -3, 21); }
       ([[250, 'spark'], [540, 'squiggle'], [830, 'spark']] as const).forEach(([a, n], j) => mark(x, n, a, 1780, 130, 90, C[(i + 1) % 4], 11, 1, j + 3)); return;
     }
     x.drawImage(crayon(W, Ht, s.b, v, 26, 27), 0, 0); const L = (n: number) => since(g, n); if (lifted(g, 0)) sticker(x, g, 0, 540, 1090, 1040, { k: land(L(11.4)), deg: -3, id: 5 }); else card(x, g, 0, 560, 1200, 860, 998, 'arch', { k: land(L(11.4)), deg: -3, id: 5, seed: 6 }); title(x, g, 530, 450, 850, 330, s.a, -2, L(11.7), 250); tag(x, g, 320, 202, L(12)); mark(x, 'heart', 940, 790, 150, 140, s.a, 14, L(12.6), 7); ask(x, g, L(12.8), 540, lifted(g, 0) ? 1640 : 1610, -3, s.a);
   },
   /** three sheets, ripped away one after another */
   layers(x, g) {
-    const { s, e, b, t } = g; const G: [string, Pattern, string, string][] = [[s.a, 'rays', s.c, s.p], [s.b, 'gingham', RIM, s.k], [s.c, 'dots', s.b, s.p]]; const ws = share(e.w.headline, 3).map((w) => w.toLocaleUpperCase('vi'));
+    const { s, e, b, t } = g; const G: [string, Pattern, string, string][] = [[s.a, 'rays', s.c, s.p], [s.b, 'gingham', RIM, s.k], [s.c, 'dots', s.b, s.p]]; const ws = share(e.w.headline, 3, e.w.salon).map((w) => w.toLocaleUpperCase('vi'));
     const face = (j: number) => piece(`ly|${j}|${ws[j] ?? ''}|${s.a}`, W, Ht, (q) => { const f = G[j]; q.drawImage(ground(f[0], f[1], f[2], j + 3), 0, 0); put(q, art(g, e.hand.art[j % 2], 520, [G[(j + 1) % 3][0], s.p, s.k], j), j % 2 ? 230 : 850, 1560, 1, j % 2 ? 16 : -14); if (ws[j]) { put(q, word(ws[j], 900, 420, on(f[3], f[0], 4.5), 'display', 2), 540, 800, 1, -5); } });
     if (b > 5.6) { x.save(); x.translate(540, 960); const z = mix(1.25, 1.08, pr(t, 5.6 * BEAT, 1.4)); x.scale(z, z); x.translate(-540, -960); ph(x, e, 0, 0, 0, W, Ht, { z: 1.04 + 0.01 * t, ay: 0.33, room: 0.46, lift: true }); x.restore(); }
     for (let j = 2; j >= 0; j -= 1) {
@@ -308,7 +320,7 @@ const DRAW: Record<string, (x: Ctx, g: Stage) => void> = {
     // what lies under the words: there from the first picture, large; then pinned below them
     const pin = (X: number, Y: number, k: number, id: number) => set(x, piece(`pin|${s.a}`, 110, 110, (q) => { q.fillStyle = 'rgba(30,10,5,.35)'; q.beginPath(); q.ellipse(64, 72, 20, 14, 0.5, 0, TAU); q.fill(); const r = q.createRadialGradient(48, 44, 2, 54, 52, 26); r.addColorStop(0, '#FFFFFF'); r.addColorStop(0.25, s.a); r.addColorStop(1, s.k); q.fillStyle = r; q.beginPath(); q.arc(54, 52, 24, 0, TAU); q.fill(); }), X, Y, k, 0, id);
     const mv = xio(since(g, 4.6) / 0.55); const Y0 = Math.max(1000, top + 470); card(x, g, 0, 540, Y0, 840, 980, 'round', { deg: mix(4, -5, mv), id: 5, seed: 4, z: mix(1.4, 1.1, mv), ay: 0.4, room: 0.56 }); if (mv >= 1) pin(540, Y0 - 470, land(since(g, 5.8)), 15);
-    ([[300, 1510, 8, 7], [800, 1530, -9, 9]] as const).forEach(([X, Y, deg, st], j) => { const k = land(since(g, st)); card(x, g, j + 1, X, Math.max(Y, top + 760), 440, 510, 'print', { k, deg, id: j + 6, z: 1.15, seed: j + 3 }); pin(X - 30, Math.max(Y, top + 760) - 234, land(since(g, st) - 0.15), j + 16); });
+    ([[300, 1510, 8, 7], [800, 1530, -9, 9]] as const).forEach(([X, Y, deg, st], j) => { const k = land(since(g, st)); other(x, g, j + 1, j ? [0, 1] : [0], X, Math.max(Y, top + 760), 440, 510, 'print', { k, deg, id: j + 6, z: 1.15, seed: j + 3 }); pin(X - 30, Math.max(Y, top + 760) - 234, land(since(g, st) - 0.15), j + 16); });
     let c = 0; R.forEach((r, ri) => { const str = r.join(' '); let X = 540 - (str.length * cw) / 2 + cw / 2; for (const ch of str) { if (ch !== ' ') { const l = since(g, 0.3 + c * per); const [paper, ink] = P[(c * 3 + ri) % 5]; if (l >= 0) { const Y = y + ri * cw * 1.35 + (rnd(c * 3) - 0.5) * 18; const deg = (rnd(c * 5) - 0.5) * 15; set(x, sheet(Math.round(cw * 0.96), Math.round(cw * (1.16 + rnd(c) * 0.2)), paper, c % 7, c % 3 ? 'cut' : 'torn'), X, Y, land(l), deg, c + 40); set(x, linePiece(F[(c * 2 + ri) % 5], ch, cw * 1.2, Math.round(cw * 0.98), on(ink, paper, 5)), X, Y + cw * 0.06, land(l), deg, c + 40); } c += 1; } X += cw; } });
     ask(x, g, since(g, 11.4), 540, Math.min(1500, top + 14), -3, s.k); stamp(x, g, 560, 1690, 112, s.k, s.p, since(g, 12), 8); tag(x, g, 320, 210, e.hand.greeting ? since(g, 6) : -1);
   },
@@ -339,7 +351,7 @@ const DRAW: Record<string, (x: Ctx, g: Stage) => void> = {
         }
       }); return;
     }
-    x.drawImage(ground(s.b, 'linen', '#FFFFFF', 3), 0, 0); const k = (d: number) => since(g, fin + d); ([[290, 470, -6, 520, 600, 'round'], [800, 500, 5, 520, 600, 'torn'], [560, 1560, -2, 900, 560, 'round']] as const).forEach((v, j) => card(x, g, j === 2 ? n - 1 : j, v[0], v[1], v[3], v[4], v[5], { k: land(k(j * 0.35)), deg: v[2], id: j + 50, a: 0.3, seed: j + 5, rim: 14 })); thread(x, [[-20, 770], [200, 815], [420, 760], [640, 815], [860, 760], [1100, 805]], s.c, pr(k(0.4), 0, 0.7), { w: 10, st: 42 });
+    x.drawImage(ground(s.b, 'linen', '#FFFFFF', 3), 0, 0); const k = (d: number) => since(g, fin + d); ([[290, 470, -6, 520, 600, 'round'], [800, 500, 5, 520, 600, 'torn'], [560, 1560, -2, 900, 560, 'round']] as const).forEach((v, j) => other(x, g, j === 2 ? n - 1 : j, j === 2 ? [0, 1] : j ? [0] : [], v[0], v[1], v[3], v[4], v[5], { k: land(k(j * 0.35)), deg: v[2], id: j + 50, a: 0.3, seed: j + 5, rim: 14 })); thread(x, [[-20, 770], [200, 815], [420, 760], [640, 815], [860, 760], [1100, 805]], s.c, pr(k(0.4), 0, 0.7), { w: 10, st: 42 });
     if (k(0.8) >= 0) { set(x, sheet(900, 540, s.p, 6, 'cut'), 540, 1080, land(k(0.8)), -2, 7, 0); x.save(); x.translate(540, 1080); x.rotate((-2 * Math.PI) / 180); thread(x, [[-424, -244], [424, -244], [424, 244], [-424, 244], [-424, -244]], s.a, pr(k(0.8), 0.2, 0.8), { w: 7 }); x.restore(); set(x, lock(g, e.w.headline, 780, 300, 220, s.p, s.k, s.a), 540, 1040, land(k(1)), -2, 7, 0); } tag(x, g, 300, 236, e.hand.greeting ? k(1.2) : -1); ask(x, g, k(1.8), 540, 1345, -2, s.a);
   },
   /** a pop-up book: everything stands up off the fold */
@@ -349,7 +361,7 @@ const DRAW: Record<string, (x: Ctx, g: Stage) => void> = {
     x.drawImage(piece(`pf|${s.b}`, W + 240, 900, (q) => { q.drawImage(ground(s.b, 'gingham', RIM), 0, 0, W + 240, 1400); const d = q.createLinearGradient(0, 0, 0, 300); d.addColorStop(0, 'rgba(40,15,5,.5)'); d.addColorStop(1, 'rgba(40,15,5,0)'); q.fillStyle = d; q.fillRect(0, 0, W + 240, 900); }), -120, fold);
     const stand = (w: number, h: number, cx: number, foot: number, n: number, depth: number, deg: number, f: () => void) => { const l = since(g, n); if (l < 0) return; const k = l < 0.083 ? 0.25 : l < 0.166 ? 0.7 : l < 0.25 ? 1.1 : 1; const X = cx + sway * depth; x.save(); x.globalAlpha = 0.3; x.fillStyle = '#2A0D05'; x.beginPath(); x.ellipse(X + 30, foot + 8, w * 0.42, 26 * depth, 0, 0, TAU); x.fill(); x.restore(); x.save(); x.translate(X, foot); x.rotate((deg * Math.PI) / 180); x.scale(1, k); x.translate(0, -h / 2); f(); x.restore(); };
     stand(960, 960, 540, 1160, -0.5, 0.3, 0, () => put(x, burstOf(440, s.b, 26), 0, 0)); stand(760, 900, 540, fold + 70, -0.2, 0.7, -1, () => card(x, g, 0, 0, 0, 760, 900, 'arch', { id: 3, seed: 5, ay: 0.6, room: 0.52 }));
-    stand(440, 440, 150, fold + 240, 1.4, 1.4, -9, () => put(x, art(g, e.hand.art[0], 440, [s.c, CREAM, s.k]), 0, 0)); stand(420, 420, 940, fold + 250, 1.9, 1.5, 9, () => put(x, art(g, e.hand.art[1], 420, [s.a, CREAM, s.k], 1), 0, 0)); stand(470, 540, 280, fold + 470, 2.8, 2.1, -5, () => card(x, g, 1, 0, 0, 470, 540, 'torn', { id: 9, seed: 9 })); stand(470, 540, 830, fold + 480, 3.5, 2.2, 5, () => card(x, g, 2, 0, 0, 470, 540, 'arch', { id: 10, seed: 10 })); x.restore();
+    stand(440, 440, 150, fold + 240, 1.4, 1.4, -9, () => put(x, art(g, e.hand.art[0], 440, [s.c, CREAM, s.k]), 0, 0)); stand(420, 420, 940, fold + 250, 1.9, 1.5, 9, () => put(x, art(g, e.hand.art[1], 420, [s.a, CREAM, s.k], 1), 0, 0)); stand(470, 540, 280, fold + 470, 2.8, 2.1, -5, () => other(x, g, 1, [0], 0, 0, 470, 540, 'torn', { id: 9, seed: 9 })); stand(470, 540, 830, fold + 480, 3.5, 2.2, 5, () => other(x, g, 2, [0, 1], 0, 0, 470, 540, 'arch', { id: 10, seed: 10 })); x.restore();
     if (b > 5.4) { x.strokeStyle = 'rgba(255,250,240,.9)'; x.lineWidth = 5; for (const [a, c] of [[230, 226], [850, 856]]) { x.beginPath(); x.moveTo(a, 300); x.lineTo(c, -10); x.stroke(); } } title(x, g, 540, 480, 880, 330, s.a, -2, since(g, 5), 250); tag(x, g, 540, 208, since(g, 5.6)); mark(x, 'spark', 130, 800, 140, 130, s.p, 15, since(g, 7), 4, -14); ask(x, g, since(g, 9.4), 540, 1690, -3, s.k);
   },
   /** a scrapbook: a page for each thing the post names, and they turn */
@@ -358,7 +370,7 @@ const DRAW: Record<string, (x: Ctx, g: Stage) => void> = {
     const page = (x: Ctx, p: number, l: number) => {
       const last = p === n + 1; const bg = last ? ([s.a, 'rays', s.c] as [string, Pattern, string]) : G[p]; x.drawImage(ground(bg[0], bg[1], bg[2], p + 2), 0, 0); x.drawImage(piece(`rings|${s.k}`, 60, Ht, (q) => { q.fillStyle = 'rgba(30,12,5,.16)'; q.fillRect(0, 0, 26, Ht); for (let j = 0; j < 15; j += 1) { q.fillStyle = s.k; q.beginPath(); q.arc(34, 90 + j * 128, 13, 0, TAU); q.fill(); q.strokeStyle = '#D8D9DD'; q.lineWidth = 9; q.beginPath(); q.moveTo(-10, 84 + j * 128); q.lineTo(34, 88 + j * 128); q.stroke(); } }), 0, 0);
       if (!p || last) { hero(x, g, p ? 1 : 0, 580, 1230, 880, { k: land(l - 0.05), deg: p ? 3 : -3, id: p + 3, seed: p + 3 }); title(x, g, 560, 520, 820, 370, s.c, -2.5, l, 250); stamp(x, g, p ? 180 : 890, p ? 1640 : 880, 120, s.k, s.b, l - 0.3, p + 5); if (last) ask(x, g, l - 0.5, 690, 806, -3, s.k); else { set(x, art(g, e.hand.art[0], 330, [s.b, s.p, s.k]), 220, 1560, land(l - 0.4), -14, 6); tag(x, g, 330, 236, e.hand.greeting ? l - 0.3 : -1); } return; }
-      const i = p - 1; const le = p % 2 === 1; const dark = p % 2 === 0; card(x, g, i, le ? 590 : 560, 760, 800, 900, 'print', { k: land(l), deg: le ? -3.5 : 3, id: p + 8, seed: p + 4, rim: 27 }); set(x, tapePiece(240, dark ? s.a : CREAM, p), le ? 330 : 830, 320, land(l - 0.15), le ? -24 : 22, p + 9); card(x, g, i + 1, le ? 850 : 250, 1200, 400, 400, 'round', { k: land(l - 0.25), deg: le ? 9 : -9, id: p + 10, z: 1.6, seed: p + 9 });
+      const i = p - 1; const le = p % 2 === 1; const dark = p % 2 === 0; card(x, g, i, le ? 590 : 560, 760, 800, 900, 'print', { k: land(l), deg: le ? -3.5 : 3, id: p + 8, seed: p + 4, rim: 27 }); set(x, tapePiece(240, dark ? s.a : CREAM, p), le ? 330 : 830, 320, land(l - 0.15), le ? -24 : 22, p + 9); other(x, g, i + 1, [i], le ? 850 : 250, 1200, 400, 400, 'round', { k: land(l - 0.25), deg: le ? 9 : -9, id: p + 10, z: 1.6, seed: p + 9 });
       if (L[i]) { const paper = dark ? s.k : s.p; const f = word(L[i], 780, 140, on(dark ? s.p : s.k, paper, 5), fat(e.hand), L[i].length > 24 ? 3 : 2); set(x, sheet(Math.round(f.width + 80), Math.round(f.height + 26), paper, p + 3, 'torn'), 540, 1430, land(l - 0.38), le ? -2 : 2, p + 11); set(x, f, 540, 1434, land(l - 0.38), le ? -2 : 2, p + 11); } set(x, art(g, e.hand.art[i % 2], 320, [s.c === bg[0] ? s.b : s.c, s.p, s.k], p), le ? 870 : 220, 1750, land(l - 0.5), le ? 12 : -12, p + 12);
     };
     const p = b < 3 ? 0 : Math.min(n + 1, 1 + Math.floor((b - 3) / LEAF)); const l = b < 3 ? since(g, 0) : since(g, 3 + (p - 1) * LEAF); const TN = 0.46; if (!p || l >= TN) { page(x, p, p ? l - TN + 0.26 : l + 0.1); return; }

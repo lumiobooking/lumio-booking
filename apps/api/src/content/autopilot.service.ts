@@ -2,6 +2,7 @@ import { PLAN_SHEET_KEY, followsRoute } from './plan-sheet';
 import { foldersFor } from './plan-folders';
 import { splitScenes, storyAsk, type ReelStory, type StoryKind } from './reel-story';
 import { wornLately } from './shop-signature';
+import { reelLength } from './reel-length';
 import { tplMark, videoTemplateFor, wornMarks as wornMarksOf } from './reel-topics';
 import { BadRequestException, ForbiddenException, Injectable, Logger, NotFoundException, Optional } from '@nestjs/common';
 import { Prisma, StaffRole, UserRole } from '@prisma/client';
@@ -656,7 +657,7 @@ export class AutopilotService {
       // rt640: a reel made by the automatic poster shows its story on screen too (the lines came with its caption)
       if (spec.kind === 'reel' && story) (spec as { story?: unknown }).story = story;
       // rt762: and wears the template made for what it shows, when it has what the template needs
-      if (spec.kind === 'reel') { const tpl = videoTemplateFor({ trade: style.key, sources: spec.assetIds.length, headline: spec.headline, story, shopId: tenantId, turn: i, category: p.category, worn: wornMarks }); Object.assign(spec, { tv: 2, ...(tpl ? { tpl } : {}) }); wornMarks.unshift(tpl ? tplMark(tpl) : String((spec as { reel?: string }).reel ?? '')); }
+      if (spec.kind === 'reel') { const tpl = videoTemplateFor({ trade: style.key, sources: spec.assetIds.length, headline: spec.headline, story, shopId: tenantId, turn: i, category: p.category, worn: wornMarks }); Object.assign(spec, { tv: 4, len: reelLength({ story, category: p.category }), ...(tpl ? { tpl } : {}) }); wornMarks.unshift(tpl ? tplMark(tpl) : String((spec as { reel?: string }).reel ?? '')); }
       // rt621: the next post of this run must not be offered what this one was
       const made = spec as { reel?: string; options?: { recipe?: string }[]; boardTurn?: number };
       if (spec.kind === 'reel') { if (made.reel) wornReels.unshift(made.reel); if (Number.isInteger(made.boardTurn)) wornBoards.unshift(Number(made.boardTurn)); } else for (const o of made.options ?? []) if (o.recipe) wornLooks.unshift(o.recipe);

@@ -29,7 +29,8 @@ import { handAsk, handClear, handEnd, handHook, handLine, handNote, handOf, hand
 import { boardRich, boardScenes, paintBoard, paintBoardEnd, paintBoardWords, BOARD_SCENES, type BoardScene } from './reel-board';
 import { inkOn, paletteOf } from './design-recipe';
 import { craftClear } from './reel-craft';
-import { PACE, paintTopic, topicCut, topicGrade, type ReelTpl, type TopicStory } from './reel-topic';
+import { PACE, paintTopic, seamOf, topicCut, topicGrade, writesLines, type ReelTpl, type TopicStory } from './reel-topic';
+import { chapterSources, chaptersLong, chaptersOf, type Chapters, type ReelLength } from './reel-chapter';
 
 type Ctx = CanvasRenderingContext2D;
 
@@ -79,7 +80,7 @@ export interface ReelPlan { format: ReelFormat; shots: ReelShot[]; body: number;
   /** rt701: which MAKE of its trade's dress this reel wears (0–2): the same materials put together another way, so a reel designed again does not come back with the same hook and invitation */
   make: number;
   /** rt762: this reel is one of the templates made for a subject or a day (reel-topic.ts): it draws its own words and its own ending, and says itself which moments are worth a sound */
-  tpl?: ReelTpl; beats?: { at: number; mode: string; flash?: boolean }[] }
+  tpl?: ReelTpl; beats?: { at: number; mode: string; flash?: boolean }[]; /** rt770: the looks at the work opened between its body and its ending */ chap?: Chapters | null }
 
 export const END_CARD = 2.4;
 
@@ -165,10 +166,17 @@ export function reelPlan(format: ReelFormat, n: number, seed = 0, story = false,
  * rt762: the plan of a template reel. Its stretches are shots (so each clip is played from its own best moments); it has
  * no end card, the template's last beat is its ending. Pure.
  */
-export function topicPlan(tpl: ReelTpl, n: number, lines = 0): ReelPlan {
-  const c = topicCut(tpl, n, lines); const takes = new Map<number, number>();
-  const shots: ReelShot[] = c.shots.map((s) => { const take = takes.get(s.src) ?? 0; for (const u of s.srcs) takes.set(u, (takes.get(u) ?? 0) + 1); return { src: s.src, srcs: s.srcs, at: s.at, len: s.len, mode: 'topic', zoom: [1, 1], focus: [0.5, 0.5], tilt: 0, rate: 1, take, ...(s.hero ? { hero: true } : {}) }; });
-  return { format: 'board', shots, body: c.total, end: 0, total: c.total, hookUntil: Math.min(c.total, 2 * PACE), payoffFrom: c.ask, alt: 0, make: 0, tpl, beats: c.beats.map((b, i) => ({ at: b.at, mode: `b${i}`, ...(b.flash ? { flash: true } : {}) })) };
+export function topicPlan(tpl: ReelTpl, n: number, lines = 0, /** rt770: how long it is to run, the clips' lengths (photos: none), the video's seed */ o: { len?: ReelLength; durs?: readonly number[] | null; seed?: number } = {}): ReelPlan {
+  const c = topicCut(tpl, n, lines); const takes = new Map<number, number>(); const m = Math.max(1, Math.min(5, Math.floor(n) || 1)); const want = o.len ?? 'short'; const at = seamOf(tpl, lines);
+  // (a before/after shows its "before" once: the chapters are looks at the finished work)
+  const srcs = chapterSources(want, c.total, Array.from({ length: m }, (_, i) => c.shots.filter((s) => s.srcs.includes(i)).length), o.durs ?? null, tpl === 'before' ? [0] : []);
+  const chap = chaptersOf(srcs, want, at, writesLines(tpl, lines) ? 0 : lines, o.seed ?? 0, c.total); const long = chaptersLong(chap); const r2 = (v: number) => Math.round(v * 100) / 100;
+  const cut = !chap ? c.shots : c.shots.flatMap((s) => { const to = r2(s.at + s.len); if (to <= at + 0.02) return [s]; if (s.at >= at - 0.02) return [{ ...s, at: r2(s.at + long) }]; return [{ ...s, len: r2(at - s.at) }, { ...s, at: r2(at + long), len: r2(to - at), hero: false }]; });
+  if (chap) { let t = at; const list = chap.list.map((h) => { const s = { src: h.src, srcs: [h.src], at: r2(t), len: h.len, hero: false }; t += h.len; return s; }); cut.push(...list); cut.sort((a, b) => a.at - b.at); }
+  const late = (t: number) => (chap && t >= at ? r2(t + long) : t); const beats = [...c.beats.map((b) => ({ ...b, at: late(b.at) })), ...(chap ? cut.filter((s) => s.at >= at - 0.01 && s.at < at + long - 0.01).map((s) => ({ at: s.at, flash: false })) : [])].sort((a, b) => a.at - b.at);
+  const total = r2(c.total + long);
+  const shots: ReelShot[] = cut.map((s) => { const take = takes.get(s.src) ?? 0; for (const u of s.srcs) takes.set(u, (takes.get(u) ?? 0) + 1); return { src: s.src, srcs: s.srcs, at: s.at, len: s.len, mode: 'topic', zoom: [1, 1], focus: [0.5, 0.5], tilt: 0, rate: 1, take, ...(s.hero ? { hero: true } : {}) }; });
+  return { format: 'board', shots, body: total, end: 0, total, hookUntil: Math.min(c.total, 2 * PACE), payoffFrom: late(c.ask), alt: 0, make: 0, tpl, chap, beats: beats.map((b, i) => ({ at: b.at, mode: `b${i}`, ...(b.flash ? { flash: true } : {}) })) };
 }
 
 /**
@@ -391,7 +399,7 @@ export function aimAt(zoom: number, focus: [number, number], at: readonly [numbe
 export function paintShot(ctx: Ctx, W: number, H: number, plan: ReelPlan, i: number, t: number, srcs: (Pic | undefined)[], pal: Pal, prev?: CanvasImageSource | null, dress?: unknown, foci?: readonly (readonly [number, number] | null | undefined)[], /** rt743 */ by?: { headline?: string; sub?: string; salon?: string; trade?: unknown; occasion?: unknown; lang?: string; story?: TopicStory | null } | null, /** rt767 */ boxes?: readonly (readonly [number, number, number, number] | null | undefined)[]) {
   const s = plan.shots[i]; const k = W / 1080; const p = Math.min(1, t / s.len); const T = s.at + t;
   // rt762: a template reel draws everything here — the sources, its words and its ending
-  if (plan.tpl) { paintTopic(ctx, W, plan.tpl, T, srcs, { headline: by?.headline ?? '', sub: by?.sub ?? '', salon: by?.salon ?? '', lang: by?.lang, occasion: str(by?.occasion), trade: str(by?.trade), story: by?.story }, pal, foci, boxes); return; }
+  if (plan.tpl) { paintTopic(ctx, W, plan.tpl, T, srcs, { headline: by?.headline ?? '', sub: by?.sub ?? '', salon: by?.salon ?? '', lang: by?.lang, occasion: str(by?.occasion), trade: str(by?.trade), story: by?.story }, pal, foci, boxes, plan.chap); return; }
   // rt696: a board shot is a sheet of paper with the sources laid on it as cards
   if (s.mode === 'board' && s.scene) { paintBoard(ctx, W, H, { scene: s.scene, srcs: s.srcs ?? [s.src], len: s.len, paper: s.paper ?? 0, lean: s.lean ?? 1, stay: i === plan.shots.length - 1, opens: i === 0 }, t, srcs, pal, dress, foci, by); return; }
   // rt622: the move eases out of the cut and into the next one — a hand on the lens, not a motor

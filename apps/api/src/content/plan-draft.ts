@@ -104,7 +104,7 @@ export const isFresh = (a: Pick<BinItem, 'createdAt'>, now: Date = new Date()) =
 
 export function pickBin(items: BinItem[], e: Pick<PlanEntry, 'pillar' | 'topic' | 'detail' | 'format'> & { day?: string }, taken: Set<string>, defs?: readonly FolderDef[],
   /** rt648: `again` = addresses of files that already went out in a post long enough ago to be used once more (see REUSE_AFTER_DAYS) */
-  o: { /** rt738: the shop's country, for which holidays are kept there */ market?: string | null; now?: Date; again?: ReadonlySet<string>; /** rt649: what the shop's posts of the last weeks showed, in the library's own words */ recent?: readonly string[]; /** rt720: how many photos the post is to show (picture-count.ts); not given → as before */ photos?: number } = {}): BinItem[] {
+  o: { /** rt738: the shop's country, for which holidays are kept there */ market?: string | null; now?: Date; again?: ReadonlySet<string>; /** rt649: what the shop's posts of the last weeks showed, in the library's own words */ recent?: readonly string[]; /** rt720: how many photos the post is to show (picture-count.ts); not given → as before */ photos?: number; /** rt770: the most files a reel may take (reel-length.ts); not given → three */ reel?: { clips: number; photos: number } } = {}): BinItem[] {
   const now = o.now ?? new Date();
   // rt648 — OLD AND NEW. A file never posted always comes before one that was (a stand-in folder's unused picture
   // before the day's own folder's posted one: the feed must not show the same nails twice while anything else is
@@ -153,13 +153,15 @@ export function pickBin(items: BinItem[], e: Pick<PlanEntry, 'pillar' | 'topic' 
   if (video) {
     // a clip from the day's folder (or its stand-in); else photos from there, which the designer turns into a reel; else any clip
     const clips = pool(true); const good = clips.find((c) => tier(c) < 2);
-    const stills = pool(false).slice(0, 3);
+    const most = o.reel ?? { clips: 3, photos: 3 }; const firstStill = pool(false)[0];
+    // (more than three only while they are of the same folder's rank and kind as the first: a longer reel stays about one thing)
+    const stills = pool(false).filter((p, i) => i < 3 || (tier(p) === tier(firstStill) && p.category === firstStill.category && !again(p))).slice(0, most.photos);
     // rt643: THE FOLDER COMES BEFORE THE KIND OF FILE. Photos from the day's own folder make a truer reel than a clip
     // borrowed from the stand-in folder (the clip is of something else).
     if (good && stills.length && tier(stills[0]) < tier(good)) return stills;
     // rt633: a reel is cut from up to THREE clips of the same subject, not one — one clip cut four ways is the same scene
     // four times, and reads as an amateur's edit (a real post, 27/12/2026, used 1 of the 5 clips waiting in its folder)
-    if (good) return [good, ...clips.filter((c) => c !== good && tier(c) < 2 && c.category === good.category)].slice(0, 3);
+    if (good) return [good, ...clips.filter((c) => c !== good && tier(c) < 2 && c.category === good.category)].slice(0, most.clips);
     if (stills.length && tier(stills[0]) < 2) return stills;
     return clips[0] ? [clips[0]] : stills;
   }
@@ -252,7 +254,7 @@ export function designKindFor(format: string, picked: Pick<BinItem, 'id' | 'medi
   const clips = picked.filter((a) => a.mediaType === 'video');
   const photos = picked.filter((a) => a.mediaType !== 'video');
   const video = /video|reel|clip/i.test(format);
-  if (clips.length) return { kind: 'video', assetIds: clips.slice(0, 3).map((a) => a.id) };
+  if (clips.length) return { kind: 'video', assetIds: clips.slice(0, 4).map((a) => a.id) };
   // rt710: a video day with one photo is still a video — one source is cut four ways, as one clip is
   if (video && photos.length >= 1) return { kind: 'slideshow', assetIds: photos.slice(0, 5).map((a) => a.id) };
   return { kind: photos.length > 1 ? 'carousel' : 'photo', assetIds: photos.map((a) => a.id) };

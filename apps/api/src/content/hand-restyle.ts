@@ -55,8 +55,8 @@ export const REELS_SHOP_DAY = 2;
 export function mayRestyleReel(p: unknown, now: Date): boolean {
   const r = (p && typeof p === 'object' ? p : {}) as Parameters<typeof stillWaiting>[0] & { designSpec?: unknown; media?: unknown };
   const s = (r.designSpec && typeof r.designSpec === 'object' ? r.designSpec : {}) as Record<string, unknown>;
-  // rt767: `tv` 3 = filmed since the glass and the cards follow the product through the clip; a `redo` without `hand` is a person's
-  if (!stillWaiting(r, now) || s.kind !== 'reel' || !s.cut || s.cut === 'spoken' || s.tv === 3 || (s.redo && !s.hand) || s.promo || s.fixes || Number.isInteger(s.pin) || s.pickedBy === 'team') return false;
+  // rt770: `tv` 4 = filmed since a reel runs as long as its subject needs (rt767: 3, since the cards follow the product); a `redo` without `hand` is a person's
+  if (!stillWaiting(r, now) || s.kind !== 'reel' || !s.cut || s.cut === 'spoken' || s.tv === 4 || (s.redo && !s.hand) || s.promo || s.fixes || Number.isInteger(s.pin) || s.pickedBy === 'team') return false;
   const m = (Array.isArray(r.media) ? r.media : []) as { kind?: unknown; url?: unknown }[]; return m.length === 1 && m[0]?.kind === 'video' && !!m[0].url;
 }
 

@@ -93,7 +93,7 @@ describe('rt745 the reels are filmed again too, and a post given up on gets one 
 
   it('a reel the machine filmed before there were templates, untouched since, is queued; the old one stays on the post', async () => {
     const w = world([reel()], [filmed('p1')]); expect(await w.svc.restyleReels(NOW)).toBe(1); const p = w.posts[0];
-    expect(p.designState).toBe('todo'); expect((p.media as R[])[0].url).toBe('https://cdn/reel.mp4'); expect(p.designSpec).toMatchObject({ kind: 'reel', hand: 3, tv: 3, was: 'https://cdn/reel.mp4' }); expect(typeof (p.designSpec as R).tpl).toBe('string');
+    expect(p.designState).toBe('todo'); expect((p.media as R[])[0].url).toBe('https://cdn/reel.mp4'); expect(p.designSpec).toMatchObject({ kind: 'reel', hand: 3, tv: 4, was: 'https://cdn/reel.mp4' }); expect(typeof (p.designSpec as R).tpl).toBe('string');
     expect(w.log.mock.calls[0][0]).toMatchObject({ tenantId: 'A', action: RESTYLE_REEL_ACTION, resourceId: 'p1' });
   });
   it.each<[string, R, R[]]>([
@@ -102,8 +102,8 @@ describe('rt745 the reels are filmed again too, and a post given up on gets one 
   ])('not when %s', async (_n, x, logs) => { const w = world([reel(x)], logs); expect(await w.svc.restyleReels(NOW)).toBe(0); expect(w.writes).toHaveLength(0); });
   it('not a raw clip, not one a person asked for again', () => { expect(mayRestyleReel(reel(), NOW)).toBe(true); expect(mayRestyleReel(reel({}, { cut: undefined }), NOW)).toBe(false); expect(mayRestyleReel(reel({}, { redo: 2 }), NOW)).toBe(false); });
   it('rt767: once more for the product — whatever template it wears; never one filmed since, nor one a person asked for after', () => {
-    for (const q of [{}, { hand: 1, redo: 1 }, { tv: 1, tpl: 'tear' }, { tv: 2, tpl: 'loupe', hand: 3, redo: 3 }]) expect(mayRestyleReel(reel({}, q), NOW)).toBe(true);
-    for (const q of [{ tv: 3 }, { tv: 3, hand: 3, redo: 1 }, { redo: 1 }, { tv: 2, redo: 2 }, { cut: 'spoken' }, { pickedBy: 'team' }]) expect(mayRestyleReel(reel({}, q), NOW)).toBe(false);
+    for (const q of [{}, { hand: 1, redo: 1 }, { tv: 1, tpl: 'tear' }, { tv: 2, tpl: 'loupe', hand: 3, redo: 3 }, { tv: 3, tpl: 'tear' }]) expect(mayRestyleReel(reel({}, q), NOW)).toBe(true);
+    for (const q of [{ tv: 4 }, { tv: 4, hand: 3, redo: 1 }, { redo: 1 }, { tv: 2, redo: 2 }, { cut: 'spoken' }, { pickedBy: 'team' }]) expect(mayRestyleReel(reel({}, q), NOW)).toBe(false);
   });
   it('two at a time, with a limit for the day', async () => {
     const posts = ['1', '2', '3'].map((i) => reel({ id: i, tenantId: i === '3' ? 'B' : 'A' }, { assetIds: [i === '3' ? 'B-1' : 'A-1'] })); const logs = posts.map((p) => filmed(String(p.id), String(p.tenantId)));

@@ -10,6 +10,7 @@
  * Once each. The words, the photos and the day stay; the old picture stays on the post until the new one is drawn.
  */
 import { isHand } from './design-topics';
+import { woreMark } from './reel-topics';
 
 export const RESTYLE_A_PASS = 3;
 /** the whole platform, a day: each costs three drawings and one look by the picking model */
@@ -49,12 +50,21 @@ export const REELS_SHOP_DAY = 2;
 
 /** May this waiting reel be filmed again? The same rules as a photo post; who touched it last is asked of the audit log.
  * rt762: a reel designed before there were templates for its subject or day (`tv`) is filmed once more, also one the machine
- * already went back to for the hand-made pieces (hand 1, its one redo being the machine's own). Pure. */
-export function mayRestyleReel(p: unknown, now: Date): boolean {
+ * already went back to for the hand-made pieces (hand 1, its one redo being the machine's own).
+ * rt763: and one made with the first twenty-six when it wears the very template of an earlier waiting reel of its shop (`twin`):
+ * the library has others now. One made since (`tv` 2) is left alone. Pure. */
+export function mayRestyleReel(p: unknown, now: Date, twin = false): boolean {
   const r = (p && typeof p === 'object' ? p : {}) as Parameters<typeof stillWaiting>[0] & { designSpec?: unknown; media?: unknown };
   const s = (r.designSpec && typeof r.designSpec === 'object' ? r.designSpec : {}) as Record<string, unknown>;
-  if (!stillWaiting(r, now) || s.kind !== 'reel' || !s.cut || s.cut === 'spoken' || s.tv || !(Number(s.hand ?? 0) === Number(s.redo ?? 0) && Number(s.hand ?? 0) <= 1) || s.promo || s.fixes || Number.isInteger(s.pin) || s.pickedBy === 'team') return false;
+  if (!stillWaiting(r, now) || s.kind !== 'reel' || !s.cut || s.cut === 'spoken' || (s.tv && !(twin && s.tv === 1)) || !((Number(s.hand ?? 0) === Number(s.redo ?? 0) && Number(s.hand ?? 0) <= 1) || (Number(s.hand) === 2 && Number(s.redo ?? 0) <= 2)) || s.promo || s.fixes || Number.isInteger(s.pin) || s.pickedBy === 'team') return false;
   const m = (Array.isArray(r.media) ? r.media : []) as { kind?: unknown; url?: unknown }[]; return m.length === 1 && m[0]?.kind === 'video' && !!m[0].url;
+}
+
+/** rt763: waiting reels in a template that an earlier one of the same shop wears (rows by date). The first keeps it. Pure. */
+export function twinReels(rows: readonly { id?: unknown; tenantId?: unknown; designSpec?: unknown }[]): Set<string> {
+  const seen = new Set<string>(); const twins = new Set<string>();
+  for (const r of rows) { const m = woreMark(r.designSpec); if (!m?.startsWith('tpl:')) continue; const k = `${String(r.tenantId)}|${m}`; if (seen.has(k)) twins.add(String(r.id)); else seen.add(k); }
+  return twins;
 }
 
 export const RETRY_A_PASS = 10;

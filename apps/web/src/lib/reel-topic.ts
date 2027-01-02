@@ -12,6 +12,8 @@
  * own words are drawn: headline, lines, invitation, shop — plus the day's greeting. Words stand on paper, not on the work.
  */
 import type { Pic } from './design-compose';
+import { BEAT, CRAFT_TIME, CRAFT_TPLS, craftLines, isCraft, paintCraft, type CraftTpl } from './reel-craft';
+import { Ht, W, ph, topicGrade, type Env, type View } from './reel-frame';
 import { FACE, greetingLine, type Face } from './design-recipe';
 import { cutEdge, drawBurst, drawPaper, drawRays, drawWindow, lay, poly, printArt, tornEdge } from './design-hand';
 import { sealWords } from './design-occasion';
@@ -21,8 +23,11 @@ type Ctx = CanvasRenderingContext2D;
 type Tones = [string, string, string];
 
 export const REEL_TPLS = ['tear', 'before', 'steps', 'choose', 'loupe', 'palette', 'list', 'magazine', 'notebook', 'film', 'letter', 'postcards', 'coupon', 'date', 'bigtype',
-  'noel', 'newyear', 'tet', 'valentine', 'flowers', 'easter', 'halloween', 'thanks', 'moon', 'friday', 'father'] as const;
-export type ReelTpl = (typeof REEL_TPLS)[number];
+  'noel', 'newyear', 'tet', 'valentine', 'flowers', 'easter', 'halloween', 'thanks', 'moon', 'friday', 'father',
+  // rt763: made at the cutting table (reel-craft), beside these, not in their place
+  ...CRAFT_TPLS] as const;
+export type ReelTpl = (typeof REEL_TPLS)[number]; type DrawnHere = Exclude<ReelTpl, CraftTpl>;
+export { topicGrade };
 export function isReelTpl(v: unknown): v is ReelTpl { return (REEL_TPLS as readonly string[]).includes(String(v)); }
 
 export interface TopicStory { kind: string; lines: string[] }
@@ -35,7 +40,7 @@ export const PACE = 1.25; export const HOLD = 1.6;
 export function topicWords(tpl: ReelTpl, w: TopicWords): { headline: string; title: string; lines: string[]; num: boolean; quoted: boolean; ba: [string, string] } {
   const s = w.story; const all = (s?.lines ?? []).filter((l) => typeof l === 'string' && l.trim()); const ask = s?.kind === 'ask' && all.length >= 2;
   const ba: [string, string] = s?.kind === 'ba' && all.length >= 2 ? [all[0], all[1]] : w.lang === 'vi' ? ['Trước', 'Sau'] : w.lang === 'fr' ? ['Avant', 'Après'] : ['Before', 'After'];
-  const headline = tpl === 'choose' && ask ? all[0] : w.headline; const lines = (ask ? all.slice(1) : s?.kind === 'ba' ? [] : all).slice(0, 4);
+  const headline = (tpl === 'choose' || tpl === 'ransom') && ask ? all[0] : w.headline; const lines = (ask ? all.slice(1) : s?.kind === 'ba' ? [] : all).slice(0, 4);
   return { headline, title: ask ? all[0] : w.headline, lines, num: !ask, quoted: /[“”"«»]/.test(headline), ba };
 }
 
@@ -47,7 +52,7 @@ const two = (n: number) => (n > 1 ? 1 : 0); const upTo = (n: number, m: number) 
 const cuts = (...at: number[]): Beat[] => at.map((a) => ({ at: a, kind: 'cut' })); const reveal = (at: number): Beat => ({ at, kind: 'reveal' });
 const day = (d: number, fin: number, ask: number, beats: Beat[], from = 0): Film => ({ d: () => d, segs: (n) => [...(from ? [{ to: from, src: [0] }, { to: fin, src: [two(n)] }] : [{ to: fin, src: [0], hero: true }]), { to: d, src: [two(n)], ...(from ? { hero: true } : {}) }], beats: () => beats, ask: () => ask });
 const stepEnd = (n: number) => 0.55 + n * 0.95 + 0.9; const listEnd = (n: number) => 0.9 + n * 0.9; const PAGE = 1.75;
-const FILM: Record<ReelTpl, Film> = {
+const FILM: Record<DrawnHere, Film> = {
   tear: { d: () => 5.6, segs: (n) => [{ to: 3.7, src: [0], hero: true }, { to: 5.6, src: [two(n)] }], beats: () => [...cuts(1.35), reveal(1.9), ...cuts(3.7)], ask: () => 3.9 },
   before: { d: () => 5.8, segs: () => [{ to: 5.8, src: [1, 0], hero: true }], beats: () => [...cuts(1.1), reveal(3.2), ...cuts(3.7)], ask: () => 4.3 },
   steps: { d: (n) => stepEnd(n) + 2.1, segs: (n, l) => [{ to: stepEnd(l) + 2.1, src: [...new Set(upTo(99, l).map((i) => i % n))], hero: true }], beats: (l) => [...cuts(...upTo(99, l).map((i) => 0.55 + i * 0.95)), reveal(stepEnd(l))], ask: (n) => stepEnd(n) + 0.75 },
@@ -69,12 +74,15 @@ const FILM: Record<ReelTpl, Film> = {
   friday: day(5.4, 2.6, 3.5, [...cuts(0.38, 1.1), reveal(2.6)]), father: day(5.8, 3.2, 3.75, [...cuts(1.2), reveal(1.9)]),
 };
 /** How many lines a template shows (a template without lines counts none). Pure. */
-const shown = (tpl: ReelTpl, lines: number) => (tpl === 'steps' || tpl === 'notebook' || tpl === 'list' ? Math.max(2, Math.min(4, lines)) : 0);
+/** rt763: the cutting table counts in beats; its sources are all on the table at once */
+const craftFilm = (tpl: CraftTpl): Film => { const c = CRAFT_TIME[tpl]; return { d: (l) => c.d(l) * BEAT, segs: (n, l) => [{ to: c.d(l) * BEAT, src: upTo(n, c.most), hero: true }], beats: (l) => c.beats(l).map((b, i) => ({ at: b * BEAT, kind: i === c.flash ? 'reveal' : 'cut' })), ask: (l) => c.ask(l) * BEAT }; };
+const filmOf = (tpl: ReelTpl): Film => (isCraft(tpl) ? craftFilm(tpl) : FILM[tpl]);
+const shown = (tpl: ReelTpl, lines: number) => (isCraft(tpl) ? craftLines(tpl, lines) : tpl === 'steps' || tpl === 'notebook' || tpl === 'list' ? Math.max(2, Math.min(4, lines)) : 0);
 
 export interface TopicCut { shots: { src: number; srcs: number[]; at: number; len: number; hero: boolean }[]; beats: { at: number; flash: boolean }[]; total: number; ask: number }
 /** The film laid out on the clock: its stretches one after another, the moments worth a sound, when the invitation comes. Pure. */
 export function topicCut(tpl: ReelTpl, sources: number, lines = 0): TopicCut {
-  const f = FILM[tpl]; const n = Math.max(1, Math.min(5, Math.floor(sources) || 1)); const l = shown(tpl, lines); const r = (v: number) => Math.round(v * 100) / 100;
+  const f = filmOf(tpl); const n = Math.max(1, Math.min(5, Math.floor(sources) || 1)); const l = shown(tpl, lines); const r = (v: number) => Math.round(v * 100) / 100;
   const segs = f.segs(n, l); const total = r(f.d(l) * PACE + HOLD); let at = 0;
   const shots = segs.map((s, i) => { const to = i === segs.length - 1 ? total : r(s.to * PACE); const srcs = [...new Set(s.src.map((u) => u % n))]; const shot = { src: srcs[0], srcs, at, len: r(to - at), hero: !!s.hero }; at = to; return shot; });
   return { shots, total, ask: r(f.ask(l) * PACE), beats: [{ at: 0, flash: false }, ...f.beats(l).map((b) => ({ at: r(b.at * PACE), flash: b.kind === 'reveal' }))] };
@@ -82,7 +90,7 @@ export function topicCut(tpl: ReelTpl, sources: number, lines = 0): TopicCut {
 
 // ------------------------------------------------------------------ the materials
 
-const W = 1080; const Ht = 1920; const CREAM = '#FFFDF7'; const LIGHT = '#FFF6E6';
+const CREAM = '#FFFDF7'; const LIGHT = '#FFF6E6';
 const io = (q: number) => { const v = cl(q); return v < 0.5 ? 4 * v * v * v : 1 - (-2 * v + 2) ** 3 / 2; };
 const mix = (a: number, b: number, k: number) => a + (b - a) * k;
 const fat = (h: Hand): Face => (h.h === 'fine' || h.h === 'fineItalic' ? 'grand' : h.h);
@@ -90,21 +98,6 @@ const rnd = (n: number) => { const v = Math.sin(n * 127.1 + 311.7) * 43758.5453;
 const left = (c: HTMLCanvasElement, x: number) => x + c.width / 2;
 const of = (c: HTMLCanvasElement): Ctx => c.getContext('2d')!;
 
-interface View { z?: number; fx?: number; fy?: number; /** how far down the box the work should sit: a little above the middle where the invitation lies under it */ ay?: number }
-interface Env { hand: Hand; pics: (Pic | undefined)[]; foci?: readonly (readonly [number, number] | null | undefined)[]; w: ReturnType<typeof topicWords> & { sub: string; salon: string; day: string; lang?: string } }
-
-/** The grade a rendered reel gives its footage (reel-format turns it on for a render). */
-let grade = '';
-export function topicGrade(filter: string) { grade = filter; }
-
-/** a source filling a box, framed on the work in it */
-function ph(x: Ctx, e: Env, i: number, bx: number, by: number, bw: number, bh: number, o: View = {}) {
-  const n = e.pics.length; const k = n ? ((i % n) + n) % n : 0; const p = e.pics[k]; x.save(); x.beginPath(); x.rect(bx, by, bw, bh); x.clip();
-  if (!p || !p.w || !p.h) { x.fillStyle = '#111'; x.fillRect(bx, by, bw, bh); x.restore(); return; }
-  const at = e.foci?.[k]; const s = Math.max(bw / p.w, bh / p.h) * (o.z ?? 1); const dw = p.w * s; const dh = p.h * s; const fx = o.fx ?? at?.[0] ?? 0.5; const fy = o.fy ?? at?.[1] ?? 0.52;
-  const ox = Math.min(0, Math.max(bw - dw, bw / 2 - dw * fx)); const oy = Math.min(0, Math.max(bh - dh, bh * (o.ay ?? 0.5) - dh * fy));
-  const had = x.filter; if (grade) x.filter = had && had !== 'none' ? `${had} ${grade}` : grade; x.drawImage(p.el, bx + ox, by + oy, dw, dh); if (grade) x.filter = had || 'none'; x.restore();
-}
 const full = (x: Ctx, e: Env, i: number, t: number, o: View = {}) => ph(x, e, i, 0, 0, W, Ht, { z: 1.04 + Math.max(0, t) * 0.022, ay: 0.44, ...o });
 /** a whole sheet of paper */
 const ground = (e: Env, c: string, tex: 'fibre' | 'crumple' = 'fibre', extra?: (q: Ctx) => void, key = '') => piece(`gr|${c}|${tex}|${key}|${e.hand.seed}`, W, Ht, (x) => { x.fillStyle = c; x.fillRect(0, 0, W, Ht); extra?.(x); drawPaper(x, 'fold', 0, 0, W, Ht, 1, e.hand.seed, '#000', 0.7); drawPaper(x, tex, 0, 0, W, Ht, 1, e.hand.seed, '#000', 1); });
@@ -199,7 +192,7 @@ function finish(x: Ctx, e: Env, i: number, q: number, way: number, gr?: string) 
 // ------------------------------------------------------------------ the films
 
 type Draw = (x: Ctx, t: number, e: Env) => void;
-const DRAW: Record<ReelTpl, Draw> = {
+const DRAW: Record<DrawnHere, Draw> = {
   /** the shop's sheet torn in two, the work behind it */
   tear(x, t, e) {
     const h = e.hand; const more = e.pics.length > 1; if (t < 3.7) full(x, e, 0, 0, { z: 1.22 + Math.max(0, t - 1.3) * 0.022 - out3(pr(t, 1.3, 1.6)) * 0.16 }); else full(x, e, more ? 1 : 0, 0, { z: (more ? 1.16 : 1.5) + (t - 3.7) * 0.022 });
@@ -448,7 +441,7 @@ export function beatWords(text: string): string[] {
  * before). `pics` are the sources as they stand at this moment; `foci` where the work is in each.
  */
 export function paintTopic(ctx: Ctx, w: number, tpl: ReelTpl, T: number, pics: (Pic | undefined)[], words: TopicWords, pal: Record<string, string>, foci?: Env['foci']): boolean {
-  const hand = handOf(words, pal); if (!hand) return false; const [a, b] = tpl === 'father' ? sealWords('fathers', words.headline, words.lang) : ['', ''];
-  const e: Env = { hand, pics, foci, w: { ...topicWords(tpl, words), sub: words.sub, salon: words.salon, lang: words.lang, day: a ? greetingLine('fathers', a, b) : '' } };
-  ctx.save(); ctx.scale(w / W, w / W); ctx.textBaseline = 'alphabetic'; ctx.textAlign = 'left'; DRAW[tpl](ctx, T / PACE, e); ctx.restore(); return true;
+  const hand = handOf(words, pal); if (!hand) return false; const [a, b] = tpl === 'father' || tpl === 'boxfather' ? sealWords('fathers', words.headline, words.lang) : ['', ''];
+  const e: Env = { hand, pics, foci, trade: words.trade, occasion: words.occasion, w: { ...topicWords(tpl, words), sub: words.sub, salon: words.salon, lang: words.lang, day: a ? greetingLine('fathers', a, b) : '' } };
+  ctx.save(); ctx.scale(w / W, w / W); ctx.textBaseline = 'alphabetic'; ctx.textAlign = 'left'; if (isCraft(tpl)) paintCraft(ctx, tpl, T / PACE, T, e); else DRAW[tpl](ctx, T / PACE, e); ctx.restore(); return true;
 }

@@ -1,5 +1,5 @@
 /** rt743 — the hand-made sheets reach every photo post, and the waiting drafts nobody has touched are drawn again in them. */
-import { REELS_A_DAY, REELS_A_PASS, RESTYLE_REEL_ACTION, mayRestyleReel, mayRetry, RESTYLE_ACTION, RESTYLE_A_DAY, RESTYLE_A_PASS, RESTYLE_SHOP_DAY, mayRestyle } from './hand-restyle';
+import { REELS_A_DAY, REELS_A_PASS, RESTYLE_REEL_ACTION, mayRestyleReel, mayRetry, twinReels, RESTYLE_ACTION, RESTYLE_A_DAY, RESTYLE_A_PASS, RESTYLE_SHOP_DAY, mayRestyle } from './hand-restyle';
 import { ANY, handLooks, isHand, topicRefs, TOPIC_TRADES } from './design-topics';
 import { recipesFor, suitsCount } from './design-recipes';
 import { PlanDraftService } from './plan-draft.service';
@@ -93,7 +93,7 @@ describe('rt745 the reels are filmed again too, and a post given up on gets one 
 
   it('a reel the machine filmed before there were templates, untouched since, is queued; the old one stays on the post', async () => {
     const w = world([reel()], [filmed('p1')]); expect(await w.svc.restyleReels(NOW)).toBe(1); const p = w.posts[0];
-    expect(p.designState).toBe('todo'); expect((p.media as R[])[0].url).toBe('https://cdn/reel.mp4'); expect(p.designSpec).toMatchObject({ kind: 'reel', hand: 2, tv: 1, was: 'https://cdn/reel.mp4' }); expect(typeof (p.designSpec as R).tpl).toBe('string');
+    expect(p.designState).toBe('todo'); expect((p.media as R[])[0].url).toBe('https://cdn/reel.mp4'); expect(p.designSpec).toMatchObject({ kind: 'reel', hand: 3, tv: 2, was: 'https://cdn/reel.mp4' }); expect(typeof (p.designSpec as R).tpl).toBe('string');
     expect(w.log.mock.calls[0][0]).toMatchObject({ tenantId: 'A', action: RESTYLE_REEL_ACTION, resourceId: 'p1' });
   });
   it.each<[string, R, R[]]>([
@@ -103,6 +103,11 @@ describe('rt745 the reels are filmed again too, and a post given up on gets one 
   it('not a raw clip, not one a person asked for again', () => { expect(mayRestyleReel(reel(), NOW)).toBe(true); expect(mayRestyleReel(reel({}, { cut: undefined }), NOW)).toBe(false); expect(mayRestyleReel(reel({}, { redo: 2 }), NOW)).toBe(false); });
   it('rt762: once for the templates — also a reel the machine already went back to for the hand-made pieces; never one made since, nor one a person asked for after', () => {
     expect(mayRestyleReel(reel({}, { hand: 1, redo: 1 }), NOW)).toBe(true); expect(mayRestyleReel(reel({}, { tv: 1 }), NOW)).toBe(false); expect(mayRestyleReel(reel({}, { tv: 1, tpl: 'tear', hand: 2, redo: 1 }), NOW)).toBe(false); expect(mayRestyleReel(reel({}, { redo: 1 }), NOW)).toBe(false); expect(mayRestyleReel(reel({}, { cut: 'spoken' }), NOW)).toBe(false);
+  });
+  it('rt763: one in a template that an earlier waiting reel of the same shop wears is drawn in another; the first keeps its own, another shop\'s does not count', async () => {
+    const t = (id: string, tenantId: string, d: number) => reel({ id, tenantId, scheduledAt: new Date(NOW.getTime() + d * 86_400_000) }, { assetIds: [`${tenantId}-1`], tv: 1, tpl: 'tear', cut: 'tpl:tear' }); const posts = [t('1', 'A', 4), t('2', 'B', 5), t('3', 'A', 6)];
+    expect([...twinReels(posts)]).toEqual(['3']); expect(mayRestyleReel(posts[2], NOW, true)).toBe(true); expect(mayRestyleReel({ ...posts[2], designSpec: { ...(posts[2].designSpec as R), tv: 2 } }, NOW, true)).toBe(false);
+    const w = world(posts, posts.map((p) => filmed(String(p.id), String(p.tenantId)))); expect(await w.svc.restyleReels(NOW)).toBe(1); expect(w.posts.map((p) => p.designState)).toEqual(['done', 'done', 'todo']); const s = w.posts[2].designSpec as R; expect(s.tpl).not.toBe('tear'); expect(s.hand).toBe(3); expect(mayRestyleReel({ ...w.posts[2], designState: 'done', designSpec: { ...s, cut: `tpl:${String(s.tpl)}` } }, NOW, true)).toBe(false);
   });
   it('two at a time, with a limit for the day', async () => {
     const posts = ['1', '2', '3'].map((i) => reel({ id: i, tenantId: i === '3' ? 'B' : 'A' }, { assetIds: [i === '3' ? 'B-1' : 'A-1'] })); const logs = posts.map((p) => filmed(String(p.id), String(p.tenantId)));

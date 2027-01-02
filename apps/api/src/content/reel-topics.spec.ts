@@ -2,7 +2,7 @@
 import { UserRole } from '@prisma/client';
 import { NotFoundException, ForbiddenException } from '@nestjs/common';
 import { PlanDraftService } from './plan-draft.service';
-import { VIDEO_TEMPLATES, isChoice, triedNow, videoChoices, videoTemplate, videoTemplateFor, whyNot, woreMark } from './reel-topics';
+import { VIDEO_TEMPLATES, isChoice, triedNow, videoChoices, videoTemplate, videoTemplateFor, whyNot, woreMark, wornMarks } from './reel-topics';
 import { reelCutNote } from './reel-formats';
 import { wornLately } from './shop-signature';
 import { REEL_TPLS } from '../../../web/src/lib/reel-topic';
@@ -16,25 +16,29 @@ const ask = (q: string) => ({ kind: 'ask' as const, lines: [q, 'It depends', 'We
 const pick = (o: Partial<Parameters<typeof videoTemplateFor>[0]> = {}) => videoTemplateFor({ trade: 'NAIL', sources: 3, headline: 'Soft nude set', story: null, shopId: 'shop-a', turn: 0, ...o });
 
 describe('rt762 the library', () => {
-  it('the API and the browser know the same templates, and every trade has twenty to thirty', () => {
+  it('the API and the browser know the same templates, and every trade has forty or so', () => {
     expect(VIDEO_TEMPLATES.map((t) => t.key)).toEqual([...REEL_TPLS]);
-    for (const trade of TRADES) { const n = videoChoices({ trade, sources: 4 }).length; expect(n).toBeGreaterThanOrEqual(20); expect(n).toBeLessThanOrEqual(30); }
+    for (const trade of TRADES) { const n = videoChoices({ trade, sources: 4 }).length; expect(n).toBeGreaterThanOrEqual(40); expect(n).toBeLessThanOrEqual(47); }
+    // rt763: added beside them, none of the first twenty-six taken away or renamed
+    expect(VIDEO_TEMPLATES.slice(0, 26).map((t) => t.key)).toEqual(['tear', 'before', 'steps', 'choose', 'loupe', 'palette', 'list', 'magazine', 'notebook', 'film', 'letter', 'postcards', 'coupon', 'date', 'bigtype', 'noel', 'newyear', 'tet', 'valentine', 'flowers', 'easter', 'halloween', 'thanks', 'moon', 'friday', 'father']); expect(new Set(VIDEO_TEMPLATES.map((t) => t.key)).size).toBe(47);
   });
 });
 
 describe('rt762 the right one for the post', () => {
   it('a post of a day wears that day, in every trade; a clinic gets no Black Friday', () => {
-    const want: Record<Occasion, string> = { christmas: 'noel', newyear: 'newyear', tet: 'tet', valentine: 'valentine', women: 'flowers', vnwomen: 'flowers', mothers: 'flowers', teachers: 'flowers', easter: 'easter', halloween: 'halloween', thanksgiving: 'thanks', midautumn: 'moon', blackfriday: 'friday', fathers: 'father' };
-    for (const trade of TRADES) for (const occasion of DAYS) { const got = pick({ trade, occasion, slot: 'hero' }); if (trade === 'DENTAL' && occasion === 'blackfriday') expect(got).not.toBe('friday'); else expect(got).toBe(want[occasion]); }
+    const want: Record<Occasion, string[]> = { christmas: ['noel', 'boxnoel'], newyear: ['newyear', 'boxyear'], tet: ['tet', 'boxtet'], valentine: ['valentine', 'boxlove'], women: ['flowers', 'boxflower'], vnwomen: ['flowers', 'boxflower'], mothers: ['flowers', 'boxflower'], teachers: ['flowers', 'boxflower'], easter: ['easter', 'boxeaster'], halloween: ['halloween', 'boxspook'], thanksgiving: ['thanks', 'boxthanks'], midautumn: ['moon', 'boxmoon'], blackfriday: ['friday', 'boxfriday'], fathers: ['father', 'boxfather'] };
+    for (const trade of TRADES) for (const occasion of DAYS) { const got = pick({ trade, occasion, slot: 'hero' }); if (trade === 'DENTAL' && occasion === 'blackfriday') expect(want.blackfriday).not.toContain(got); else expect(want[occasion]).toContain(got); }
+    // a shop's second reel for the same day is the other one
+    for (const occasion of DAYS) { const a = pick({ occasion, slot: 'hero' })!; expect(want[occasion].filter((k) => k !== a)).toEqual([pick({ occasion, slot: 'hero', worn: [`tpl:${a}`] })]); }
   });
   it('a day\u2019s template is never worn by an ordinary post, whatever the turn, trade or shop', () => {
     const day = new Set(VIDEO_TEMPLATES.filter((t) => t.group === 'day').map((t) => t.key)); const slots: (SlotKey | null)[] = ['brand', 'hero', 'tips', 'result', 'team', 'review', 'process', 'faq', 'offer', 'book', 'new', null];
     for (const trade of TRADES) for (const slot of slots) for (let i = 0; i < 12; i += 1) { const k = pick({ trade, slot, turn: i, shopId: `s${i}`, story: detail }); if (k) expect(day.has(k)).toBe(false); }
   });
-  it.each<[string, SlotKey, Parameters<typeof pick>[0], string]>([
-    ['a process with its steps', 'process', { story: steps }, 'steps'], ['tips', 'tips', { story: tips }, 'notebook'], ['a question with two sides', 'faq', { story: ask('Gel or powder?') }, 'choose'], ['a question with one answer', 'faq', { story: ask('How long does gel last?') }, 'notebook'],
-    ['an offer', 'offer', {}, 'coupon'], ['an invitation to book', 'book', {}, 'date'], ['what a customer said', 'review', {}, 'letter'], ['a before and after', 'result', { story: ba }, 'before'], ['a new service', 'new', { story: null }, 'bigtype'],
-  ])('%s', (_n, slot, o, want) => { expect(pick({ slot, ...o })).toBe(want); });
+  it.each<[string, SlotKey, Parameters<typeof pick>[0], string[]]>([
+    ['a process with its steps', 'process', { story: steps }, ['steps', 'stitch', 'list', 'scrapbook']], ['tips', 'tips', { story: tips }, ['notebook', 'list', 'scrapbook']], ['a question with two sides', 'faq', { story: ask('Gel or powder?') }, ['choose', 'ransom', 'notebook']], ['a question with one answer', 'faq', { story: ask('How long does gel last?') }, ['notebook']],
+    ['an offer', 'offer', {}, ['coupon']], ['an invitation to book', 'book', {}, ['date']], ['what a customer said', 'review', {}, ['letter']], ['a before and after', 'result', { story: ba }, ['before']], ['a new service', 'new', { story: null }, ['bigtype', 'jump', 'brushes', 'crayon']],
+  ])('%s', (_n, slot, o, want) => { for (let i = 0; i < 12; i += 1) expect(want).toContain(pick({ slot, shopId: `shop-${i}`, ...o })); });
   it('it is given only what the post really has', () => {
     expect(pick({ slot: 'process', story: null })).not.toBe('steps'); expect(pick({ slot: 'process', story: steps, sources: 1 })).not.toBe('steps'); expect(pick({ slot: 'faq', story: ask('Gel or powder?'), sources: 1 })).toBe('notebook'); expect(pick({ slot: 'tips', story: null })).not.toBe('notebook');
   });
@@ -43,7 +47,7 @@ describe('rt762 the right one for the post', () => {
     for (let i = 0; i < 8; i += 1) expect(pick({ trade: 'DENTAL', slot: 'offer', turn: i })).not.toBe('coupon'); for (const trade of ['SPA', 'MASSAGE', 'DENTAL', 'RESTAURANT', 'CAFE', 'FAST_FOOD', 'REAL_ESTATE']) expect(pick({ trade, story: ba })).toBeNull();
   });
   it('the colour card is a person\u2019s to choose, never the machine\u2019s', () => { for (const slot of ['hero', 'new', 'result', null] as const) for (let i = 0; i < 20; i += 1) expect(pick({ slot, turn: i, shopId: `s${i}`, story: detail })).not.toBe('palette'); expect(whyNot('palette', { trade: 'NAIL', sources: 1 })).toBeNull(); });
-  it('the lines say the subject when the plan does not', () => { expect(pick({ story: steps })).toBe('steps'); expect(pick({ story: tips })).toBe('notebook'); });
+  it('the lines say the subject when the plan does not', () => { expect(['steps', 'stitch', 'list', 'scrapbook']).toContain(pick({ story: steps })); expect(['notebook', 'list', 'scrapbook']).toContain(pick({ story: tips })); });
   it('reads a choice, and only a choice', () => {
     for (const q of ['Gel or powder?', 'Which one is you?', 'Nâu hay nude?', 'Hôm nay chọn màu nào?', 'Court ou long ?']) expect([q, isChoice(q)]).toEqual([q, true]); for (const q of ['How long does gel last?', 'Gel có bền không?', 'Đau hay không?', 'Gel or powder', 'Bạn hay không biết điều này', '', null]) expect([q, isChoice(q)]).toEqual([q, false]);
   });
@@ -54,7 +58,17 @@ describe('rt762 nothing twice running', () => {
     const slots: (SlotKey | null)[] = ['hero', 'process', 'tips', 'result', 'faq', 'new', 'team', 'review', 'brand', 'offer', 'book', null]; const story = { hero: detail, process: steps, tips, faq: ask('Gel or powder?') } as Record<string, typeof detail>;
     for (const trade of TRADES) { const seen = new Set<string>(); let plain = 0;
       for (let s = 0; s < 6; s += 1) { const worn: string[] = []; for (let i = 0; i < 48; i += 1) { const slot = slots[i % slots.length]; const k = pick({ trade, shopId: `${trade}-${s}`, turn: i, slot, story: (slot && story[slot]) || null, worn }); if (k) { expect(worn.slice(0, 3)).not.toContain(`tpl:${k}`); seen.add(k); } else plain += 1; worn.unshift(k ? `tpl:${k}` : 'board'); } }
-      const may = VIDEO_TEMPLATES.filter((t) => t.group === 'subject' && !t.byHand && t.key !== 'before' && whyNot(t.key, { trade, sources: 3, offer: true, headline: 'Gel or powder?', story: t.key === 'choose' ? null : t.key === 'notebook' ? tips : steps }) === null).map((t) => t.key); expect(may.filter((k) => !seen.has(k))).toEqual([]); expect(plain).toBeGreaterThan(0); }
+      const may = VIDEO_TEMPLATES.filter((t) => t.group === 'subject' && !t.byHand && t.key !== 'before' && whyNot(t.key, { trade, sources: 3, offer: true, headline: 'Gel or powder?', story: t.key === 'choose' || t.key === 'ransom' ? null : t.key === 'notebook' ? tips : steps }) === null).map((t) => t.key); expect(may.filter((k) => !seen.has(k))).toEqual([]); expect(plain).toBeGreaterThan(0); }
+  });
+  it('rt763: over a year of two reels a week the library goes round evenly: no template has more than a tenth of them, and the same one is at least eight reels away', () => {
+    const slots: SlotKey[] = ['hero', 'process', 'tips', 'result', 'faq', 'new', 'team', 'review', 'brand', 'offer', 'book', 'space']; const story = { hero: detail, process: steps, tips, faq: ask('Gel or powder?') } as Record<string, typeof detail>;
+    for (const trade of TRADES) for (let s = 0; s < 4; s += 1) { const worn: string[] = []; const n = new Map<string, number>(); const gaps: number[] = []; for (let i = 0; i < 104; i += 1) { const slot = slots[i % 12]; const k = pick({ trade, shopId: `${trade}${s}`, turn: i, slot, story: story[slot] ?? null, headline: 'Made for you', worn: worn.slice(0, 48) }); expect(k).not.toBeNull(); const at = worn.indexOf(`tpl:${k}`); if (at >= 0) gaps.push(at + 1); n.set(k!, (n.get(k!) ?? 0) + 1); worn.unshift(`tpl:${k}`); }
+      expect(Math.max(...n.values())).toBeLessThanOrEqual(11); expect(n.size).toBeGreaterThanOrEqual(20); gaps.sort((a, b) => a - b); expect(gaps[Math.floor(gaps.length / 2)]).toBeGreaterThanOrEqual(8); }
+  });
+  it('rt763: a hundred shops of one trade do not open on the same one', () => { const n = new Map<string, number>(); for (let i = 0; i < 100; i += 1) { const k = pick({ slot: 'result', shopId: `salon-${i}` })!; n.set(k, (n.get(k) ?? 0) + 1); } expect(n.size).toBeGreaterThanOrEqual(6); expect(Math.max(...n.values())).toBeLessThan(30); });
+  it('rt763: what a shop wore is read from its own reels only, and a broken read stops nothing', async () => {
+    const asked: Record<string, unknown>[] = []; const db = { scheduledPost: { findMany: async (q: never) => { asked.push(q); return [{ designSpec: { kind: 'reel', tpl: 'desk', cut: 'tpl:desk' } }, { designSpec: { kind: 'photo' } }, { designSpec: { kind: 'reel', reel: 'board' } }]; } } };
+    expect(await wornMarks(db, 'A', new Date('2027-01-10T12:00:00Z'))).toEqual(['tpl:desk', 'board']); expect(asked[0].where).toMatchObject({ tenantId: 'A', designSpec: { path: ['kind'], equals: 'reel' } }); expect(await wornMarks({ scheduledPost: { findMany: async () => { throw new Error('x'); } } }, 'A')).toEqual([]);
   });
   it('asked for again and again, a post never gets back what it already wore (eight presses)', () => {
     let spec: Record<string, unknown> = { kind: 'reel', reel: 'reveal', cut: 'reveal' }; const had: string[] = [];

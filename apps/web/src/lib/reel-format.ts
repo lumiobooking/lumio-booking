@@ -28,6 +28,7 @@ import { fitBlock, type Pic } from './design-compose';
 import { handAsk, handClear, handEnd, handHook, handLine, handNote, handOf, handTag } from './reel-hand';
 import { boardRich, boardScenes, paintBoard, paintBoardEnd, paintBoardWords, BOARD_SCENES, type BoardScene } from './reel-board';
 import { inkOn, paletteOf } from './design-recipe';
+import { craftClear } from './reel-craft';
 import { PACE, paintTopic, topicCut, topicGrade, type ReelTpl, type TopicStory } from './reel-topic';
 
 type Ctx = CanvasRenderingContext2D;
@@ -302,7 +303,7 @@ const isStill = (p: Pic) => !('videoWidth' in (p.el as object));
  * keeps the cheap versions. The renderer turns this on for its run.
  */
 let rich = false;
-export function reelRich(on: boolean) { rich = on; boardRich(on); topicGrade(on ? GRADE : ''); handClear(); }
+export function reelRich(on: boolean) { rich = on; boardRich(on); topicGrade(on ? GRADE : ''); handClear(); craftClear(); }
 /** The grade: a little contrast and colour, a touch of warmth — phone footage under salon light comes out flat and cold. */
 const GRADE = 'contrast(1.08) saturate(1.14) brightness(1.02) sepia(0.06)';
 const backOut = (x: number) => { const q = Math.max(0, Math.min(1, x)) - 1; return 1 + 2.2 * q * q * q + 1.2 * q * q; };

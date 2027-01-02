@@ -10,11 +10,13 @@
  */
 import { useState, type CSSProperties } from 'react';
 
-export interface VideoPickItem { key: string; name: string; topic: string; group: 'subject' | 'day'; why: string | null }
+export interface VideoPickItem { key: string; name: string; topic: string; group: 'subject' | 'day'; why: string | null; /** rt763: how many of this shop's lately made videos wear it */ used?: number }
 export interface VideoPickView { now: string | null; trade: string; items: VideoPickItem[] }
 
 const small: CSSProperties = { fontSize: 12, color: 'var(--c94a3b8)', lineHeight: 1.5 };
 const grid: CSSProperties = { display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(112px, 1fr))', gap: 10 };
+/** rt763: what the shop has worn least comes first (the API sorts them); the rest is one press away */
+const FIRST = 12;
 const thumb = (trade: string, key: string) => `/video-templates/${trade.toLowerCase().replace('_', '-')}/${key}.jpg`;
 
 export function VideoPick({ load, choose, disabled }: {
@@ -28,6 +30,7 @@ export function VideoPick({ load, choose, disabled }: {
   const [busy, setBusy] = useState('');
   const [note, setNote] = useState<{ good: boolean; text: string } | null>(null);
   const [rest, setRest] = useState(false);
+  const [all, setAll] = useState(false);
 
   const show = async () => {
     setOpen(true); setNote(null); setBusy('load');
@@ -65,7 +68,7 @@ export function VideoPick({ load, choose, disabled }: {
       {view && !can.length && busy !== 'load' && <span style={small}>Bài này chưa dùng được mẫu nào. Xem lý do bên dưới.</span>}
       {view && can.length > 0 && (
         <div style={grid}>
-          {can.map((i) => {
+          {(all ? can : can.slice(0, FIRST)).map((i) => {
             const on = view.now === i.key;
             return (
               <button key={i.key} type="button" disabled={disabled || working} aria-pressed={on} onClick={() => void go(i)}
@@ -73,10 +76,14 @@ export function VideoPick({ load, choose, disabled }: {
                 <img src={thumb(view.trade, i.key)} alt="" loading="lazy" style={{ width: '100%', aspectRatio: '9 / 16', objectFit: 'cover', borderRadius: 7, display: 'block' }} />
                 <span style={{ fontSize: 13, fontWeight: 700, lineHeight: 1.35, color: 'var(--cf1f5f9)' }}>{busy === i.key ? 'Đang dựng…' : i.name}</span>
                 <span style={small}>{on ? 'Đang dùng' : i.topic}</span>
+                {!on && <span style={small}>{i.used ? `Tiệm đã dùng ${i.used} lần gần đây` : 'Tiệm chưa dùng'}</span>}
               </button>
             );
           })}
         </div>
+      )}
+      {view && can.length > FIRST && !all && (
+        <button type="button" onClick={() => setAll(true)} style={{ minHeight: 44, borderRadius: 8, border: '1px solid var(--c334155)', background: 'transparent', color: 'var(--ink-link)', fontSize: 13, fontWeight: 700, fontFamily: 'inherit', cursor: 'pointer' }}>Xem thêm {can.length - FIRST} mẫu</button>
       )}
       {view && cannot.length > 0 && (
         <div style={{ display: 'grid', gap: 8 }}>

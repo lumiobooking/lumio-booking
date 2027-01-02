@@ -17,7 +17,7 @@ import { fixYears, yearNote, yearSlips } from './post-year';
 import { COMPOSE_NAMES, cleanFraming, composesFor, composesWith, styleFor, withHouseStyle } from './design-style';
 import { recipesFor } from './design-recipes';
 import { reelDressFor, reelFormatFor, reelSeed, woreEdit } from './reel-formats';
-import { triedNow, videoChoices, videoTemplate, videoTemplateFor, type VideoChoice } from './reel-topics';
+import { triedNow, videoChoices, videoTemplate, videoTemplateFor, wornMarks, type VideoChoice } from './reel-topics';
 import { wornLately, nextBoardTurn } from './shop-signature';
 import { ctaFor, proofLine, serviceTag } from './post-cta';
 import { baStory, cleanStory, clipAsk, splitClipScenes, splitScenes, storyAsk, storyKind, type ReelStory, type StoryKind } from './reel-story';
@@ -43,7 +43,7 @@ import { cleanTune } from './music-library';
 import { occasionOf, occasionText } from './design-occasion';
 import { ANY, purposeOf } from './design-topics';
 import { storeReport } from '../uploads/store-link';
-import { REELS_A_DAY, REELS_A_PASS, REELS_SHOP_DAY, RESTYLE_REEL_ACTION, RETRY_A_PASS, mayRestyleReel, mayRetry, RESTYLE_ACTION, RESTYLE_A_DAY, RESTYLE_A_PASS, RESTYLE_MAX_DAYS, RESTYLE_MIN_HOURS, RESTYLE_SHOP_DAY, mayRestyle } from './hand-restyle';
+import { REELS_A_DAY, REELS_A_PASS, REELS_SHOP_DAY, RESTYLE_REEL_ACTION, RETRY_A_PASS, mayRestyleReel, twinReels, mayRetry, RESTYLE_ACTION, RESTYLE_A_DAY, RESTYLE_A_PASS, RESTYLE_MAX_DAYS, RESTYLE_MIN_HOURS, RESTYLE_SHOP_DAY, mayRestyle } from './hand-restyle';
 import { isWashHouse, WASH_BRIEF } from '../common/wash-house';
 import { FILL_A_DAY, FILL_A_PASS, hourIn, mayFill, stillArriving, wordsTouched } from './library-fill';
 import { albumAsk, baAsk, cleanAlbum, cleanBeforeAfter, isAlbumSlot, splitAlbum, splitBeforeAfter, type BeforeAfterAlbum, type TextAlbum } from './text-album';
@@ -853,13 +853,13 @@ export class PlanDraftService {
     const edit = story?.kind === 'ba' ? 'reveal' : reelFormatFor(style.key, turn, shop, sources);
     // rt762: and before its edit, the template made for its day or its subject (reel-topics) — only where the post has what the
     // template shows. The edit stays beside it: a page that cannot draw the template cuts the reel that way.
-    const tpl = spec.kind !== 'reel' ? null : film.pick ?? videoTemplateFor({ trade: style.key, sources: sources ?? design.assetIds.length, headline, story, shopId: tenantId, turn, occasion, slot: film.slot ?? slotOfEntry(e), category: film.category, worn: worn.marks, tried: film.tried });
+    const tpl = spec.kind !== 'reel' ? null : film.pick ?? videoTemplateFor({ trade: style.key, sources: sources ?? design.assetIds.length, headline, story, shopId: tenantId, turn, occasion, slot: film.slot ?? slotOfEntry(e), category: film.category, worn: await wornMarks(this.db, tenantId, new Date(`${day}T12:00:00Z`)) /* rt763: this shop's last forty-odd reels, not the three or four among its last twelve posts */, tried: film.tried });
     const { boardTurn: _old, ...plain } = spec as typeof spec & { boardTurn?: number }; void _old;
     // rt702: ONE video file goes to every channel of the post, and TikTok may be added when the post is approved — so a plan
     // reel is made to the strictest channel's rule: no web link (and never a phone number) is drawn inside the video.
     // TikTok keeps such videos off its For You page and its checklist makes the staff confirm there is none; the link is
     // in the caption or the bio on every channel anyway.
-    const turned = spec.kind === 'reel' ? { ...plain, link: '', reel: edit, ...(edit === 'board' ? { boardTurn: nextBoardTurn(worn.boards) + Math.max(0, Math.floor(redo)) /* rt704: a board designed again turns to OTHER scenes — the post's own earlier board is no longer in its spec to be counted */ } : {}), vary: reelSeed(tenantId, turn), dress: reelDressFor(style.key), tv: 1 /* rt762: made since the templates exist */, ...(tpl ? { tpl } : {}), ...(film.tried?.length ? { tried: [...film.tried] } : {}), ...(film.pick ? { pickedBy: 'team' } : {}), ...(e.pillar ? { pillar: e.pillar } : {}) /* rt707: what the post is for sets the pace of its music */, ...(story ? { story } : {}), ...(tag ? { tag } : {}), ...(proof ? { proof } : {}), ...(redo > 0 ? { redo } : {}) } : spec;
+    const turned = spec.kind === 'reel' ? { ...plain, link: '', reel: edit, ...(edit === 'board' ? { boardTurn: nextBoardTurn(worn.boards) + Math.max(0, Math.floor(redo)) /* rt704: a board designed again turns to OTHER scenes — the post's own earlier board is no longer in its spec to be counted */ } : {}), vary: reelSeed(tenantId, turn), dress: reelDressFor(style.key), tv: 2 /* rt762: made since the templates exist; rt763: since the library doubled */, ...(tpl ? { tpl } : {}), ...(film.tried?.length ? { tried: [...film.tried] } : {}), ...(film.pick ? { pickedBy: 'team' } : {}), ...(e.pillar ? { pillar: e.pillar } : {}) /* rt707: what the post is for sets the pace of its music */, ...(story ? { story } : {}), ...(tag ? { tag } : {}), ...(proof ? { proof } : {}), ...(redo > 0 ? { redo } : {}) } : spec;
     const dressed = occasion ? { ...turned, occasion } : turned;
     // rt607: a trade with recipes (layouts that are data — nail first) is offered three of those instead, walking
     // through the library day by day. Each keeps a composition beside it: that is what the wide Google cover is
@@ -929,7 +929,7 @@ export class PlanDraftService {
     const s = (p.designSpec ?? {}) as Row; if (s.kind !== 'reel') return []; const info = await this.info(tenantId);
     const ids: string[] = (Array.isArray(s.assetIds) ? s.assetIds : []).map(String).slice(0, 5); const rows: Row[] = ids.length ? await this.db.autopilotAsset.findMany({ where: { tenantId, id: { in: ids }, purgedAt: null }, select: { id: true, mediaType: true } }).catch(() => []) : [];
     const clips = rows.filter((r) => r.mediaType === 'video').length; const headline = String(s.headline ?? '');
-    return videoChoices({ trade: styleFor(info.industry).key, sources: clips ? Math.min(4, clips) : rows.length, headline, story: cleanStory(s.story), offer: slotOfEntry(e) === 'offer' || !!promoOf(p.designSpec), occasion: occasionOf(day, occasionText(e, headline), info.market) });
+    return videoChoices({ trade: styleFor(info.industry).key, sources: clips ? Math.min(4, clips) : rows.length, headline, story: cleanStory(s.story), offer: slotOfEntry(e) === 'offer' || !!promoOf(p.designSpec), occasion: occasionOf(day, occasionText(e, headline), info.market), worn: await wornMarks(this.db, tenantId) });
   }
 
   /** The plan day that made this post; one with no plan day behind it is read from its own words. */
@@ -1031,8 +1031,10 @@ export class PlanDraftService {
       select: { id: true, tenantId: true, status: true, stage: true, designState: true, scheduledAt: true, approvedAt: true, reviewRequestedAt: true, designerName: true, designSpec: true, assetIds: true, message: true, media: true, updatedAt: true },
     });
     const who = { userId: null, email: 'Lumio (mẫu thủ công)', role: UserRole.SUPER_ADMIN } as unknown as AuthenticatedUser; let sent = 0; let more = false;
+    // rt763: and one in a template that an earlier waiting reel of the same shop already wears
+    const twins = twinReels(rows);
     for (const p of rows) {
-      const tenantId = String(p.tenantId); if (this.notAgain.has(p.id) || !mayRestyleReel(p, now)) continue;
+      const tenantId = String(p.tenantId); if (this.notAgain.has(p.id) || !mayRestyleReel(p, now, twins.has(String(p.id)))) continue;
       if (sent >= REELS_A_PASS || done.length + sent >= REELS_A_DAY) { more = true; break; }
       if ((perShop.get(tenantId) ?? 0) >= REELS_SHOP_DAY) continue;
       const t = await this.lastTouch(tenantId, String(p.id));
@@ -1099,7 +1101,7 @@ export class PlanDraftService {
     const kept = promoOf(p.designSpec);
     // rt615: the album's other pictures go back to their originals so they are cut again (and signed with the shop's name)
     const album = kind === 'carousel' ? slidesToOriginals(p.media, assets.map((a) => (a.mediaType === 'video' ? null : String(a.url ?? '')))) : null;
-    const done = await this.db.scheduledPost.updateMany({ where: { id: p.id, tenantId, status: restyle ? 'draft' : { in: ['draft', 'scheduled'] }, ...(restyle ? { designState: 'done', approvedAt: null } : {}) }, data: { designState: 'todo', designSpec: { ...full, ...(typeof (p.media as Row[] | null)?.[0]?.url === 'string' ? { was: String((p.media as Row[])[0].url) } : {}), ...(restyle ? { hand: restyleAs === RESTYLE_REEL_ACTION ? 2 : 1 } : {}), ...(Number.isInteger((p.designSpec as Row)?.fb) ? { fb: (p.designSpec as Row).fb } : {}), ...(tune ? { tune } : {}), ...(kept ? { headline: kept.headline, sub: kept.sub, promo: kept } : {}) } as never, ...(album ? { media: album as never } : {}) } });
+    const done = await this.db.scheduledPost.updateMany({ where: { id: p.id, tenantId, status: restyle ? 'draft' : { in: ['draft', 'scheduled'] }, ...(restyle ? { designState: 'done', approvedAt: null } : {}) }, data: { designState: 'todo', designSpec: { ...full, ...(typeof (p.media as Row[] | null)?.[0]?.url === 'string' ? { was: String((p.media as Row[])[0].url) } : {}), ...(restyle ? { hand: restyleAs === RESTYLE_REEL_ACTION ? 3 : 1 } : {}), ...(Number.isInteger((p.designSpec as Row)?.fb) ? { fb: (p.designSpec as Row).fb } : {}), ...(tune ? { tune } : {}), ...(kept ? { headline: kept.headline, sub: kept.sub, promo: kept } : {}) } as never, ...(album ? { media: album as never } : {}) } });
     if (!done?.count) throw new BadRequestException('Bài vừa đổi trạng thái, thử lại.');
     await this.audit?.log({ tenantId, userId: user.userId ?? null, action: restyle ? restyleAs : 'content.plan_redesign', resourceType: 'scheduled_post', resourceId: p.id, metadata: { day, kind, ...(pick ? { tpl: pick } : {}) } }).catch(() => undefined);
   }

@@ -2,7 +2,7 @@ import { PLAN_SHEET_KEY, followsRoute } from './plan-sheet';
 import { foldersFor } from './plan-folders';
 import { splitScenes, storyAsk, type ReelStory, type StoryKind } from './reel-story';
 import { wornLately } from './shop-signature';
-import { tplMark, videoTemplateFor } from './reel-topics';
+import { tplMark, videoTemplateFor, wornMarks as wornMarksOf } from './reel-topics';
 import { BadRequestException, ForbiddenException, Injectable, Logger, NotFoundException, Optional } from '@nestjs/common';
 import { Prisma, StaffRole, UserRole } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
@@ -620,7 +620,7 @@ export class AutopilotService {
     const lang = captionLanguage(settings.language, info);
     // rt621: what this shop has worn lately (its own posts only) — each post planned below is added as it is made
     const wornRows: Row[] = await this.db.scheduledPost.findMany({ where: { tenantId, status: { not: 'cancelled' } }, orderBy: { scheduledAt: 'desc' }, take: 12, select: { designSpec: true } }).catch(() => []);
-    const wornNow = wornLately(wornRows.map((r) => r.designSpec)); const wornLooks = wornNow.looks; const wornReels = wornNow.reels; const wornBoards = wornNow.boards; const wornMarks = wornNow.marks;
+    const wornNow = wornLately(wornRows.map((r) => r.designSpec)); const wornLooks = wornNow.looks; const wornReels = wornNow.reels; const wornBoards = wornNow.boards; const wornMarks = await wornMarksOf(this.db, tenantId); // rt763: as far back as the library is long
     // rt361: the salon's own colour and link for the designed version.
     const brandRow: Row = await this.db.tenant.findUnique({ where: { id: tenantId }, select: { branding: true } }).catch(() => null);
     const accent = String((brandRow?.branding as { accentColor?: unknown } | null)?.accentColor ?? '');
@@ -638,7 +638,7 @@ export class AutopilotService {
       // rt640: a reel made by the automatic poster shows its story on screen too (the lines came with its caption)
       if (spec.kind === 'reel' && story) (spec as { story?: unknown }).story = story;
       // rt762: and wears the template made for what it shows, when it has what the template needs
-      if (spec.kind === 'reel') { const tpl = videoTemplateFor({ trade: style.key, sources: spec.assetIds.length, headline: spec.headline, story, shopId: tenantId, turn: i, category: p.category, worn: wornMarks }); Object.assign(spec, { tv: 1, ...(tpl ? { tpl } : {}) }); wornMarks.unshift(tpl ? tplMark(tpl) : String((spec as { reel?: string }).reel ?? '')); }
+      if (spec.kind === 'reel') { const tpl = videoTemplateFor({ trade: style.key, sources: spec.assetIds.length, headline: spec.headline, story, shopId: tenantId, turn: i, category: p.category, worn: wornMarks }); Object.assign(spec, { tv: 2, ...(tpl ? { tpl } : {}) }); wornMarks.unshift(tpl ? tplMark(tpl) : String((spec as { reel?: string }).reel ?? '')); }
       // rt621: the next post of this run must not be offered what this one was
       const made = spec as { reel?: string; options?: { recipe?: string }[]; boardTurn?: number };
       if (spec.kind === 'reel') { if (made.reel) wornReels.unshift(made.reel); if (Number.isInteger(made.boardTurn)) wornBoards.unshift(Number(made.boardTurn)); } else for (const o of made.options ?? []) if (o.recipe) wornLooks.unshift(o.recipe);

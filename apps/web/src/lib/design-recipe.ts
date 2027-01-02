@@ -18,7 +18,7 @@
  * Only the post's own words are drawn (headline, booking line, shop, link).
  * A recipe may not invent copy: there is no layer for free text.
  */
-import { clearViews, type Clear, type Laid } from './design-clear';
+import { clearViews, detailOf, liven, type Clear, type Detail, type Laid } from './design-clear';
 import { coverRect } from './design-layout';
 import { bodyFont, brushFont, displayFont, fineFont, grandFont, handFont, markerFont, monoFont, signFont, softFont, swashFont } from './design-draw';
 import { fitBlock, shade, tint, type ComposeWords, type Pic } from './design-compose';
@@ -197,6 +197,18 @@ function averageOf(p: Pic): [number, number, number] | null {
   } catch { return null; }
 }
 
+/** rt768: what there is to see where, once a photo. */
+const details = new WeakMap<object, Detail | null>();
+function detailIn(p: Pic): Detail | null {
+  const k = p.el as object; if (details.has(k)) return details.get(k)!; let out: Detail | null = null;
+  try {
+    const cols = p.w >= p.h ? 40 : Math.max(8, Math.round((40 * p.w) / p.h)); const rows = p.w >= p.h ? Math.max(8, Math.round((40 * p.h) / p.w)) : 40;
+    const c = scratch ? scratch(cols, rows) : document.createElement('canvas'); c.width = cols; c.height = rows; const x = c.getContext('2d', { willReadFrequently: true })!; x.imageSmoothingQuality = 'high'; x.drawImage(p.el, 0, 0, cols, rows);
+    out = detailOf(x.getImageData(0, 0, cols, rows).data, cols, rows);
+  } catch { /* a picture that cannot be read is framed as it was */ }
+  details.set(k, out); return out;
+}
+
 function shapePath(ctx: Ctx, shape: string, x: number, y: number, w: number, h: number, r: number) {
   ctx.beginPath();
   if (shape === 'circle') { ctx.ellipse(x + w / 2, y + h / 2, w / 2, h / 2, 0, 0, Math.PI * 2); return; }
@@ -210,7 +222,7 @@ function turned(ctx: Ctx, cx: number, cy: number, deg: number | undefined, draw:
   ctx.save(); if (deg) { ctx.translate(cx, cy); ctx.rotate((deg * Math.PI) / 180); ctx.translate(-cx, -cy); } draw(); ctx.restore();
 }
 
-function drawPhoto(ctx: Ctx, l: Extract<Layer, { k: 'photo' }>, s: number, pics: Pic[], pal: Record<string, string>, focus?: [number, number], seed = 1, /** rt767: where the photo was found to show its subject best */ laid?: Laid) {
+function drawPhoto(ctx: Ctx, l: Extract<Layer, { k: 'photo' }>, s: number, pics: Pic[], pal: Record<string, string>, focus?: [number, number], seed = 1, /** rt767: where the photo was found to show its subject best */ laid?: Laid, foci?: ComposeWords['foci']) {
   const p = pics[photoIndex(l.i, pics.length)]; if (!p) return;
   const x = l.x * s; const y = l.y * s; const w = l.w * s; const h = l.h * s;
   turned(ctx, x + w / 2, y + h / 2, l.rot, () => {
@@ -234,8 +246,8 @@ function drawPhoto(ctx: Ctx, l: Extract<Layer, { k: 'photo' }>, s: number, pics:
       lay(ctx, s, () => poly(ctx, edge), '#FBF8F1');
       ctx.save(); poly(ctx, l.torn ? tornEdge(px, py, pw, ph, seed + l.torn + 5, 7 * s) : b ? cutEdge(px, py, pw, ph, seed + 9, 0.004) : edge); ctx.clip();
     } else { ctx.save(); shapePath(ctx, l.polaroid ? 'rect' : l.shape ?? 'rect', px, py, pw, ph, (l.r ?? 0) * s); ctx.clip(); }
-    const lead = photoIndex(l.i, pics.length) === 0;
-    const r = laid ? { x: laid.x * s, y: laid.y * s, dw: laid.w * s, dh: laid.h * s } : coverRect(p.w, p.h, pw, ph, l.zoom ?? 1, lead ? focus?.[0] ?? 0.5 : 0.5, (lead ? focus?.[1] : undefined) ?? ((l.zoom ?? 1) > 1.25 ? 0.34 : 0.5)); // rt741: a close-up with no marked subject looks a little above the middle, where a face or the work is
+    const at = photoIndex(l.i, pics.length); const own = (at === 0 ? focus : undefined) ?? foci?.[at] ?? undefined; // rt768: every photo by its own point, not the first alone
+    const r = laid ? { x: laid.x * s, y: laid.y * s, dw: laid.w * s, dh: laid.h * s } : liven(coverRect(p.w, p.h, pw, ph, l.zoom ?? 1, own?.[0] ?? 0.5, own?.[1] ?? ((l.zoom ?? 1) > 1.25 ? 0.34 : 0.5)), pw, ph, l.blur ? null : detailIn(p)); // rt741: a close-up with no marked subject looks a little above the middle, where a face or the work is
     ctx.filter = `${l.blur ? `blur(${l.blur * s}px) ` : ''}contrast(1.05) saturate(1.07)${l.dim ? ` brightness(${1 - l.dim})` : ''}`;
     if (l.duo) ctx.filter = 'grayscale(1) contrast(1.25)';
     ctx.drawImage(p.el, px + r.x, py + r.y, r.dw, r.dh);
@@ -544,7 +556,7 @@ export function drawRecipe(ctx: Ctx, W: number, H: number, recipe: Recipe, pics:
     const seed = post + at * 31;
     if (l.k === 'fill') { ctx.fillStyle = colourOf(l.c, pal); ctx.fillRect(0, 0, W, H); }
     else if (l.k === 'grain') grain(ctx, W, H, l.a ?? 0.05);
-    else if (l.k === 'photo') drawPhoto(ctx, l, s, pics, pal, words.focus, seed, views[at]);
+    else if (l.k === 'photo') drawPhoto(ctx, l, s, pics, pal, words.focus, seed, views[at], words.foci);
     else if (l.k === 'rect') {
       turned(ctx, (l.x + l.w / 2) * s, (l.y + l.h / 2) * s, l.rot, () => {
         if (l.cut || l.torn) { const e = l.torn ? tornEdge(l.x * s, l.y * s, l.w * s, l.h * s, seed + l.torn, 11 * s) : cutEdge(l.x * s, l.y * s, l.w * s, l.h * s, seed + (l.cut ?? 0)); if (l.torn) lay(ctx, s, () => poly(ctx, tornEdge(l.x * s - 5 * s, l.y * s - 5 * s, l.w * s + 10 * s, l.h * s + 10 * s, seed + l.torn! + 3, 12 * s)), '#FFFDF6'); if (l.torn) { ctx.fillStyle = colourOf(l.c, pal); poly(ctx, e); ctx.fill(); } else lay(ctx, s, () => poly(ctx, e), colourOf(l.c, pal)); ctx.save(); poly(ctx, e); ctx.clip(); drawPaper(ctx, 'fibre', l.x * s, l.y * s, l.w * s, l.h * s, s, seed, '#000', 0.8); ctx.restore(); return; }

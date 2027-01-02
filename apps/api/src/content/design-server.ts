@@ -17,7 +17,7 @@ import { checkRecipe } from './recipe-check';
 import type { Subject } from './subject-look';
 import { SQUARE, samePicture, toTile, cutSquare, hasWords, shorten } from './fb-tiles';
 
-export interface DrawWords { headline: string; sub: string; salon: string; link: string; accent: string; focus?: [number, number]; occasion?: string; lang?: string; /** rt621: the shop's own lettering and paper */ sig?: { voice?: string; paper?: string }; /** rt767: where the product is in each photo, in the photos' order */ subjects?: (Subject | null)[] }
+export interface DrawWords { headline: string; sub: string; salon: string; link: string; accent: string; focus?: [number, number]; occasion?: string; lang?: string; /** rt621: the shop's own lettering and paper */ sig?: { voice?: string; paper?: string }; /** rt767: where the product is in each photo, in the photos' order */ subjects?: (Subject | null)[]; /** rt768: the one point each photo was read at, for a photo whose product is not known */ foci?: ([number, number] | null)[] }
 /** A look: a built-in recipe's key, or (rt613) a recipe that travels with the post as data. */
 export type Look = string | Record<string, unknown>;
 /** The page an album's sheets are set on: 4:5 as ever, or the square of a Facebook tile. */

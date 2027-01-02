@@ -113,7 +113,7 @@ export async function designWithTemplate(photo: Blob | null, templatePic: Blob, 
  */
 export async function designAllOptions<S extends { kind: string; headline: string; sub: string; salon: string; link: string; accent?: string; place?: 'top' | 'bottom'; focus?: [number, number]; options?: { template?: DrawTemplate; compose?: string; recipe?: string; data?: unknown }[] }>(
   spec: S,
-  assets: { mediaType: string; blob: Blob; subject?: Subject | null }[],
+  assets: { mediaType: string; blob: Blob; subject?: Subject | null; focus?: [number, number] | null }[],
   templatePic: (url: string) => Promise<Blob>,
   single: () => Promise<{ blob: Blob; name: string; kind: 'image' | 'video'; cut?: string }>,
 ): Promise<{ blob: Blob; name: string; kind: 'image' | 'video'; opt?: number; cut?: string }[]> {
@@ -125,7 +125,7 @@ export async function designAllOptions<S extends { kind: string; headline: strin
   for (const [i, o] of opts.entries()) {
     // rt607: a recipe (a layout that is data) is drawn when this browser knows it and the post has the photos; else the composition
     const rec = recipeFrom(o);
-    const words = { headline: spec.headline, sub: spec.sub, salon: spec.salon, link: spec.link, accent: spec.accent ?? '#5B3FD9', place: spec.place, focus: spec.focus, occasion: (spec as { occasion?: string }).occasion, lang: (spec as { lang?: string }).lang , sig: (spec as { sig?: { voice?: string; paper?: string } }).sig, subjects: assets.filter((a) => a.mediaType !== 'video').map((a) => a.subject ?? null) };
+    const words = { headline: spec.headline, sub: spec.sub, salon: spec.salon, link: spec.link, accent: spec.accent ?? '#5B3FD9', place: spec.place, focus: spec.focus, occasion: (spec as { occasion?: string }).occasion, lang: (spec as { lang?: string }).lang , sig: (spec as { sig?: { voice?: string; paper?: string } }).sig, subjects: assets.filter((a) => a.mediaType !== 'video').map((a) => a.subject ?? null), foci: assets.filter((a) => a.mediaType !== 'video').map((a) => a.focus ?? null) };
     const blob = rec && recipeFits(rec, photos.length) ? await designRecipe(photos, words, rec)
       : isCompose(o.compose)
       ? await designComposed(photos, { headline: spec.headline, sub: spec.sub, salon: spec.salon, link: spec.link, accent: spec.accent ?? '#5B3FD9', place: spec.place, focus: spec.focus, occasion: (spec as { occasion?: string }).occasion, lang: (spec as { lang?: string }).lang }, o.compose)

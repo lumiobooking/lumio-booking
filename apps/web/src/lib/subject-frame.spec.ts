@@ -1,6 +1,6 @@
 /** rt767 — the work is put where it can be seen: in a template's box, in a clip that moves, in a photo look with words over it. */
 import { frameOn, type Box } from './reel-frame';
-import { cleanSubject, placeIn, windowsIn, type Subject } from './design-clear';
+import { cleanSubject, detailOf, liven, placeIn, windowsIn, type Subject } from './design-clear';
 import { aimAtTime, aimedOf, momentsOf, seenScores, type Moment } from './subject-look';
 
 const at = (v: ReturnType<typeof frameOn>, b: Box) => ({ l: v.x + b[0] * v.w, t: v.y + b[1] * v.h, r: v.x + b[2] * v.w, b: v.y + b[3] * v.h });
@@ -37,4 +37,14 @@ describe('a photo window partly under something', () => {
   it('a look that leaves it no place says so', () => { expect(placeIn({ w: 1080, h: 1350, zoom: 1 }, seen((_u, v) => v < 0.12), 1080, 1350, s).share).toBeLessThan(0.4); });
   it('a close-up is of the best point, not of the middle', () => { const r = placeIn({ w: 400, h: 400, zoom: 2 }, seen(() => true), 1000, 1000, { box: [0, 0, 1, 1], best: [0.2, 0.3] }); expect(r.share).toBe(1); expect(r.laid.x + 0.2 * r.laid.w).toBeGreaterThan(0); expect(r.laid.x + 0.2 * r.laid.w).toBeLessThan(400); expect(r.laid.x + 0.5 * r.laid.w).toBeGreaterThan(200); });
   it('a blurred ground is no window; a polaroid\'s window is its picture, not its card', () => { const w = windowsIn([{ k: 'photo', blur: 20, x: 0, y: 0, w: 1, h: 1 }, { k: 'fill' }, { k: 'photo', polaroid: true, x: 0, y: 0, w: 100, h: 130 }], 2); expect(w).toHaveLength(1); expect(w[0]).toMatchObject({ at: 2, i: 0 }); expect(w[0].h).toBeLessThan(110); });
+});
+
+describe('rt768 a photo nobody could read is still not cut on an empty part of it', () => {
+  // 40×40 picture, flat but for a busy patch round (cx, cy)
+  const pic = (cx: number, cy: number, amp = 200) => { const d = new Uint8ClampedArray(40 * 40 * 4).fill(120); for (let y = 0; y < 40; y += 1) for (let x = 0; x < 40; x += 1) if (Math.hypot(x - cx * 40, y - cy * 40) < 6 && (x + y) % 2) d[(y * 40 + x) * 4] = 120 + amp / 2; return detailOf(d, 40, 40); };
+  it('an empty middle gives way to where there is something to see; the photo still fills the window', () => {
+    const r = { x: -250, y: -250, dw: 1000, dh: 1000 }; const to = liven(r, 500, 500, pic(0.15, 0.8)); const X = 0.15 * 1000 + to.x; const Y = 0.8 * 1000 + to.y;
+    expect(X).toBeGreaterThan(0); expect(X).toBeLessThan(500); expect(Y).toBeGreaterThan(0); expect(Y).toBeLessThan(500); expect(to.x).toBeLessThanOrEqual(0); expect(to.x + to.dw).toBeGreaterThanOrEqual(500); expect(to.y).toBeLessThanOrEqual(0); expect(to.y + to.dh).toBeGreaterThanOrEqual(500);
+  });
+  it('a crop that shows something is left alone, and so is a flat picture, or one that could not be looked at', () => { const r = { x: -250, y: -250, dw: 1000, dh: 1000 }; expect(liven(r, 500, 500, pic(0.5, 0.5))).toBe(r); expect(liven(r, 500, 500, pic(0.5, 0.5, 0))).toBe(r); expect(liven(r, 500, 500, null)).toBe(r); });
 });

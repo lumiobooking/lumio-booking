@@ -40,6 +40,29 @@ export function windowsIn(layers: readonly unknown[], photos: number): PhotoWin[
   });
 }
 
+/** How much there is to see in each small square of a picture (edges and colour changes), `cols` across. Pure: from its pixels. */
+export interface Detail { cols: number; rows: number; v: Float32Array }
+export function detailOf(d: ArrayLike<number>, cols: number, rows: number): Detail {
+  const v = new Float32Array(cols * rows); const at = (x: number, y: number) => (y * cols + x) * 4;
+  for (let y = 0; y < rows; y += 1) for (let x = 0; x < cols; x += 1) { let n = 0; for (const [a, b] of [[x + 1, y], [x, y + 1]]) if (a < cols && b < rows) { const p = at(x, y); const q = at(a, b); n += Math.abs(d[p] - d[q]) + Math.abs(d[p + 1] - d[q + 1]) + Math.abs(d[p + 2] - d[q + 2]); } v[y * cols + x] = n; }
+  return { cols, rows, v };
+}
+/** Below this part of the liveliest crop of the same size, a crop counts as empty. */
+export const EMPTY = 0.5;
+/**
+ * rt768 — no window is left on an empty part of its photo (the CEO, 02/01/2027: a set of three whose third print showed only
+ * blurred skin). For a photo whose product is not known: the crop stays where it was, unless there is next to nothing in it
+ * while the same photo has plenty to show elsewhere; then it goes there. `r` is the whole photo laid in a w×h window. Pure.
+ */
+export function liven(r: { x: number; y: number; dw: number; dh: number }, w: number, h: number, m: Detail | null): { x: number; y: number; dw: number; dh: number } {
+  if (!m) return r; const sx = Math.max(0, r.dw - w); const sy = Math.max(0, r.dh - h); if (sx + sy < 1) return r;
+  // the middle of the window counts double: what matters stands there, not on the rim
+  const rich = (ox: number, oy: number) => { let n = 0; let k = 0; for (let j = 0; j < 12; j += 1) for (let i = 0; i < 12; i += 1) { const a = Math.min(m.cols - 1, Math.floor(((ox + ((i + 0.5) / 12) * w) / r.dw) * m.cols)); const b = Math.min(m.rows - 1, Math.floor(((oy + ((j + 0.5) / 12) * h) / r.dh) * m.rows)); const g = i > 2 && i < 9 && j > 2 && j < 9 ? 2 : 1; n += m.v[b * m.cols + a] * g; k += g; } return n / k; };
+  const now = rich(-r.x, -r.y); let top = now; let to = r;
+  for (let j = 0; j <= 8; j += 1) for (let i = 0; i <= 8; i += 1) { const ox = (sx * i) / 8; const oy = (sy * j) / 8; const v = rich(ox, oy); if (v > top + 1e-6) { top = v; to = { ...r, x: -ox, y: -oy }; } }
+  return now < top * EMPTY ? to : r;
+}
+
 const N = 22;
 /** What can be seen of a window, as N×N squares of it: 1 where (nearly) all of the square is. */
 function seenIn(win: PhotoWin, a: Uint8ClampedArray, b: Uint8ClampedArray, W: number, H: number, s: number): Uint8Array {

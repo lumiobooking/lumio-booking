@@ -107,6 +107,9 @@ export function focusOf(framing: unknown): [number, number] | null {
   return [Math.round(f.fx * 100) / 100, Math.round(f.fy * 100) / 100];
 }
 
+/** rt768: the same, by a name a method's own helper does not hide. */
+const pointOf = focusOf;
+
 @Injectable()
 export class AutopilotService {
   private readonly log = new Logger(AutopilotService.name);
@@ -1032,7 +1035,7 @@ export class AutopilotService {
       for await (const c of b.stream) { size += (c as Buffer).length; if (size > 30_000_000) throw new Error('photo too large'); parts.push(c as Buffer); }
       bufs.push(Buffer.concat(parts));
     }
-    const words = { headline: String(spec.headline ?? ''), sub: String(spec.sub ?? ''), salon: String(spec.salon ?? ''), link: String(spec.link ?? ''), accent: /^#[0-9a-f]{6}$/i.test(String(spec.accent)) ? String(spec.accent) : '#5B3FD9', focus: Array.isArray(spec.focus) ? spec.focus as [number, number] : undefined, occasion: typeof spec.occasion === 'string' ? spec.occasion : undefined, sig: spec.sig as { voice?: string; paper?: string } | undefined, lang: typeof spec.lang === 'string' ? spec.lang : undefined, subjects: photos.map((a) => lookOf(a.framing).subject) };
+    const words = { headline: String(spec.headline ?? ''), sub: String(spec.sub ?? ''), salon: String(spec.salon ?? ''), link: String(spec.link ?? ''), accent: /^#[0-9a-f]{6}$/i.test(String(spec.accent)) ? String(spec.accent) : '#5B3FD9', focus: Array.isArray(spec.focus) ? spec.focus as [number, number] : undefined, occasion: typeof spec.occasion === 'string' ? spec.occasion : undefined, sig: spec.sig as { voice?: string; paper?: string } | undefined, lang: typeof spec.lang === 'string' ? spec.lang : undefined, subjects: photos.map((a) => lookOf(a.framing).subject), foci: photos.map((a) => pointOf(a.framing)) };
     // rt654: the shop's seal on every cover the API draws (never on an album's inner pictures); a logo that cannot be laid is no seal
     const mark = drawer.seal ? await this.logoOf(tenantId).catch(() => null) : null;
     const put = async (raw: Buffer, name: string, opt: number, part: { size?: SizeKey; slide?: number }) => {
@@ -1147,7 +1150,7 @@ export class AutopilotService {
     // a browser draws from the photo put right, the API from the photo as shot (rt612): each picture is cut from whichever
     // the post shows now, so what goes to Facebook has the colours that were approved
     const shot: Buffer[] = []; const bufs: Buffer[] = []; for (const a of photos) { const b = await read(a); shot.push(b); bufs.push(await putRight(b)); }
-    const words = { ...signed, headline: String(spec.headline ?? ''), sub: String(spec.sub ?? ''), link: String(spec.link ?? ''), focus: Array.isArray(spec.focus) ? spec.focus as [number, number] : undefined, occasion: typeof spec.occasion === 'string' ? spec.occasion : undefined, lang: typeof spec.lang === 'string' ? spec.lang : undefined, subjects: photos.map((a) => lookOf(a.framing).subject) };
+    const words = { ...signed, headline: String(spec.headline ?? ''), sub: String(spec.sub ?? ''), link: String(spec.link ?? ''), focus: Array.isArray(spec.focus) ? spec.focus as [number, number] : undefined, occasion: typeof spec.occasion === 'string' ? spec.occasion : undefined, lang: typeof spec.lang === 'string' ? spec.lang : undefined, subjects: photos.map((a) => lookOf(a.framing).subject), foci: photos.map((a) => pointOf(a.framing)) };
     // three needs a cover that fills a tall page; any other goes as four squares, from the same three photos
     const chosen = countOf(spec, media.length) ?? media.length; let n = chosen === 3 && !(look && drawer.fillsLead?.(look)) ? 4 : chosen;
     const focusOf = (a: Row) => { const f = cleanFraming(a.framing); return f ? [Math.round(f.fx * 100) / 100, Math.round(f.fy * 100) / 100] as [number, number] : undefined; };

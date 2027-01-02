@@ -180,7 +180,7 @@ export class AutopilotService {
     const tenantId = this.scope(user);
     const [settings, channels, info] = await Promise.all([this.settingsOf(tenantId), this.channelsAvailable(tenantId), this.tenantInfo(tenantId)]);
     const assets: Row[] = await this.db.autopilotAsset.findMany({
-      where: { tenantId, status: { notIn: ['used', 'removed'] } }, orderBy: { createdAt: 'desc' }, take: 300,
+      where: { tenantId, status: { notIn: ['used', 'removed', 'free'] } }, orderBy: { createdAt: 'desc' }, take: 300,
     }).catch(() => []);
     const usedCount: number = await this.db.autopilotAsset.count({ where: { tenantId, status: 'used' } }).catch(() => 0);
     const from = new Date(Date.now() - 24 * 3600 * 1000);
@@ -1463,7 +1463,7 @@ export class AutopilotService {
   /** Clear the host of one salon's bin files that are no longer needed (purgePlan). */
   async purgeTenant(tenantId: string, now = new Date()): Promise<{ files: number; rows: number }> {
     const assets: Row[] = await this.db.autopilotAsset.findMany({
-      where: { tenantId, purgedAt: null, status: { in: ['used', 'rejected'] } },
+      where: { tenantId, purgedAt: null, status: { in: ['used', 'rejected', 'free'] } },
       select: { id: true, status: true, createdAt: true, usedAt: true, purgedAt: true, postId: true, url: true, posterUrl: true, source: true }, take: 500,
     }).catch(() => []);
     if (!assets.length) return { files: 0, rows: 0 };
@@ -1568,7 +1568,7 @@ export class AutopilotService {
       if (t?.status && t.status !== 'ACTIVE') continue;
       done += 1;
       try {
-        const waiting = await this.db.autopilotAsset.count({ where: { tenantId, purgedAt: null, status: { notIn: ['used', 'rejected'] } } }).catch(() => FEED_LIBRARY_ENOUGH);
+        const waiting = await this.db.autopilotAsset.count({ where: { tenantId, purgedAt: null, status: { notIn: ['used', 'rejected', 'free'] } } }).catch(() => FEED_LIBRARY_ENOUGH);
         if (s.useExisting && waiting < FEED_LIBRARY_ENOUGH) await this.importExisting(tenantId, FEED_FILES_A_DAY).catch(() => 0);
         if (s.driveFolder && saEmail() && this.uploads) await this.importDrive(tenantId, s.driveFolder).catch(() => 0);
         const unread: Row[] = await this.db.autopilotAsset.findMany({ where: { tenantId, readAt: null }, select: { id: true }, take: FEED_FILES_A_DAY, orderBy: { createdAt: 'asc' } });
@@ -1599,7 +1599,7 @@ export class AutopilotService {
   /** Every salon that turned the autopilot on: read what is unread, keep two weeks filled. */
   async sweep(now = new Date()): Promise<void> {
     // rt362: clear old files for every salon with a bin — on or off.
-    const withBin: Row[] = await this.db.autopilotAsset.findMany({ where: { purgedAt: null, status: { in: ['used', 'rejected'] } }, distinct: ['tenantId'], select: { tenantId: true }, take: 2000 }).catch(() => []);
+    const withBin: Row[] = await this.db.autopilotAsset.findMany({ where: { purgedAt: null, status: { in: ['used', 'rejected', 'free'] } }, distinct: ['tenantId'], select: { tenantId: true }, take: 2000 }).catch(() => []);
     // rt650: first retire what the plan's posts showed long ago, so the purge that follows clears it. Asked for once a day.
     const today = now.toISOString().slice(0, 10);
     let retired: Row[] = [];

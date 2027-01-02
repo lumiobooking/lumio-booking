@@ -37,6 +37,8 @@ interface View {
   unsorted?: { count: number; items: Item[] };
   /** rt648: drafts made without a picture from their own folder, for which a fitting file has since arrived */
   renew?: { day: string; topic: string; folderName: string }[];
+  /** rt764: free pictures for the days the shop sent nothing for: on here, a library key on the server, and the days using them */
+  free?: { on: boolean; ready: boolean; days: string[] };
   /** rt739: days the machine made by itself after files arrived, last seven days */
   autoFilled?: string[];
   rules?: { freshDays: number; reuseAfterDays: number; reuseGapDays: number };
@@ -112,6 +114,14 @@ export function BinFolders({ token, L, onAdd, reloadKey, busy }: {
     await load();
   };
   useEffect(() => { void load(); }, [load, reloadKey]);
+  // rt764: free pictures on or off for this shop (Lumio's team; the API refuses anybody else)
+  const [freeBusy, setFreeBusy] = useState(false); const [freeErr, setFreeErr] = useState('');
+  const setFree = async (enabled: boolean) => {
+    if (!token || freeBusy) return; setFreeBusy(true); setFreeErr('');
+    try { await apiFetch('/content/plan-sheet/draft/free-media', { token, method: 'POST', body: { enabled } }); await load(); }
+    catch (e) { setFreeErr(e instanceof Error ? e.message : L('Chưa lưu được.', 'Could not save.')); }
+    setFreeBusy(false);
+  };
   // rt675: the counter QR of this shop — the sheet the owner prints so the staff send photos without being asked
   const [drop, setDrop] = useState<{ url: string; enabled: boolean } | null>(null);
   const [sheetCopied, setSheetCopied] = useState(false);
@@ -373,6 +383,21 @@ export function BinFolders({ token, L, onAdd, reloadKey, busy }: {
               {!!view.autoFilled?.length && <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--ink-good)' }}>{L(`Máy vừa tự làm bài cho ngày ${view.autoFilled.map(dmy).join(', ')}`, `Just made by itself, posts for: ${view.autoFilled.map(dmy).join(', ')}`)}</span>}
             </div>
           </Card>
+          {view.free && (
+            <Card>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                <h2 style={h2}>{L('Khi tiệm không gửi ảnh', 'When the shop sends nothing')}</h2>
+                <label style={{ display: 'flex', gap: 10, alignItems: 'center', minHeight: 44, fontSize: 14, fontWeight: 600, color: 'var(--ce2e8f0)', cursor: freeBusy ? 'default' : 'pointer' }}>
+                  <input type="checkbox" checked={view.free.on} disabled={freeBusy} onChange={(e: ChangeEvent<HTMLInputElement>) => void setFree(e.target.checked)} style={{ width: 18, height: 18, flex: 'none' }} />
+                  {L('Lấy ảnh, video thật từ nguồn miễn phí', 'Use real photos and clips from free libraries')}
+                </label>
+                {view.free.on && !view.free.ready && <span style={{ fontSize: 13, lineHeight: 1.45, fontWeight: 600, color: 'var(--ink-bad)' }}>{L('Chưa chạy được: máy chủ chưa có khoá Pexels hoặc Pixabay. Báo quản lý Lumio.', 'Not running yet: the server has no Pexels or Pixabay key. Tell the Lumio manager.')}</span>}
+                {view.free.days.length > 0 && <span style={{ fontSize: 13, lineHeight: 1.45, fontWeight: 600, color: 'var(--ce2e8f0)' }}>{L(`Đang dùng cho bài ngày ${view.free.days.map(dmy).join(', ')}`, `Used for the posts of ${view.free.days.map(dmy).join(', ')}`)}</span>}
+                <span style={sub}>{L('Ảnh theo đúng chủ đề trong Plan. Tiệm gửi ảnh đúng loại trước khi duyệt thì bài tự đổi sang ảnh của tiệm.', 'Pictures follow the plan\'s subject. When the shop sends a fitting photo before approval, the post changes to it by itself.')}</span>
+                {freeErr && <span role="alert" style={{ fontSize: 13, color: 'var(--ink-bad)' }}>{freeErr}</span>}
+              </div>
+            </Card>
+          )}
           <Card>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
               <h2 style={h2}>{L('Nhắc tiệm gửi', 'Ask the shop')}</h2>

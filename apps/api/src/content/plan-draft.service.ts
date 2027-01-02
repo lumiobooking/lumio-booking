@@ -45,12 +45,17 @@ import { ANY, purposeOf } from './design-topics';
 import { storeReport } from '../uploads/store-link';
 import { REELS_A_DAY, REELS_A_PASS, REELS_SHOP_DAY, RESTYLE_REEL_ACTION, RETRY_A_PASS, mayRestyleReel, twinReels, mayRetry, RESTYLE_ACTION, RESTYLE_A_DAY, RESTYLE_A_PASS, RESTYLE_MAX_DAYS, RESTYLE_MIN_HOURS, RESTYLE_SHOP_DAY, mayRestyle } from './hand-restyle';
 import { isWashHouse, WASH_BRIEF } from '../common/wash-house';
+import { FreeMediaService } from './free-media.service';
+import { FREE_A_DAY, FREE_A_PASS, FREE_ASK, FREE_HAVE, FREE_KEY, FREE_NOTE, FREE_SHOP_DAY, FREE_SOURCE, capFree, claimsOwnWork, freeDraft, freeWant, isFreeSpec, wordsOnly } from './free-media';
+import { hintOf } from './bin-hint';
 import { FILL_A_DAY, FILL_A_PASS, hourIn, mayFill, stillArriving, wordsTouched } from './library-fill';
 import { albumAsk, baAsk, cleanAlbum, cleanBeforeAfter, isAlbumSlot, splitAlbum, splitBeforeAfter, type BeforeAfterAlbum, type TextAlbum } from './text-album';
 import { statesOffer, withOffer } from '../promotions/promo-run';
 import { COVER_DAYS, DUE_DAYS_BEFORE, coverPlan, daysBetween, fitOf, folderOfItem, foldersFor, planDaysOf, slotOfEntry } from './plan-folders';
 
 type Row = any; // eslint-disable-line @typescript-eslint/no-explicit-any
+/** rt764: a post was made from free pictures (counted for the day's ceiling) */
+const FREE_ACTION = 'content.plan_free_media';
 const HTTPS = /^https:\/\//i;
 /** rt648: how a draft made from an already-posted file says so in the team's note — also how such posts are found again. */
 const REUSED_TEXT = 'DÙNG LẠI: bài này dựng từ ảnh/clip đã đăng';
@@ -95,6 +100,8 @@ export class PlanDraftService {
     @Optional() private readonly audit?: AuditService,
     @Optional() private readonly usage?: AiUsageService,
     @Optional() private readonly templates?: DesignTemplatesService,
+    /** rt764: real pictures from the free libraries, for a day the shop sent nothing for */
+    @Optional() private readonly free?: FreeMediaService,
   ) {}
 
   private get db(): Row { return this.prisma as Row; }
@@ -199,11 +206,11 @@ export class PlanDraftService {
   /** Addresses that may not be picked: in a post to come, or shown within the last REUSE_AFTER_DAYS. */
   private async taken(tenantId: string, except?: string | null): Promise<Set<string>> { return (await this.shown(tenantId, except)).taken; }
 
-  private async caption(tenantId: string, info: Awaited<ReturnType<PlanDraftService['info']>>, day: string, topic: string, brief: string, picked: BinItem[], story: StoryKind | null = null, /** rt651: also ask for the words of an album made of words (a knowledge day with no picture) — the same call */ wantAlbum: false | true | 'ba' = false): Promise<{ text: string; headline: string | null; story: ReelStory | null; order?: number[]; album?: TextAlbum | null; ba?: BeforeAfterAlbum | null }> {
+  private async caption(tenantId: string, info: Awaited<ReturnType<PlanDraftService['info']>>, day: string, topic: string, brief: string, picked: BinItem[], story: StoryKind | null = null, /** rt651: also ask for the words of an album made of words (a knowledge day with no picture) — the same call */ wantAlbum: false | true | 'ba' = false, /** rt764: the pictures are free stock ones, not this shop's */ stock = false): Promise<{ text: string; headline: string | null; story: ReelStory | null; order?: number[]; album?: TextAlbum | null; ba?: BeforeAfterAlbum | null }> {
     if (!process.env.ANTHROPIC_API_KEY && !process.env.OPENAI_API_KEY) return { text: fallbackDraft(topic, info.lang), headline: null, story: null };
     // rt701: the year goes with the month — a New Year post written with only "January" named the wrong year
     const month = new Date(`${day}T12:00:00Z`).toLocaleDateString('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' });
-    const hasMedia = picked.length ? `It will show: ${picked.map((p) => p.subject || p.category).join('; ')}.` : 'The picture is not chosen yet.';
+    const hasMedia = picked.length ? `It will show: ${picked.map((p) => p.subject || p.category).join('; ')}.${stock ? ` ${FREE_ASK}` : ''}` : 'The picture is not chosen yet.';
     // rt639: a video day's request also asks for the few lines shown on screen during the reel (the same call, no second one)
     // rt642: a reel cut from several clips whose contents the library already knows gets one line PER CLIP (still the same call)
     const subjects = picked.length >= 2 && picked.every((p) => p.mediaType === 'video') ? picked.slice(0, 3).map((p) => String(p.subject || '').trim()) : [];
@@ -211,10 +218,11 @@ export class PlanDraftService {
     const ask = `${draftAsk({ shop: info.name, city: info.city, trade: info.trade, sells: info.sells, lang: info.lang, topic, brief, month, date: new Date(`${day}T12:00:00Z`).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC' }), hasMedia: wantAlbum === 'ba' ? 'It will be shown as a set of three pictures built around the shop\'s own before and after photos.' : wantAlbum ? 'It will be shown as a set of pictures made only of words (no photo).' : hasMedia })}${story ? `\n${aligned ? clipAsk(story, subjects) : storyAsk(story)}` : ''}${wantAlbum === 'ba' ? `\n${baAsk()}` : wantAlbum ? `\n${albumAsk()}` : ''}`;
     // rt614: one language per post, and the shop's. A reply that drifts into another language (the plan itself is written
     // in Vietnamese, and the model sometimes follows it) is asked for once more; a second miss is not used at all.
+    let claimed = false;
     for (let attempt = 0; attempt < 2; attempt += 1) {
       const out = await llmChat({
         system: 'You write social media captions for one small local business. Plain text only.',
-        messages: [{ role: 'user', content: attempt === 0 ? ask : `${ask}\n\nYour last reply was not entirely in ${LANG_NAME[info.lang].en}. Write the headline and the caption ONLY in ${LANG_NAME[info.lang].en} — not one sentence in another language.` }],
+        messages: [{ role: 'user', content: attempt === 0 ? ask : claimed ? `${ask}\n\nYour last reply spoke of the pictures as this business's own work. They are not. Write it again without that.` : `${ask}\n\nYour last reply was not entirely in ${LANG_NAME[info.lang].en}. Write the headline and the caption ONLY in ${LANG_NAME[info.lang].en} — not one sentence in another language.` }],
         max_tokens: wantAlbum ? 700 : story ? 500 : 400, timeoutMs: 25_000,
       }).catch(() => ({ ok: false }) as { ok: false });
       const reply = out.ok ? (out as Row).reply : null;
@@ -231,7 +239,9 @@ export class PlanDraftService {
       const byClip = aligned && story ? splitClipScenes(al ? al.body : text, story, subjects.length) : null;
       const cut = byClip ?? splitScenes(al ? al.body : text, story);
       const split = splitHeadline(cut.body);
-      if (!wrongLanguage(`${split.headline ?? ''}\n${split.caption}`, info.lang, info.name)) {
+      // rt764: words that pass a stock picture off as the shop's own work are not used
+      claimed = stock && claimsOwnWork([split.headline ?? '', split.caption, ...cut.lines].join('\n'));
+      if (!claimed && !wrongLanguage(`${split.headline ?? ''}\n${split.caption}`, info.lang, info.name)) {
         // the on-screen lines obey the same one-language rule; a line in another language drops the whole story, not the post
         const lines = story && cut.lines.length && !wrongLanguage(cut.lines.join('. '), info.lang, info.name) ? cut.lines : [];
         return { text: split.caption, headline: split.headline, story: story && lines.length >= 2 ? { kind: story, lines, ...(byClip ? { by: 'clip' as const } : {}) } : null, ...(byClip && lines.length ? { order: byClip.order } : {}), ...(wantAlbum === true ? { album } : {}), ...(wantAlbum === 'ba' ? { ba } : {}) };
@@ -264,7 +274,7 @@ export class PlanDraftService {
    * is a draft in "writing": nothing is sent anywhere until a person
    * presses "Gửi khách duyệt".
    */
-  private async draftFor(tenantId: string, day: string, who: AuthenticatedUser, ask: Pick<DayRequest, 'assetIds' | 'media' | 'message' | 'time'> | null = null, /** rt686: nothing in the library fits → a set of designed word pictures, whatever the subject (the staff asked the machine to design a post that has no picture) */ albumAny = false, /** rt711: a promotion's post — not a day of the plan: the sheet is neither read for it nor written */ promo: PromoPost | null = null, /** rt739: the empty draft this day already has — it is filled in place (same id, same row on the calendar) */ into: string | null = null): Promise<{ id: string; created: boolean }> {
+  private async draftFor(tenantId: string, day: string, who: AuthenticatedUser, ask: Pick<DayRequest, 'assetIds' | 'media' | 'message' | 'time'> | null = null, /** rt686: nothing in the library fits → a set of designed word pictures, whatever the subject (the staff asked the machine to design a post that has no picture) */ albumAny = false, /** rt711: a promotion's post — not a day of the plan: the sheet is neither read for it nor written */ promo: PromoPost | null = null, /** rt739: the empty draft this day already has — it is filled in place (same id, same row on the calendar) */ into: string | null = null, /** rt764: made again only if a picture is found; else the post is left as it is */ onlyWithPicture = false): Promise<{ id: string; created: boolean }> {
     const month = day.slice(0, 7);
     const e = promo ? ({ day, pillar: 'promotion', topic: promo.topic, detail: promo.detail, mediaUrl: '', air: [], format: 'poster', postId: null, updatedAt: null, updatedBy: null } as unknown as PlanSheet[string]) : (await this.sheetOf(tenantId, month))[day];
     if (!e || !(e.topic.trim() || e.detail.trim())) throw new BadRequestException('Ngày này chưa có chủ đề trong Plan.');
@@ -295,18 +305,30 @@ export class PlanDraftService {
     const manual = chosen.length > 0 || own.length > 0;
     if (manual) { picked = chosen; reused = false; }
     const want = wantedFolders(e, defs);
-    const standIn = !manual && picked.length && fitOf(picked[0], want, defs) !== 'first'
-      ? ` Ảnh thay thế: bài này cần ảnh thư mục "${defs.find((d) => d.key === want.first)?.name}", kho chưa có nên máy lấy tạm ảnh khác — nên đổi khi tiệm gửi ảnh đúng loại.` : '';
     // rt653: "Vấn đề và giải pháp" as an album is built around the shop's own before and after — when the library holds a
     // pair sent together (pickBeforeAfter). No pair → the day is drafted as before.
     const slot = slotOfEntry(e);
     const pair = !manual && !promo && slot === 'problem' && !/video|reel|clip/i.test(e.format) ? pickBeforeAfter(bin, shown.taken, shown.again) : null;
+    // rt764 — NOTHING OF THE SHOP'S FITS THIS DAY → real pictures of its subject from the free libraries. A file shot for
+    // this very day, and one from the day's own folder or its stand-in, are the shop's own and always come first.
+    const day4 = (a: BinItem) => hintOf(a.flags).day === day.slice(5);
+    const lacks = !manual && !pair && !!this.free && (!picked.length || (fitOf(picked[0], want, defs) === 'other' && !day4(picked[0])));
+    const isVideo = /video|reel|clip/i.test(e.format);
+    const freeCount = lacks ? capFree(pickCount({ slot: promo ? 'offer' : slotOfEntry(e), album: /album|carousel/i.test(e.format), near: await this.countsNear(tenantId, day), have: FREE_HAVE })) : count;
+    const stock = lacks ? await this.free!.find(tenantId, { trade: styleFor(info.industry).key, brief: info.trade, sells: info.sells, market: info.market, topic: e.topic, detail: briefOf(e.detail), slot: promo ? 'offer' : slotOfEntry(e), day, video: isVideo, want: freeWant(isVideo, photosFor(freeCount)) })
+      .catch((err) => { this.log.warn(`free pictures ${tenantId} ${day}: ${(err as Error).message}`); return [] as BinItem[]; }) : [];
+    const isStock = stock.length > 0;
+    if (isStock) { picked = stock; reused = false; }
+    if (onlyWithPicture && into && (!picked.length || reused)) return { id: into, created: false };
+    const standIn = isStock ? ` ${FREE_NOTE} (${[...new Set(stock.map((a) => (/pixabay/i.test(String((a as { createdBy?: string }).createdBy ?? '')) ? 'Pixabay' : 'Pexels')))].join(', ')}): kho chưa có file hợp chủ đề này. Đây KHÔNG phải ảnh của tiệm: không viết là "khách của tiệm", "tiệm vừa làm". Tiệm gửi ảnh đúng loại trước khi duyệt thì máy tự đổi sang ảnh của tiệm.`
+      : !manual && picked.length && fitOf(picked[0], want, defs) !== 'first'
+      ? ` Ảnh thay thế: bài này cần ảnh thư mục "${defs.find((d) => d.key === want.first)?.name}", kho chưa có nên máy lấy tạm ảnh khác — nên đổi khi tiệm gửi ảnh đúng loại.` : '';
     // rt642: a day that opens on the shop's own "before" picture is a before/after: its two words are fixed, nothing is asked for
     const ba = !!picked[0]?.flags.includes('before');
     // rt651: a knowledge day with nothing to show is drawn as an album of words — asked for with the caption, never for a
     // subject that needs the real picture (the team, the room, a result)
     const wantAlbum = !manual && !picked.length && (albumAny || isAlbumSlot(slot));
-    const written = await this.caption(tenantId, info, day, e.topic, briefOf(e.detail), pair ?? picked, ba ? null : storyKind(e), pair ? 'ba' : wantAlbum);
+    const written = await this.caption(tenantId, info, day, e.topic, briefOf(e.detail), pair ?? picked, ba ? null : storyKind(e), pair ? 'ba' : wantAlbum, isStock);
     let album = wantAlbum ? written.album ?? null : null;
     // rt711: the cover of a promotion's word album says the offer's own words; an album that states another offer is not used
     if (album && promo) album = statesOffer([album.kicker, album.title, album.sub, album.close, ...album.panels.flatMap((x) => [x.word, ...x.points])].join('. ')) ? null : cleanAlbum({ ...album, title: promo.headline, sub: promo.sub });
@@ -334,7 +356,7 @@ export class PlanDraftService {
       : baAlbum
       ? `Bài nháp tự tạo từ Plan tháng: "${e.topic}". Máy dựng bộ ảnh Trước/Sau 3 trang từ hai ảnh của tiệm (ảnh "trước khi làm" và ảnh thành phẩm gửi gần nó nhất); dựng xong bài tự cập nhật. KIỂM TRA TRƯỚC KHI DUYỆT: hai ảnh phải là của CÙNG MỘT KHÁCH. Nếu không phải, đổi ảnh hoặc làm lại bài.`
       : design
-      ? `Bài nháp tự tạo từ Plan tháng: "${e.topic}". Máy đang dựng ${design.kind === 'video' || design.kind === 'slideshow' ? 'video' : 'ảnh'} từ kho theo phong cách của tiệm; dựng xong bài tự cập nhật. Đổi ảnh/clip thì máy thôi dựng.`
+      ? `Bài nháp tự tạo từ Plan tháng: "${e.topic}". Máy đang dựng ${design.kind === 'video' || design.kind === 'slideshow' ? 'video' : 'ảnh'}${isStock ? '' : ' từ kho'} theo phong cách của tiệm; dựng xong bài tự cập nhật. Đổi ảnh/clip thì máy thôi dựng.`
       : picked.length
       ? `Bài nháp tự tạo từ Plan tháng: "${e.topic}". Ảnh/clip gợi ý từ kho, đổi nếu chưa hợp.`
       : album
@@ -342,7 +364,7 @@ export class PlanDraftService {
       : `Bài nháp tự tạo từ Plan tháng: "${e.topic}". Kho chưa có ảnh/clip hợp — chọn trong kho hoặc chuyển cho thiết kế. Khi tiệm gửi file hợp chủ đề, máy tự làm tiếp bài này.`;
     const again = reused ? ` ${REUSED_TEXT} (hơn ${REUSE_AFTER_DAYS} ngày trước) vì kho không còn file chưa dùng cho chủ đề này. Máy đã chọn kiểu thiết kế khác lần trước; nhân viên xem kỹ trước khi duyệt và đổi ngay khi tiệm gửi file mới.` : '';
     // rt680: a post the machine makes goes on every channel the shop has connected, not only the plan row's default
-    const auto = await this.channelsFor(tenantId, { message, media: media as never }, channelsOf(e.air));
+    const auto = await this.channelsFor(tenantId, { message, media: media as never }, channelsOf(e.air), false, isStock);
     const r = await this.publisher.save(who, { ...(into ? { id: into } : {}), channels: auto.channels, message, media, scheduledAt: `${day}T${ask?.time ?? DRAFT_HOUR}`, status: 'draft', stage: 'writing', teamNote: `${promo ? note.replace(/Bài nháp tự tạo từ Plan tháng: "[^"]*"\./, 'Bài khuyến mãi máy tự làm. Chỉ đăng khi chủ tiệm đồng ý.') : note}${baAlbum ? '' : standIn}${baAlbum ? '' : again}${into ? ' Kho vừa có file mới nên máy tự làm tiếp bài đang trống này.' : ''}${channelNote(auto)}` });
     if (!r?.id) throw new BadRequestException('Chưa tạo được bài nháp.');
     // rt589: hand it to the designer machine (the render station, or the salon's autopilot page when open):
@@ -353,10 +375,14 @@ export class PlanDraftService {
         const photoCount = picked.filter((a) => design.assetIds.includes(a.id) && (a as { mediaType?: string }).mediaType !== 'video').length || design.assetIds.length;
         const clipCount = picked.filter((a) => design.assetIds.includes(a.id) && (a as { mediaType?: string }).mediaType === 'video').length;
         // photos the staff chose themselves are all shown; the machine's own come to the number picked above
-        const fb = design.kind === 'video' || design.kind === 'slideshow' || manual ? null : countFor(count, photoCount);
+        const fb = design.kind === 'video' || design.kind === 'slideshow' || manual ? null : countFor(isStock ? freeCount : count, photoCount);
         const full = await this.specOf(tenantId, info, day, e, { ...design, pictures: fb ?? undefined }, inLanguage(written.headline, info.lang, fallbackHeadline(lead?.category ?? 'result', info.lang, info.industry), info.name), lead?.framing, photoCount, reused ? 1 : 0, written.story, [], clipCount ? Math.min(4, clipCount) : Math.min(5, design.assetIds.length), null, { ...(promo ? { slot: 'offer' as const } : {}), category: lead?.category });
-        await this.db.scheduledPost.updateMany({ where: { id: r.id, tenantId }, data: { designState: 'todo', designSpec: { ...full, ...(fb ? { fb } : {}), ...(promo ? { headline: promo.headline, sub: promo.sub, promo } : {}) } as never, assetIds: design.assetIds } });
+        await this.db.scheduledPost.updateMany({ where: { id: r.id, tenantId }, data: { designState: 'todo', designSpec: { ...full, ...(fb ? { fb } : {}), ...(isStock ? { free: 1 } : {}), ...(promo ? { headline: promo.headline, sub: promo.sub, promo } : {}) } as never, assetIds: design.assetIds } });
       } catch (err) { this.log.warn(`design spec ${r.id}: ${(err as Error).message}`); }
+    }
+    if (isStock) {
+      await this.db.autopilotAsset.updateMany({ where: { tenantId, source: FREE_SOURCE, id: { in: stock.map((a) => a.id) } }, data: { postId: r.id } }).catch(() => undefined);
+      await this.audit?.log({ tenantId, userId: who.userId ?? null, action: FREE_ACTION, resourceType: 'scheduled_post', resourceId: r.id, metadata: { day, files: stock.length, clips: stock.filter((a) => a.mediaType === 'video').length } }).catch(() => undefined);
     }
     if (baAlbum && pair) {
       try {
@@ -419,14 +445,14 @@ export class PlanDraftService {
     const sheet: PlanSheet = Object.assign({}, ...(await Promise.all(months.map((m) => this.sheetOf(tenantId, m)))));
     const planned = Object.values(sheet).filter((e) => e.day >= today && e.day <= end && (e.topic.trim() || e.detail.trim())).sort((a, b) => a.day.localeCompare(b.day));
     const ids = planned.map((e) => e.postId).filter((x): x is string => !!x);
-    const posts: Row[] = ids.length ? await this.db.scheduledPost.findMany({ where: { tenantId, id: { in: ids } }, select: { id: true, status: true, media: true, assetIds: true } }).catch(() => []) : [];
+    const posts: Row[] = ids.length ? await this.db.scheduledPost.findMany({ where: { tenantId, id: { in: ids } }, select: { id: true, status: true, media: true, assetIds: true, designSpec: true } }).catch(() => []) : [];
     const items = await this.bin(tenantId);
     const shown = await this.shown(tenantId);
     const taken = shown.taken;
     const entries = planned.map((e) => {
       const p = posts.find((x) => x.id === e.postId);
       const w = wantedFolders(e, defs);
-      return { day: e.day, topic: String(e.topic || '').slice(0, 120), first: w.first, alt: w.alt, video: /video|reel|clip/i.test(String(e.format ?? '')), done: !!p && p.status !== 'cancelled' && Array.isArray(p.media) && p.media.length > 0 };
+      return { day: e.day, topic: String(e.topic || '').slice(0, 120), first: w.first, alt: w.alt, video: /video|reel|clip/i.test(String(e.format ?? '')), done: !!p && p.status !== 'cancelled' && Array.isArray(p.media) && p.media.length > 0 && !isFreeSpec(p.designSpec) /* rt764: a free picture fills the post, the shop is still asked for its own */ };
     });
     const cover = coverPlan(entries, items, defs, (day, tk) => pickBin(items, sheet[day], new Set([...tk, ...shown.again]), defs)[0] ?? null, taken);
     const heldFor = new Map(cover.days.filter((d) => d.itemId).map((d) => [d.itemId as string, d.day]));
@@ -444,7 +470,7 @@ export class PlanDraftService {
       return !!cand && fitOf(cand, w, defs) === 'first';
     }).map((e) => ({ day: e.day, topic: String(e.topic || '').slice(0, 120), folderName: defs.find((d) => d.key === wantedFolders(e, defs).first)?.name ?? '' }));
     const freeItems = items.filter((a) => !taken.has(a.url));
-    const all: Row[] = await this.db.autopilotAsset.findMany({ where: { tenantId, purgedAt: null }, select: { status: true, reason: true, createdAt: true, mediaType: true, sourceRef: true }, orderBy: { createdAt: 'desc' }, take: 2000 }).catch(() => []);
+    const all: Row[] = await this.db.autopilotAsset.findMany({ where: { tenantId, purgedAt: null, source: { not: FREE_SOURCE } }, select: { status: true, reason: true, createdAt: true, mediaType: true, sourceRef: true }, orderBy: { createdAt: 'desc' }, take: 2000 }).catch(() => []);
     const face = (r: Row) => /^Có mặt khách/.test(String(r.reason ?? ''));
     // rt630: what the shop sent that cannot be used yet, shown IN its folder with the reason — the team sees why a clip
     // "is not in the library" without leaving the page (a real case, 24/12/2026: 18 clips sent, none usable, none visible here)
@@ -467,6 +493,8 @@ export class PlanDraftService {
       days: cover.days.map(({ itemId: _i, ...d }) => d),
       // rt739: the days the machine went back to by itself when files arrived, last seven days (this tenant's log only)
       autoFilled: ((await Promise.resolve().then(() => this.db.auditLog.findMany({ where: { tenantId, action: 'content.plan_draft_filled', createdAt: { gte: new Date(now.getTime() - 7 * 86_400_000) } }, select: { metadata: true }, orderBy: { createdAt: 'desc' }, take: 60 })).catch(() => [])) as Row[] ?? []).map((x) => String((x.metadata as Row)?.day ?? '')).filter((d, i, a) => /^\d{4}-\d{2}-\d{2}$/.test(d) && a.indexOf(d) === i).sort(),
+      // rt764: coming posts made from free pictures because the shop sent nothing for them
+      free: { on: this.free ? await this.free.enabled(tenantId) : false, ready: this.free?.available() ?? false, days: planned.filter((e) => isFreeSpec(posts.find((x) => x.id === e.postId && x.status !== 'cancelled')?.designSpec)).map((e) => e.day) },
       renew, rules: { freshDays: FRESH_DAYS, reuseAfterDays: REUSE_AFTER_DAYS, reuseGapDays: REUSE_GAP_DAYS },
       // rt670: what the shop sent lately, by its own day — this tenant's rows only (the query above is scoped by tenantId)
       received: {
@@ -551,7 +579,7 @@ export class PlanDraftService {
       const sheet = await this.sheetOf(tenantId, m);
       if (Object.values(sheet).some((e) => e.day >= today && (e.topic.trim() || e.detail.trim()))) return true;
     }
-    const any: number = await this.db.autopilotAsset.count({ where: { tenantId, purgedAt: null } }).catch(() => 0);
+    const any: number = await this.db.autopilotAsset.count({ where: { tenantId, purgedAt: null, source: { not: FREE_SOURCE } } }).catch(() => 0);
     return any > 0;
   }
 
@@ -664,7 +692,7 @@ export class PlanDraftService {
       old ? `This post was written once already and the team asked for it to be written again. Give it a different opening line and different wording from this earlier version:\n"${old.slice(0, 600)}"` : ''].filter(Boolean).join('\n');
     const ids: string[] = Array.isArray(p.assetIds) ? p.assetIds.filter((x: unknown): x is string => typeof x === 'string').slice(0, 10) : [];
     const assets: Row[] = ids.length ? await this.db.autopilotAsset.findMany({ where: { tenantId, id: { in: ids } }, select: { id: true, url: true, posterUrl: true, mediaType: true, category: true, subject: true, quality: true, flags: true, faceOk: true, createdAt: true } }).catch(() => []) : [];
-    const written = await this.caption(tenantId, info, day, topic, brief, assets.map((a) => ({ ...a, flags: Array.isArray(a.flags) ? a.flags : [], createdAt: new Date(a.createdAt) })) as BinItem[]);
+    const written = await this.caption(tenantId, info, day, topic, brief, assets.map((a) => ({ ...a, flags: Array.isArray(a.flags) ? a.flags : [], createdAt: new Date(a.createdAt) })) as BinItem[], null, false, isFreeSpec(p.designSpec));
     let message = stripFlags(written.text).trim();
     if (promo) message = withOffer(written.text === fallbackDraft(topic, info.lang) || statesOffer(message) ? promo.fallback : message, promo.offer);
     if (!message) throw new BadRequestException('Máy chưa viết được, thử lại sau ít phút.');
@@ -1101,7 +1129,7 @@ export class PlanDraftService {
     const kept = promoOf(p.designSpec);
     // rt615: the album's other pictures go back to their originals so they are cut again (and signed with the shop's name)
     const album = kind === 'carousel' ? slidesToOriginals(p.media, assets.map((a) => (a.mediaType === 'video' ? null : String(a.url ?? '')))) : null;
-    const done = await this.db.scheduledPost.updateMany({ where: { id: p.id, tenantId, status: restyle ? 'draft' : { in: ['draft', 'scheduled'] }, ...(restyle ? { designState: 'done', approvedAt: null } : {}) }, data: { designState: 'todo', designSpec: { ...full, ...(typeof (p.media as Row[] | null)?.[0]?.url === 'string' ? { was: String((p.media as Row[])[0].url) } : {}), ...(restyle ? { hand: restyleAs === RESTYLE_REEL_ACTION ? 3 : 1 } : {}), ...(Number.isInteger((p.designSpec as Row)?.fb) ? { fb: (p.designSpec as Row).fb } : {}), ...(tune ? { tune } : {}), ...(kept ? { headline: kept.headline, sub: kept.sub, promo: kept } : {}) } as never, ...(album ? { media: album as never } : {}) } });
+    const done = await this.db.scheduledPost.updateMany({ where: { id: p.id, tenantId, status: restyle ? 'draft' : { in: ['draft', 'scheduled'] }, ...(restyle ? { designState: 'done', approvedAt: null } : {}) }, data: { designState: 'todo', designSpec: { ...full, ...(isFreeSpec(p.designSpec) ? { free: 1 } : {}), ...(typeof (p.media as Row[] | null)?.[0]?.url === 'string' ? { was: String((p.media as Row[])[0].url) } : {}), ...(restyle ? { hand: restyleAs === RESTYLE_REEL_ACTION ? 3 : 1 } : {}), ...(Number.isInteger((p.designSpec as Row)?.fb) ? { fb: (p.designSpec as Row).fb } : {}), ...(tune ? { tune } : {}), ...(kept ? { headline: kept.headline, sub: kept.sub, promo: kept } : {}) } as never, ...(album ? { media: album as never } : {}) } });
     if (!done?.count) throw new BadRequestException('Bài vừa đổi trạng thái, thử lại.');
     await this.audit?.log({ tenantId, userId: user.userId ?? null, action: restyle ? restyleAs : 'content.plan_redesign', resourceType: 'scheduled_post', resourceId: p.id, metadata: { day, kind, ...(pick ? { tpl: pick } : {}) } }).catch(() => undefined);
   }
@@ -1207,8 +1235,13 @@ export class PlanDraftService {
   }
 
   /** rt680: the post's channels plus every connected one that accepts it; a failure to read connections changes nothing. */
-  private async channelsFor(tenantId: string, draft: { message: string; media: never }, base: never[] | string[], strict = false): Promise<{ channels: never[]; skipped: { channel: string; why: string }[] }> {
-    try { return await this.publisher.autoChannels(tenantId, draft, base as never, strict) as never; }
+  private async channelsFor(tenantId: string, draft: { message: string; media: never }, base: never[] | string[], strict = false, /** rt764 */ stock = false): Promise<{ channels: never[]; skipped: { channel: string; why: string }[] }> {
+    try {
+      const a = await this.publisher.autoChannels(tenantId, draft, base as never, strict) as unknown as { channels: string[]; skipped: { channel: string; why: string }[] };
+      // rt764: Google Business Profile takes no stock pictures (they are to be taken at the place): such a post goes to the shop's other channels
+      if (stock && a.channels.includes('google') && a.channels.length > 1) return { channels: a.channels.filter((c) => c !== 'google') as never[], skipped: [...a.skipped, { channel: 'google', why: 'Google không nhận ảnh từ nguồn miễn phí, chỉ nhận ảnh chụp tại tiệm' }] };
+      return a as never;
+    }
     catch { return { channels: base as never[], skipped: [] }; }
   }
 
@@ -1293,7 +1326,7 @@ export class PlanDraftService {
     const had: Row[] = Array.isArray(p.channels) && p.channels.length ? p.channels : channelsOf(e.air);
     // rt680: locking it on the calendar is when the channels are settled — every connected channel that accepts this
     // post is added (a draft made before this rule gets them here); one that would refuse it is left out, not forced
-    const auto = action === 'send' ? await this.channelsFor(tenantId, { message, media: media as never }, had as never, true) : { channels: had as never[], skipped: [] };
+    const auto = action === 'send' ? await this.channelsFor(tenantId, { message, media: media as never }, had as never, true, isFreeSpec(p.designSpec)) : { channels: had as never[], skipped: [] };
     let channels: never[] = auto.channels;
     // rt682: TikTok goes on a plan post when the staff chose its privacy level in the panel (TikTok's rule: the person
     // posting chooses, no default). Judged before anything is saved, so a refusal is read by the person who chose.
@@ -1464,12 +1497,12 @@ export class PlanDraftService {
     if (!days.length) return { made: 0, more: false };
     const ids = days.map((e) => e.postId).filter((x): x is string => !!x);
     const posts: Row[] = ids.length ? await this.db.scheduledPost.findMany({
-      where: { tenantId, id: { in: ids } }, select: { id: true, status: true, stage: true, media: true, designState: true, writerName: true, designerName: true, scheduledAt: true, createdAt: true, updatedAt: true, message: true },
+      where: { tenantId, id: { in: ids } }, select: { id: true, status: true, stage: true, media: true, designState: true, writerName: true, designerName: true, scheduledAt: true, createdAt: true, updatedAt: true, message: true, designSpec: true, approvedAt: true, reviewRequestedAt: true },
     }) : [];
     // today without a post is a person's to decide; a later day without one is made here instead of tomorrow morning
-    const open = days.map((e) => ({ e, p: posts.find((x) => x.id === e.postId) ?? null })).filter(({ e, p }) => (e.postId ? !!p && mayFill(p, now) : e.day > today));
+    const open = days.map((e) => ({ e, p: posts.find((x) => x.id === e.postId) ?? null })).filter(({ e, p }) => (e.postId ? !!p && (mayFill(p, now) || freeDraft(p, now) || wordsOnly(p, now)) : e.day > today));
     if (!open.length) return { made: 0, more: false };
-    const fresh: Row[] = await this.db.autopilotAsset.findMany({ where: { tenantId, purgedAt: null, createdAt: { gte: new Date(now.getTime() - 3_600_000) } }, select: { createdAt: true, readAt: true }, take: 300 });
+    const fresh: Row[] = await this.db.autopilotAsset.findMany({ where: { tenantId, purgedAt: null, source: { not: FREE_SOURCE }, createdAt: { gte: new Date(now.getTime() - 3_600_000) } }, select: { createdAt: true, readAt: true }, take: 300 });
     if (stillArriving(fresh as never, now)) return { made: 0, more: true };
     const used: number = await this.db.auditLog.count({ where: { tenantId, action: 'content.plan_draft_filled', createdAt: { gte: new Date(now.getTime() - 24 * 3_600_000) } } });
     const info = await this.info(tenantId); const defs = foldersFor(styleFor(info.industry).key); const bin = await this.bin(tenantId);
@@ -1478,15 +1511,73 @@ export class PlanDraftService {
     for (const { e, p } of open) {
       // looked at again for each day: the one before may have taken the file. Nothing for this day = nothing is asked of the AI
       const shown = await this.shown(tenantId, p?.id ?? null);
-      if (!pickBin(bin, e, new Set([...shown.taken, ...shown.again]), defs, { recent: shown.recent, market: info.market }).length) continue;
+      const own = pickBin(bin, e, new Set([...shown.taken, ...shown.again]), defs, { recent: shown.recent, market: info.market }); if (!own.length) continue;
+      // rt764: a draft made from free pictures, or of words only, gives way to the shop's own file of the right kind, as long as nobody has touched it
+      const bare = !p || mayFill(p, now);
+      if (!bare && ((fitOf(own[0], wantedFolders(e, defs), defs) === 'other' && hintOf(own[0].flags).day !== e.day.slice(5)) || !(await this.asMade(tenantId, p)))) continue;
       if (made >= FILL_A_PASS || used + made >= FILL_A_DAY) return { made, more: true };
-      const ask = p ? { assetIds: [], media: [], message: wordsTouched(p) ? String(p.message ?? '') : '', time: hourIn(p.scheduledAt, info.tz) } : null;
+      const ask = p ? { assetIds: [], media: [], message: bare && wordsTouched(p) ? String(p.message ?? '') : '', time: hourIn(p.scheduledAt, info.tz) } : null;
       const r = await this.draftFor(tenantId, e.day, who, ask, false, null, p?.id ?? null);
       if (!r.created) continue;
       made += 1;
       await this.audit?.log({ tenantId, userId: null, action: 'content.plan_draft_filled', resourceType: 'scheduled_post', resourceId: r.id, metadata: { day: e.day, inPlace: !!p } }).catch(() => undefined);
     }
     return { made, more: false };
+  }
+
+  /** rt764: is this post still as the machine left it? Its own clock has not moved since the machine drew it (or it is waiting to be drawn since the machine made it). */
+  private async asMade(tenantId: string, p: Row): Promise<boolean> {
+    if (p.designState === 'todo') return !wordsTouched(p);
+    const t = await this.lastTouch(tenantId, String(p.id));
+    return !!t && t.action === 'autopilot.designed' && Math.abs(new Date(p.updatedAt).getTime() - t.at) <= 2 * 60_000;
+  }
+
+  /** rt764: posts no free picture was found for, and when: not asked about again the same day. */
+  private readonly noFree = new Map<string, number>();
+  /**
+   * rt764 — DRAFTS ALREADY WAITING WITH WORDS ONLY. A shop that sends nothing has its next two weeks drafted without a
+   * picture, or as albums of words. They are given real pictures from the free libraries, nearest day first, a few a pass.
+   * Read across shops; each post is made again under its own shop, in place. Returns how many.
+   */
+  async fillFromFree(now = new Date()): Promise<number> {
+    if (!this.free?.available() || !storeReport().ok) return 0;
+    const done: Row[] = await this.db.auditLog.findMany({ where: { action: FREE_ACTION, createdAt: { gte: new Date(now.getTime() - 24 * 3_600_000) } }, select: { tenantId: true }, take: FREE_A_DAY * 3 });
+    if (done.length >= FREE_A_DAY) return 0;
+    const perShop = new Map<string, number>(); for (const d of done) perShop.set(String(d.tenantId), (perShop.get(String(d.tenantId)) ?? 0) + 1);
+    for (const [id, at] of this.noFree) if (now.getTime() - at > 24 * 3_600_000) this.noFree.delete(id);
+    const rows: Row[] = await this.db.scheduledPost.findMany({
+      where: { status: 'draft', approvedAt: null, tenant: { status: 'ACTIVE' }, scheduledAt: { gte: new Date(now.getTime() + 2 * 3_600_000), lte: new Date(now.getTime() + DRAFT_AHEAD_DAYS * 86_400_000) } }, orderBy: { scheduledAt: 'asc' }, take: 1200,
+      select: { id: true, tenantId: true, status: true, stage: true, media: true, designState: true, writerName: true, designerName: true, scheduledAt: true, createdAt: true, updatedAt: true, message: true, designSpec: true, approvedAt: true, reviewRequestedAt: true },
+    });
+    let made = 0; let tried = 0; const off = new Set<string>();
+    for (const p of rows) {
+      if (tried >= FREE_A_PASS || done.length + made >= FREE_A_DAY) break;
+      const tenantId = String(p.tenantId); if (off.has(tenantId) || this.noFree.has(p.id) || !wordsOnly(p, now) || (perShop.get(tenantId) ?? 0) >= FREE_SHOP_DAY) continue;
+      if (!(await this.free.enabled(tenantId))) { off.add(tenantId); continue; }
+      const ok = await this.alone(tenantId, () => this.freeOne(tenantId, p, now)).catch((err) => { this.log.warn(`free fill ${tenantId} ${p.id}: ${(err as Error).message}`); return false; });
+      if (ok === null) { this.noFree.set(p.id, now.getTime()); continue; }
+      tried += 1; if (ok) { made += 1; perShop.set(tenantId, (perShop.get(tenantId) ?? 0) + 1); } else this.noFree.set(p.id, now.getTime());
+    }
+    return made;
+  }
+  /** One waiting post of one shop. null = not the machine's to change (nothing was asked of the AI); false = nothing found. */
+  private async freeOne(tenantId: string, p: Row, now: Date): Promise<boolean | null> {
+    const bare = mayFill(p, now); if (!bare && !(await this.asMade(tenantId, p))) return null;
+    const { e } = await this.entryOf(tenantId, p); if (e.postId !== p.id || !isDayKey(e.day) || !(e.topic.trim() || e.detail.trim())) return null;
+    if (!(await this.sheetOf(tenantId, e.day.slice(0, 7)))[e.day]) return null;
+    const info = await this.info(tenantId); const who = { tenantId, userId: null, email: 'Lumio (plan tự động)', role: UserRole.SUPER_ADMIN } as unknown as AuthenticatedUser;
+    const ask = { assetIds: [], media: [], message: bare && wordsTouched(p) ? String(p.message ?? '') : '', time: hourIn(p.scheduledAt, info.tz) };
+    await this.draftFor(tenantId, e.day, who, ask, false, null, p.id, true);
+    const after: Row = await this.db.scheduledPost.findFirst({ where: { id: p.id, tenantId }, select: { media: true, designSpec: true } });
+    return Array.isArray(after?.media) && after.media.length > 0 && !(after.designSpec as Row)?.text;
+  }
+
+  /** rt764: free pictures on or off for one shop. The Lumio team only. */
+  async setFree(user: AuthenticatedUser, body: { enabled?: unknown }) {
+    const tenantId = this.team(user); const enabled = body?.enabled !== false;
+    await this.db.setting.upsert({ where: { tenantId_key: { tenantId, key: FREE_KEY } }, create: { tenantId, key: FREE_KEY, value: { enabled } }, update: { value: { enabled } } });
+    await this.audit?.log({ tenantId, userId: user.userId ?? null, action: 'content.free_media_setting', resourceType: 'setting', resourceId: FREE_KEY, metadata: { enabled } }).catch(() => undefined);
+    return { ok: true, enabled };
   }
 }
 

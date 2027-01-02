@@ -39,6 +39,9 @@ export class PlanDraftScheduler implements OnModuleInit, OnModuleDestroy {
       this.lookedAt = at; this.later = r.later;
       if (r.made) this.logger.log(`Library fill: ${r.made} waiting posts made from new files.`);
     } catch (e) { this.logger.warn(`Library fill: ${(e as Error).message}`); }
+    // rt764: then the waiting drafts of words only are given real pictures from the free libraries
+    try { const n = await this.drafts.fillFromFree(at); if (n) this.logger.log(`Free pictures: ${n} waiting posts made.`); }
+    catch (e) { this.logger.warn(`Free pictures: ${(e as Error).message}`); }
     // rt745: posts given up on (the media host was full) get one more go, before anything is drawn for looks
     try { const n = await this.drafts.retrySkipped(at); if (n) this.logger.log(`Design retry: ${n} posts queued again.`); }
     catch (e) { this.logger.warn(`Design retry: ${(e as Error).message}`); }

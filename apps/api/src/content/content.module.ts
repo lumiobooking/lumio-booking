@@ -60,6 +60,7 @@ import { MusicLibraryService } from './music-library.service';
 import { DesignTemplatesController, DesignTemplatesStationController } from './design-templates.controller';
 import { DesignTemplatesService } from './design-templates.service';
 import { PlanDraftService } from './plan-draft.service';
+import { FreeMediaService } from './free-media.service';
 import { PromoRunService } from './promo-run.service';
 import { PromoRunController, PromoRunPublicController } from './promo-run.controller';
 import { PlanDraftScheduler } from './plan-draft.scheduler';
@@ -77,7 +78,7 @@ import { ProgramDeskService } from './program-desk.service';
     ContentService, ContentAdminService, ContentChatService, SocialPublishService, ContentScheduler, TrendFeedService, TrendPicksService, AdsProposalService, ProgramPlaysService, ClientProgramsService, PinterestConnectService, PostReviewService,
     SuggestionsService,
     // rt504: the plan's day panel makes the post.
-    PlanDraftService, PromoRunService, PlanDraftScheduler, ShopStartService, ProgramDeskService, DesignTemplatesService, DirectUploadService,
+    FreeMediaService, PlanDraftService, PromoRunService, PlanDraftScheduler, ShopStartService, ProgramDeskService, DesignTemplatesService, DirectUploadService,
     PlacesService,
     // rt357: the content autopilot (bin → read → judged → two weeks of posts).
     AutopilotService, MusicLibraryService, PhotoDropService, AutopilotScheduler, RecipeLearnService, BookButtonsService, AiAnswersService, SiteArticlesService, SeoReportService, GoogleSetupService, ClientEvalService, ApiKeyGuard,

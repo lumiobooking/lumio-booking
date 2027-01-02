@@ -570,7 +570,7 @@ export interface PurgeAsset { id: string; status: string; createdAt: Date; usedA
 
 /** Is the file a copy Lumio made for the autopilot (and so may delete)? Library, footage and shop-sent files belong elsewhere. */
 export function ownsFile(source: string | null | undefined): boolean {
-  return !source || source === 'bin' || source === 'drive';
+  return !source || source === 'bin' || source === 'drive' || source === 'free';
 }
 export interface PurgePost { id: string; status: string; postedAt: Date | null; updatedAt: Date }
 
@@ -594,6 +594,13 @@ export function purgePlan(assets: PurgeAsset[], posts: PurgePost[], now: Date): 
     if (a.status === 'rejected') {
       // A Drive item keeps its row (so it is not imported again); only our copy goes.
       if (a.createdAt.getTime() < cut) out.push({ id: a.id, drop: (a.source ?? 'bin') === 'bin' });
+      continue;
+    }
+    // rt764: a free picture follows its post: gone once the post went out long ago, or when the post it was brought for is no more.
+    // The row stays, so this shop is never given the same picture again.
+    if (a.status === 'free') {
+      const q = a.postId ? byId.get(a.postId) : undefined; const out2 = q?.status === 'posted' ? q.postedAt : null;
+      if ((out2 && out2.getTime() < cut) || ((!q || q.status === 'cancelled') && a.createdAt.getTime() < now.getTime() - 7 * 24 * 3600 * 1000)) out.push({ id: a.id, drop: false });
       continue;
     }
     if (a.status !== 'used' || !a.postId) continue;

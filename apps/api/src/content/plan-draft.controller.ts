@@ -39,6 +39,12 @@ export class PlanDraftController {
     return this.drafts.approveWeek(user, day, body ?? {});
   }
 
+  /** rt764: free pictures for the days this shop sends nothing for, on or off. Lumio's team only (checked in the service). */
+  @Post('free-media')
+  freeMedia(@CurrentUser() user: AuthenticatedUser, @Body() body: { enabled?: boolean }) {
+    return this.drafts.setFree(user, body ?? {});
+  }
+
   @Get(':day')
   view(@CurrentUser() user: AuthenticatedUser, @Param('day') day: string) {
     return this.drafts.view(user, day);

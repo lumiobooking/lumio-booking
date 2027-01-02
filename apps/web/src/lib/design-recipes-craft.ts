@@ -260,12 +260,12 @@ export const CRAFT_RECIPES: Recipe[] = [
     { k: 'text', role: 'link', face: 'mono', c: INK, x: 580, y: 1016, w: 320, h: 40, max: 24, lines: 1, align: 'center' },
   ], wide: widePaper(KRAFT, INK, 'hand') },
 
-  { key: 'craft-washi-grid', name: { vi: 'Lưới ảnh dán băng washi', en: 'Washi-taped grid' }, photos: [1, 3], seal: [0.28, 0.24], sealWide: [0.46, 0.26], layers: [
+  { key: 'craft-washi-grid', name: { vi: 'Lưới ảnh dán băng washi', en: 'Washi-taped grid' }, photos: [1, 4], seal: [0.28, 0.24], sealWide: [0.46, 0.26], layers: [
     { k: 'fill', c: 'paper' }, { k: 'grain', a: 0.07 },
     { k: 'photo', i: 0, x: 70, y: 76, w: 430, h: 460, rot: -2, border: 16, borderC: PRINT, shadow: true },
     { k: 'photo', i: 1, x: 572, y: 104, w: 430, h: 460, rot: 2, border: 16, borderC: PRINT, shadow: true },
     { k: 'photo', i: 2, x: 80, y: 660, w: 430, h: 460, rot: 1.5, border: 16, borderC: PRINT, shadow: true },
-    { k: 'photo', i: 0, x: 564, y: 690, w: 430, h: 460, rot: -3, zoom: 1.7, border: 16, borderC: PRINT, shadow: true },
+    { k: 'photo', i: 3, x: 564, y: 690, w: 430, h: 460, rot: -3, border: 16, borderC: PRINT, shadow: true },
     { k: 'tape', x: 286, y: 64, w: 240, rot: -4, c: PINK }, { k: 'tape', x: 790, y: 92, w: 240, rot: 5, c: MINT },
     { k: 'tape', x: 290, y: 1128, w: 240, rot: 3, c: MINT }, { k: 'tape', x: 780, y: 1158, w: 240, rot: -4, c: PINK },
     { k: 'tag', c: TAG, x: 170, y: 540, w: 740, h: 140, rot: -4 },

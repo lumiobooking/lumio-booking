@@ -198,8 +198,8 @@ export function checkRecipe(raw: unknown, taken: ReadonlySet<string> = new Set()
   const name = { vi: clean(nm.vi), en: clean(nm.en) };
   if (!name.vi || !name.en) why.push('a name in Vietnamese and in English');
   const ph = Array.isArray(r.photos) ? r.photos : [];
-  const lo = num(ph[0], 1, 3); const hi = num(ph[1], 1, 3);
-  if (lo === null || hi === null || !Number.isInteger(lo) || !Number.isInteger(hi) || lo > hi) { why.push('photos must be [min, max] between 1 and 3'); return { ok: false, why }; }
+  const lo = num(ph[0], 1, 4); const hi = num(ph[1], 1, 4);
+  if (lo === null || hi === null || !Number.isInteger(lo) || !Number.isInteger(hi) || lo > hi) { why.push('photos must be [min, max] between 1 and 4'); return { ok: false, why }; }
   const sheetOf = (list: unknown, sheet: { w: number; h: number }, wide: boolean): Obj[] => {
     const arr = Array.isArray(list) ? list : [];
     if (!arr.length || arr.length > MAX_LAYERS) { why.push(`${wide ? 'wide' : 'feed'}: between 1 and ${MAX_LAYERS} layers`); return []; }

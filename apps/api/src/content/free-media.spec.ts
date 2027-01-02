@@ -4,7 +4,7 @@ import { UserRole } from '@prisma/client';
 import { PlanDraftService } from './plan-draft.service';
 import { FreeMediaService } from './free-media.service';
 import { purgePlan } from './autopilot';
-import { LOOK_AT, bestFile, claimsOwnWork, clearFreeCache, fallbackSearch, freeDraft, freeSources, freeWant, readLook, readPexels, readPixabay, readSearches, searchAsk, searchFree, shortlist, usable, wordsOnly, type FreeHit } from './free-media';
+import { FREE_A_DAY, FREE_A_PASS, LOOK_AT, bestFile, claimsOwnWork, clearFreeCache, fallbackSearch, freeDraft, freeSources, freeWant, readLook, readPexels, readPixabay, readSearches, searchAsk, searchFree, shortlist, usable, wordsOnly, type FreeHit } from './free-media';
 
 const now = new Date('2027-01-02T04:00:00Z'); const soon = '2027-01-06T15:00:00Z';
 const hit = (ref: string, o: Partial<FreeHit> = {}): FreeHit => ({ ref, kind: 'photo', thumb: 'https://images.pexels.com/a.jpg', link: 'https://images.pexels.com/b.jpg', width: 3000, height: 4000, sec: null, author: 'A', words: 'nails', ...o });
@@ -118,8 +118,8 @@ describe('the clock, and who may switch it', () => {
     const calls = shop(m); expect(await m.svc.fillFromFree()).toBe(2); expect(calls).toEqual([['A', 'a1'], ['C', 'c1']]);
   });
   it('a few a pass; nothing once the day\'s ceiling is reached', async () => {
-    const m = make({ posts: Array.from({ length: 9 }, (_x, i) => waiting(`p${i}`, `T${i}`)) }); shop(m); expect(await m.svc.fillFromFree()).toBe(3);
-    m.db.auditLog.findMany.mockResolvedValue(Array.from({ length: 80 }, () => ({ tenantId: 'Z' })) as never); expect(await m.svc.fillFromFree()).toBe(0);
+    const m = make({ posts: Array.from({ length: 9 }, (_x, i) => waiting(`p${i}`, `T${i}`)) }); shop(m); expect(await m.svc.fillFromFree()).toBe(FREE_A_PASS);
+    m.db.auditLog.findMany.mockResolvedValue(Array.from({ length: FREE_A_DAY }, () => ({ tenantId: 'Z' })) as never); expect(await m.svc.fillFromFree()).toBe(0);
   });
   it('only Lumio\'s team switches it, for the token\'s shop', async () => {
     const m = make(); await expect(m.svc.setFree(user({ role: UserRole.SALON_ADMIN }), { enabled: false })).rejects.toBeInstanceOf(ForbiddenException);

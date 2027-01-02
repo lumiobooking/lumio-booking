@@ -103,7 +103,7 @@ describe('rt607 the API and the browser agree on the library', () => {
       const d = recipeOf(r.key);
       expect(d).not.toBeNull();
       expect(d!.name.vi).toBe(r.name);
-      expect(d!.photos[0]).toBe(r.min);
+      expect(d!.photos[0]).toBeLessThanOrEqual(r.min); expect(d!.photos[1]).toBeGreaterThanOrEqual(r.min); // rt766: offered only with a photo for every window; an older post of fewer can still be drawn
     }
   });
   it('every nail look drawn is on offer to nail salons, and every look drawn is on offer to some trade', () => {

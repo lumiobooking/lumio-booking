@@ -7,9 +7,11 @@
  *   - still a draft (nothing on the calendar, nothing a shop has approved), at least two days off;
  *   - drawn by the machine from a photo, in one of the older looks; its picture is still the one the machine put there;
  *   - no look picked, corrected or asked for by a person, no designer's template, no agreed promotion.
+ * rt766: and, once more, those whose finished picture wears a look the machine no longer chooses (QUIET), or shows one photo twice.
  * Once each. The words, the photos and the day stay; the old picture stays on the post until the new one is drawn.
  */
 import { isHand } from './design-topics';
+import { autoLook } from './design-recipes';
 import { woreMark } from './reel-topics';
 
 export const RESTYLE_A_PASS = 3;
@@ -32,11 +34,14 @@ export function mayRestyle(p: unknown, now: Date): boolean {
   const r = (p && typeof p === 'object' ? p : {}) as { status?: unknown; stage?: unknown; designState?: unknown; scheduledAt?: unknown; approvedAt?: unknown; reviewRequestedAt?: unknown; writerName?: unknown; designerName?: unknown; media?: unknown; designSpec?: unknown };
   const s = (r.designSpec && typeof r.designSpec === 'object' ? r.designSpec : {}) as Record<string, unknown>;
   if (!stillWaiting(r, now)) return false;
-  if (s.kind !== 'photo' || s.hand || s.redo || s.template || s.text || s.ba || s.promo || s.fixes || Number.isInteger(s.pin) || s.pickedBy === 'team') return false;
   const opts = Array.isArray(s.options) ? (s.options as { recipe?: unknown; template?: unknown }[]) : []; const drawn = Array.isArray(s.rendered) ? s.rendered : [];
-  if (!opts.length || opts.some((o) => o?.template)) return false;
   const k = Number.isInteger(s.chosen) ? Number(s.chosen) : 0;
-  if (opts.some((o) => isHand(o?.recipe))) return false; // it was already offered the new sheets
+  // rt766: what it wears would not be chosen today; `look` marks a design made since, so none is drawn again for this twice
+  const outworn = !s.look && typeof opts[k]?.recipe === 'string' && !autoLook(String(opts[k].recipe), Array.isArray(s.assetIds) && s.assetIds.length ? s.assetIds.length : 1);
+  if (outworn ? Number(s.redo ?? 0) !== Number(s.hand ?? 0) : s.hand || s.redo) return false;
+  if (s.kind !== 'photo' || s.template || s.text || s.ba || s.promo || s.fixes || Number.isInteger(s.pin) || s.pickedBy === 'team') return false;
+  if (!opts.length || opts.some((o) => o?.template)) return false;
+  if (!outworn && opts.some((o) => isHand(o?.recipe))) return false; // it was already offered the new sheets
   // the picture on the post is the machine's own, not one a person put in its place
   const cover = (Array.isArray(r.media) ? (r.media as { url?: unknown }[]) : [])[0]?.url; return typeof cover === 'string' && !!cover && cover === drawn[k];
 }

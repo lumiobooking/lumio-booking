@@ -21,7 +21,7 @@ describe('rt699 — everything in the library is used, and nothing comes round t
       const all = (RECIPES_BY_TRADE as Record<string, { key: string }[]>)[t].map((r) => r.key).filter((k) => !HIDES.has(k) /* rt721: its card hides the photo */); const used = new Set<string>();
       for (let s = 0; s < SHOPS; s += 1) { const worn: string[] = []; const mine = new Set<string>(); let prev: string[] = [];
         for (let i = 0; i < 30; i += 1) {
-          const r = recipesFor(t, i % 3 === 0 ? 3 : 1, i, { id: `shop-${t}-${s}`, looks: worn }).map((x) => x.key);
+          const r = recipesFor(t, i % 3 === 0 ? 4 : 1, i, { id: `shop-${t}-${s}`, looks: worn }, i % 6 === 0 ? 1 : i % 3 === 0 ? 4 : 1).map((x) => x.key);
           expect(r).toHaveLength(3); expect(new Set(r).size).toBe(3); expect(r.filter((k) => prev.includes(k))).toEqual([]);
           prev = r; for (const k of r) { used.add(k); mine.add(k); } worn.unshift(...r); worn.length = Math.min(worn.length, 30);
         }

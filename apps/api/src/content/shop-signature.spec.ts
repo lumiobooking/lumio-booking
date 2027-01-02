@@ -71,7 +71,7 @@ describe('rt621 a shop’s feed keeps changing', () => {
   });
   it('without a shop the old choice is unchanged (older callers)', () => {
     // rt692: the list grew by the designer collection, so the third of three falls on another look; the first stays the trade's own
-    expect(keys(recipesFor('NAIL', 1, 0))).toBe('taped-polaroid plaid-label pro-twin-crop');
+    expect(keys(recipesFor('NAIL', 1, 0))).toBe('taped-polaroid plaid-label corner-block');
     expect(keys(recipesFor('NAIL', 1, 0))).toBe(keys(recipesFor('NAIL', 1, 0, null)));
   });
 });

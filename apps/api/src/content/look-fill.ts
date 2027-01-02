@@ -38,3 +38,8 @@ export function subjectHidden(layers: readonly unknown[]): number {
   }
   return Math.round((hidden / (G * G)) * 100);
 }
+
+/** rt766: how many different photos a look shows when none is to be seen twice: its windows, a blurred ground aside. Pure. */
+export const windowsOf = (layers: readonly unknown[]): number => (layers as { k?: unknown; blur?: unknown }[]).filter((l) => l.k === 'photo' && !l.blur).length;
+/** rt766: a thin or bookish headline — the manner the CEO turned down. Pure. */
+export const thinType = (layers: readonly unknown[]): boolean => ['soft', 'softItalic', 'fine', 'fineItalic'].includes(String((layers as { k?: unknown; role?: unknown; face?: unknown }[]).find((l) => l.k === 'text' && l.role === 'headline')?.face));

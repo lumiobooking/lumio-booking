@@ -277,8 +277,8 @@ const SUBJECTS: Purpose[] = [
     ] }),
   ] },
   { key: 'ketqua', vi: 'Kết quả thực tế', en: 'Real results', sheets: [
-    (t) => ({ vi: 'phóng to chi tiết', en: 'enlarged detail', wide: [t.bg, t.deep, t.art[0], 'accent', t.warm, t.pop], layers: [
-      ph(0, 0, 1080, 1030), bar(t.bg, -40, 960, 1160, 460, { torn: 5, rot: -2 }), pen('curl', 730, 420, 190, 200, t.pop, 13), ph(590, 640, 430, 430, { zoom: 2.4, cut: 7, edge: 18, rot: 6 }), tape(800, 640, 180, 10, t.warm), 
+    (t) => ({ vi: 'phóng to chi tiết', en: 'enlarged detail', photos: [1, 2], wide: [t.bg, t.deep, t.art[0], 'accent', t.warm, t.pop], layers: [
+      ph(0, 0, 1080, 1030), bar(t.bg, -40, 960, 1160, 460, { torn: 5, rot: -2 }), pen('curl', 730, 420, 190, 200, t.pop, 13), ph(590, 640, 430, 430, { i: 1, zoom: 1.5, cut: 7, edge: 18, rot: 6 }), tape(800, 640, 180, 10, t.warm), 
       lock(t, t.deep, 130, 990, 440, 230, 190, { c2: 'accentDeep' }), shop(t.deep, 130, 1256, 400), note(t, t.pop, 540, 1240, 410, end), SCAN,
     ] }),
     (t) => ({ vi: 'phim in, bút sáp đỏ', en: 'contact strip', photos: [1, 3], wide: ['#141216', 'cream', t.art[1], t.warm, 'cream', t.pop], layers: [

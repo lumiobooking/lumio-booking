@@ -11,7 +11,7 @@ describe('rt607 which looks a post is offered', () => {
   });
   it('walks through the whole library over a month, so the feed does not repeat', () => {
     const seen = new Set<string>();
-    for (let d = 1; d <= 31; d += 1) for (const x of recipesFor('NAIL', 3, d, null, 1)) seen.add(x.key);
+    for (let d = 1; d <= 31; d += 1) for (const x of recipesFor('NAIL', 4, d, null, 1)) seen.add(x.key);
     expect(seen.size).toBe(RECIPES_BY_TRADE.NAIL.filter((r) => suitsCount(r.key, 1)).length);
   });
   it('gives a post on consecutive days a different first look', () => {

@@ -38,7 +38,7 @@ import {
 
 import { slidesToOriginals, sizedUrl } from './post-sizes';
 import { countFor, countOf, photosFor, pickCount } from './picture-count';
-import { fullEnough, HIDDEN_MOST, lookFill, subjectHidden } from './look-fill';
+import { fullEnough, HIDDEN_MOST, lookFill, subjectHidden, thinType, windowsOf } from './look-fill';
 import { cleanTune } from './music-library';
 import { occasionOf, occasionText } from './design-occasion';
 import { ANY, purposeOf } from './design-topics';
@@ -907,8 +907,8 @@ export class PlanDraftService {
     if (recs.length) {
       const fall = comps[0] ?? 'poster';
       // rt613: on one day in three the last of the three is a look the monthly refresh added (when this trade has any)
-      const opts = withLearned(recs.map((r) => ({ compose: fall, recipe: r.key, name: r.name })), (await this.learnedLooks()).filter((l) => subjectHidden(l.recipe.layers) <= HIDDEN_MOST).filter((l) => pictures < 2 || (pictures !== 3 && lookFill(l.recipe.layers) >= fullEnough(l.recipe.photos[0]))), style.key, photoCount, turn);
-      return { ...dressed, compose: fall, options: opts, rendered: [], ...(redo > 0 ? { redo } : {}) };
+      const opts = withLearned(recs.map((r) => ({ compose: fall, recipe: r.key, name: r.name })), (await this.learnedLooks()).filter((l) => subjectHidden(l.recipe.layers) <= HIDDEN_MOST).filter((l) => windowsOf(l.recipe.layers) <= photoCount && !thinType(l.recipe.layers) /* rt766 */).filter((l) => pictures < 2 || (pictures !== 3 && lookFill(l.recipe.layers) >= fullEnough(l.recipe.photos[0]))), style.key, photoCount, turn);
+      return { ...dressed, compose: fall, options: opts, rendered: [], look: 2 /* rt766: chosen without the quiet looks, no photo twice */, ...(redo > 0 ? { redo } : {}) };
     }
     return tpls.length ? { ...dressed, template: tpls[0], options: tpls.map((t) => ({ template: t })), rendered: [] }
       : comps.length > 1 ? { ...dressed, compose: comps[0], options: comps.map((c) => ({ compose: c, name: COMPOSE_NAMES[c] })), rendered: [] }

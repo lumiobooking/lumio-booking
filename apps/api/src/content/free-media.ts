@@ -24,10 +24,10 @@ export const FREE_NOTE = 'Ảnh/video từ nguồn miễn phí';
 export const LOOK_AT = 8;
 /** a file another shop wore within this many days is left alone while there is anything else */
 export const APART_DAYS = 120;
-/** waiting drafts given pictures by the clock: a pass, a shop a day, the platform a day */
-export const FREE_A_PASS = 3;
+/** waiting drafts given pictures by the clock: a pass, a shop a day, the platform a day. rt766: 3 and 80 only kept level with the days coming up (101 posts short on 02/01/2027); 6 and 200, as the CEO agreed */
+export const FREE_A_PASS = 6;
 export const FREE_SHOP_DAY = 5;
-export const FREE_A_DAY = 80;
+export const FREE_A_DAY = 200;
 export const PHOTO_MAX = 10_000_000;
 export const CLIP_MAX = 40_000_000;
 const CACHE_MS = 24 * 3_600_000;
@@ -153,7 +153,7 @@ export function lookAsk(o: { trade: string; topic: string; slot: SlotKey | null;
     'Choose like a careful picture editor. Keep a preview only if it clearly shows the subject of this post and looks like a real, well lit, modern photograph.',
     'Leave out: anything off the subject or from another trade; AI-made, drawn or 3D pictures; readable brand names, logos, shop signs, watermarks or large writing; any national flag; a person looking at the camera or whose face is the main thing; children; nudity; blood or illness shown closely; dated or cheap-looking pictures; a holiday the post is not about.',
     OWN_DAYS.includes(String(o.slot)) ? 'This post is about the business itself: also leave out rooms, storefronts and groups of staff that a reader would take for theirs.' : '',
-    `The ones you keep must go together and differ from each other. Best first, at most ${o.want}. None is a fine answer.`,
+    `The ones you keep must go together and differ from each other: never two shots of the same scene, the same hands or feet in the same pose, or two frames of one series. Best first, at most ${o.want}. None is a fine answer.`,
     'Reply with JSON only: {"keep":[{"n":1,"see":"what it shows, in Vietnamese, at most 10 words","cat":"result|process|interior|product|food|other","focus":[0.5,0.5],"tone":"light|dark","shot":"closeup|wide|person|flatlay|process|ambience|other"}]}. "focus" is the centre of the main thing, 0 to 1 from the top left; "tone" is the largest empty area.',
   ].filter(Boolean).join('\n');
 }

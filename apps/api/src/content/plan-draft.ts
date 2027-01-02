@@ -49,7 +49,8 @@ export function wantedCategories(e: Pick<PlanEntry, 'pillar' | 'topic' | 'detail
   if (/không gian|space|interior|tiệm sạch|phòng|khu vực/.test(t)) return ['interior', 'process', 'result'];
   if (/thợ|đội ngũ|team|chủ tiệm|giới thiệu|kỹ năng|bác sĩ|đầu bếp/.test(t)) return ['team', 'process', 'interior'];
   if (/quy trình|vệ sinh|process|các bước|làm thế nào/.test(t)) return ['process', 'result', 'interior'];
-  if (/món|food|menu|dish/.test(t)) return ['food', 'product', 'result'];
+  // rt765: "món" as a word of its own — it also begins "móng", and every nail day a person wrote was sent to the products folder
+  if (/(^|[^\p{L}])(món|food|menu|dish(es)?)(?!\p{L})/u.test(t.normalize('NFC'))) return ['food', 'product', 'result'];
   if (e.pillar === 'behind') return ['process', 'team', 'interior'];
   if (e.pillar === 'education') return ['process', 'result', 'product'];
   if (e.pillar === 'promotion') return ['promo', 'result', 'product', 'food'];

@@ -46,7 +46,7 @@ import { storeReport } from '../uploads/store-link';
 import { REELS_A_DAY, REELS_A_PASS, REELS_SHOP_DAY, RESTYLE_REEL_ACTION, RETRY_A_PASS, mayRestyleReel, twinReels, mayRetry, RESTYLE_ACTION, RESTYLE_A_DAY, RESTYLE_A_PASS, RESTYLE_MAX_DAYS, RESTYLE_MIN_HOURS, RESTYLE_SHOP_DAY, mayRestyle } from './hand-restyle';
 import { isWashHouse, WASH_BRIEF } from '../common/wash-house';
 import { FreeMediaService } from './free-media.service';
-import { FREE_A_DAY, FREE_A_PASS, FREE_ASK, FREE_HAVE, FREE_KEY, FREE_NOTE, FREE_SHOP_DAY, FREE_SOURCE, capFree, claimsOwnWork, freeDraft, freeWant, isFreeSpec, wordsOnly } from './free-media';
+import { FREE_A_DAY, FREE_A_PASS, FREE_ASK, FREE_HAVE, FREE_KEY, FREE_NOTE, FREE_SHOP_DAY, FREE_SOURCE, OWN_DAYS, capFree, claimsOwnWork, freeDraft, freeWant, isFreeSpec, wordsOnly } from './free-media';
 import { hintOf } from './bin-hint';
 import { FILL_A_DAY, FILL_A_PASS, hourIn, mayFill, stillArriving, wordsTouched } from './library-fill';
 import { albumAsk, baAsk, cleanAlbum, cleanBeforeAfter, isAlbumSlot, splitAlbum, splitBeforeAfter, type BeforeAfterAlbum, type TextAlbum } from './text-album';
@@ -203,6 +203,14 @@ export class PlanDraftService {
       .map((r) => ({ far: Math.abs(new Date(r.scheduledAt).getTime() - mid), n: countOf(r.designSpec, r.media.length) }))
       .filter((x): x is { far: number; n: NonNullable<typeof x.n> } => x.n !== null).sort((a, b) => a.far - b.far).slice(0, 2).map((x) => x.n);
   }
+  /**
+   * rt765: a day about the shop itself (its story, its people, its room) with nothing in its own folder is shown by the
+   * shop's other files — its people at work, its table — before anybody else's pictures, or none.
+   */
+  private ownAny(bin: BinItem[], e: PlanSheet[string], taken: Set<string>, defs: Parameters<typeof pickBin>[3], o: Parameters<typeof pickBin>[4]): BinItem[] {
+    if (!OWN_DAYS.includes(String(slotOfEntry(e)))) return [];
+    return pickBin(bin.filter((a) => ['process', 'interior', 'team'].includes(a.category)), { ...e, detail: '', pillar: 'behind' } as PlanSheet[string], taken, defs, o);
+  }
   /** Addresses that may not be picked: in a post to come, or shown within the last REUSE_AFTER_DAYS. */
   private async taken(tenantId: string, except?: string | null): Promise<Set<string>> { return (await this.shown(tenantId, except)).taken; }
 
@@ -293,6 +301,7 @@ export class PlanDraftService {
     let picked = pickBin(bin, e, shown.taken, defs, { again: shown.again, recent: shown.recent, photos, market: info.market });
     // rt648: a post made from a file that already went out is the last resort, and never two in one week — when
     // another such post sits within REUSE_GAP_DAYS, this day is drafted without it and the shop is asked instead.
+    if (!picked.length) picked = this.ownAny(bin, e, new Set([...shown.taken, ...shown.again]), defs, { recent: shown.recent, photos, market: info.market });
     let reused = picked.some((a) => shown.again.has(a.url));
     if (reused && shown.reusedDays.some((d) => Math.abs(daysBetween(d, day)) <= REUSE_GAP_DAYS)) {
       picked = pickBin(bin, e, new Set([...shown.taken, ...shown.again]), defs, { recent: shown.recent, photos, market: info.market });
@@ -312,7 +321,7 @@ export class PlanDraftService {
     // rt764 — NOTHING OF THE SHOP'S FITS THIS DAY → real pictures of its subject from the free libraries. A file shot for
     // this very day, and one from the day's own folder or its stand-in, are the shop's own and always come first.
     const day4 = (a: BinItem) => hintOf(a.flags).day === day.slice(5);
-    const lacks = !manual && !pair && !!this.free && (!picked.length || (fitOf(picked[0], want, defs) === 'other' && !day4(picked[0])));
+    const lacks = !manual && !pair && !!this.free && (!picked.length || (fitOf(picked[0], want, defs) === 'other' && !day4(picked[0]) && !OWN_DAYS.includes(String(slot))));
     const isVideo = /video|reel|clip/i.test(e.format);
     const freeCount = lacks ? capFree(pickCount({ slot: promo ? 'offer' : slotOfEntry(e), album: /album|carousel/i.test(e.format), near: await this.countsNear(tenantId, day), have: FREE_HAVE })) : count;
     const stock = lacks ? await this.free!.find(tenantId, { trade: styleFor(info.industry).key, brief: info.trade, sells: info.sells, market: info.market, topic: e.topic, detail: briefOf(e.detail), slot: promo ? 'offer' : slotOfEntry(e), day, video: isVideo, want: freeWant(isVideo, photosFor(freeCount)) })
@@ -1511,10 +1520,10 @@ export class PlanDraftService {
     for (const { e, p } of open) {
       // looked at again for each day: the one before may have taken the file. Nothing for this day = nothing is asked of the AI
       const shown = await this.shown(tenantId, p?.id ?? null);
-      const own = pickBin(bin, e, new Set([...shown.taken, ...shown.again]), defs, { recent: shown.recent, market: info.market }); if (!own.length) continue;
+      let own = pickBin(bin, e, new Set([...shown.taken, ...shown.again]), defs, { recent: shown.recent, market: info.market }); const any = !own.length; if (any) own = this.ownAny(bin, e, new Set([...shown.taken, ...shown.again]), defs, { recent: shown.recent, market: info.market }); if (!own.length) continue;
       // rt764: a draft made from free pictures, or of words only, gives way to the shop's own file of the right kind, as long as nobody has touched it
       const bare = !p || mayFill(p, now);
-      if (!bare && ((fitOf(own[0], wantedFolders(e, defs), defs) === 'other' && hintOf(own[0].flags).day !== e.day.slice(5)) || !(await this.asMade(tenantId, p)))) continue;
+      if (!bare && ((!any && fitOf(own[0], wantedFolders(e, defs), defs) === 'other' && hintOf(own[0].flags).day !== e.day.slice(5)) || !(await this.asMade(tenantId, p)))) continue;
       if (made >= FILL_A_PASS || used + made >= FILL_A_DAY) return { made, more: true };
       const ask = p ? { assetIds: [], media: [], message: bare && wordsTouched(p) ? String(p.message ?? '') : '', time: hourIn(p.scheduledAt, info.tz) } : null;
       const r = await this.draftFor(tenantId, e.day, who, ask, false, null, p?.id ?? null);

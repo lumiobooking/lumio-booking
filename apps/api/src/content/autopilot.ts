@@ -143,7 +143,13 @@ export interface Asset {
 export const VIDEO_MAX_SEC = 90;
 export const VIDEO_MIN_SEC = 3;
 export const PHOTO_MIN_SIDE = 600;
-export const QUALITY_MIN = 6;
+export const QUALITY_MIN = 5;
+/** rt765: a clip is judged on ONE still out of a moving picture, so only a hopeless one is turned away for its looks */
+export const CLIP_QUALITY_MIN = 3;
+/** rt765: how the item was read — files turned away by an older reading are looked at once more */
+export const READ_MARK = 'v2';
+/** rt765: a person on the team said "use it": only a duplicate, its length and a customer's face still count */
+export const KEPT = 'kept';
 /** Browser Laplacian variance below this on a phone photo reads as soft/shaky. */
 export const SHARPNESS_MIN = 60;
 /** Two perceptual hashes this close are the same picture (re-saved, cropped a little). */
@@ -171,9 +177,10 @@ export interface Verdict {
  * duplicate however it was re-saved.
  */
 export function judgeAsset(a: Asset, others: Pick<Asset, 'id' | 'phash' | 'status' | 'createdAt'>[]): Verdict {
-  if (a.flags.includes('other_shop')) return { status: 'rejected', reason: 'Có tên hoặc logo của tiệm khác.' };
+  const kept = a.flags.includes(KEPT); const clip = a.mediaType === 'video';
+  if (!kept && a.flags.includes('other_shop')) return { status: 'rejected', reason: 'Có tên hoặc logo của tiệm khác.' };
   // rt374: a logo, business card or contact sheet is not a post — it says nothing the page header does not.
-  if (a.flags.includes('logo_only')) return { status: 'rejected', reason: 'Ảnh chỉ có logo / thông tin liên hệ — không hợp làm bài đăng.' };
+  if (!kept && a.flags.includes('logo_only')) return { status: 'rejected', reason: 'Ảnh chỉ có logo / thông tin liên hệ — không hợp làm bài đăng.' };
   if (a.mediaType === 'video') {
     const d = a.durationSec ?? 0;
     if (d > VIDEO_MAX_SEC) return { status: 'rejected', reason: `Video dài ${Math.round(d)} giây — Reels nhận tối đa ${VIDEO_MAX_SEC} giây.` };
@@ -181,10 +188,10 @@ export function judgeAsset(a: Asset, others: Pick<Asset, 'id' | 'phash' | 'statu
   } else {
     const side = Math.min(a.width ?? 0, a.height ?? 0);
     if (side && side < PHOTO_MIN_SIDE) return { status: 'rejected', reason: `Ảnh nhỏ quá (${side}px) — đăng lên sẽ vỡ.` };
-    if (a.sharpness !== null && a.sharpness < SHARPNESS_MIN) return { status: 'rejected', reason: 'Ảnh bị mờ hoặc rung tay.' };
+    if (!kept && a.sharpness !== null && a.sharpness < SHARPNESS_MIN) return { status: 'rejected', reason: 'Ảnh bị mờ hoặc rung tay.' };
   }
-  if (a.flags.includes('blurry')) return { status: 'rejected', reason: 'Ảnh/clip bị mờ.' };
-  if (a.quality !== null && a.quality < QUALITY_MIN) return { status: 'rejected', reason: `Chất lượng thấp (${a.quality}/10) — tối, lệch hoặc khó nhìn.` };
+  if (!kept && !clip && a.flags.includes('blurry')) return { status: 'rejected', reason: 'Ảnh/clip bị mờ.' };
+  if (!kept && a.quality !== null && a.quality < (clip ? CLIP_QUALITY_MIN : QUALITY_MIN)) return { status: 'rejected', reason: `Chất lượng thấp (${a.quality}/10) — tối, lệch hoặc khó nhìn.` };
   const twin = others.find((o) => o.id !== a.id && hamming(o.phash, a.phash) <= PHASH_SAME
     && (o.status === 'used' || o.createdAt.getTime() < a.createdAt.getTime() || (o.createdAt.getTime() === a.createdAt.getTime() && o.id < a.id)));
   if (twin) return { status: 'rejected', reason: twin.status === 'used' ? 'Trùng ảnh đã đăng.' : 'Trùng ảnh đã có trong kho.' };
@@ -195,18 +202,40 @@ export function judgeAsset(a: Asset, others: Pick<Asset, 'id' | 'phash' | 'statu
 /** What the read of one item said, made safe. Anything unknown is dropped, never guessed. */
 export interface Reading { category: Category; subject: string; quality: number | null; flags: string[]; framing: Framing | null }
 
-export function parseAssetReading(text: string): Reading | null {
+const GENERIC = new Set(['nail', 'nails', 'spa', 'salon', 'beauty', 'lounge', 'studio', 'bar', 'and', 'the', 'hair', 'lash', 'lashes', 'massage', 'restaurant', 'cafe', 'coffee', 'tiem', 'quan', 'nha', 'hang', 'west', 'east', 'north', 'south', 'llc', 'inc']);
+const nameWords = (s: string) => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/gi, 'd').toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length >= 2);
+/** names on bottles, lamps, phones and bags: what every salon has on its table, not another salon */
+const BRANDS = /\b(opi|dnd|cnd|shellac|gelish|essie|orly|kiara ?sky|nugenesis|igel|apres|aprés|valentino|daisy|dc|sns|lechat|cre8tion|notpolish|nitro|chisel|wave ?gel|morgan ?taylor|sally|zoya|ibd|young ?nails|vetro|presto|mia ?secret|makartt|beetles|modelones|sundream|sunuv|iphone|apple|samsung|dyson|redken|l'?oreal|wella|olaplex|starbucks|coca.?cola|visa|mastercard)\b/i;
+/**
+ * rt765 — IS THE NAME READ IN THE PICTURE REALLY ANOTHER SHOP'S? Pedi N Nails West sent fifteen clips of its own room and
+ * its own table (01/01/2027) and six were turned away as "another shop's": the reading saw a polish label, a phone, the
+ * shop's own wall. Only a name that was read, that is not a product's and shares no word of its own with this shop's. Pure.
+ */
+export function anotherShop(read: unknown, shop: string): boolean {
+  const name = String(read ?? '').replace(/\s+/g, ' ').trim(); if (name.length < 3 || name.length > 80 || /^(none|no|null|n\/a|unknown|không( có)?|khong( co)?)\b/i.test(name) || BRANDS.test(name)) return false;
+  const own = nameWords(shop); const its = nameWords(name); if (!its.length) return false;
+  const mine = new Set(own); if (its.every((w) => mine.has(w) || GENERIC.has(w))) return false;
+  return !its.some((w) => w.length >= 3 && !GENERIC.has(w) && own.some((o) => o === w || (w.length >= 5 && o.startsWith(w)) || (o.length >= 5 && w.startsWith(o))));
+}
+
+export function parseAssetReading(text: string, /** rt765 */ o: { video?: boolean; shop?: string } = {}): Reading | null {
   const m = String(text ?? '').match(/\{[\s\S]*\}/);
   if (!m) return null;
   let j: Record<string, unknown>;
   try { j = JSON.parse(m[0]); } catch { return null; }
   const category = (CATEGORIES as readonly string[]).includes(String(j.category)) ? (j.category as Category) : 'other';
   const q = Math.round(Number(j.quality));
-  const flags = Array.isArray(j.flags) ? [...new Set(j.flags.map(String).filter((f) => ['face', 'other_shop', 'text', 'blurry', 'logo_only', 'before'].includes(f)))] : [];
+  const quality = Number.isFinite(q) && q >= 1 && q <= 10 ? q : null;
+  let flags = Array.isArray(j.flags) ? [...new Set(j.flags.map(String).filter((f) => ['face', 'other_shop', 'text', 'blurry', 'logo_only', 'before'].includes(f)))] : [];
+  // rt765: another shop is a NAME that was read, not a feeling about a logo
+  if ('other_name' in j) { flags = flags.filter((f) => f !== 'other_shop'); if (anotherShop(j.other_name, o.shop ?? '')) flags.push('other_shop'); }
+  // a picture of finished nails is not "only a logo" because a watermark lies on it; one still of a moving hand is not a blurred clip; 9 out of 10 is not blurred
+  if (['result', 'process', 'team', 'food', 'interior', 'product'].includes(category)) flags = flags.filter((f) => f !== 'logo_only');
+  if (o.video || (quality !== null && quality >= 7)) flags = flags.filter((f) => f !== 'blurry');
   return {
     category,
     subject: String(j.subject ?? '').replace(/\s+/g, ' ').trim().slice(0, 80),
-    quality: Number.isFinite(q) && q >= 1 && q <= 10 ? q : null,
+    quality,
     flags,
     framing: j.focus !== undefined || j.tone !== undefined || j.shot !== undefined ? cleanFraming(j) : null,
   };

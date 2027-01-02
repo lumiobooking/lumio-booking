@@ -135,7 +135,7 @@ describe('fetching', () => {
     expect(await new FreeMediaService({} as never, {} as never).find('A', { trade: 'NAIL', brief: 'nail salon', market: 'US', topic: 't', detail: '', slot: null, day, video: false, want: 1 })).toEqual([]); expect(f).not.toHaveBeenCalled();
   });
   it('reads this shop\'s rows by its id, and of the others only the library\'s own numbers; with nobody to look at them, uses none', async () => {
-    process.env.PEXELS_API_KEY = 'k'; delete process.env.ANTHROPIC_API_KEY; delete process.env.OPENAI_API_KEY; const asked: { where: Record<string, unknown>; select: unknown }[] = []; const create = jest.fn();
+    process.env.PEXELS_API_KEY = 'k'; delete process.env.PIXABAY_API_KEY; /* the build server has the real one: this test read it, failed there and held the API back (02/01/2027) */ delete process.env.ANTHROPIC_API_KEY; delete process.env.OPENAI_API_KEY; const asked: { where: Record<string, unknown>; select: unknown }[] = []; const create = jest.fn();
     global.fetch = jest.fn(async (u: string) => (String(u).includes('api.pexels.com') ? { ok: true, json: async () => ({ photos: [{ id: 7, width: 3000, height: 4000, src: { medium: 'https://images.pexels.com/m.jpg', large2x: 'https://images.pexels.com/l.jpg' } }] }) } : { ok: true, headers: new Map([['content-type', 'image/jpeg']]), arrayBuffer: async () => new ArrayBuffer(10) })) as never;
     const db = { setting: { findFirst: async () => null }, autopilotAsset: { findMany: jest.fn(async (a: never) => { asked.push(a); return []; }), create } };
     expect(await new FreeMediaService(db as never, { uploadFile: jest.fn() } as never).find('A', { trade: 'NAIL', brief: 'nail salon', market: 'US', topic: 't', detail: '', slot: null, day, video: false, want: 1 })).toEqual([]);

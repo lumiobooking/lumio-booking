@@ -527,6 +527,13 @@ function Inner({ binOnly = false }: { binOnly?: boolean }) {
                       {a.faceOk ? L('Không cho đăng mặt', 'Hide faces') : L('Cho đăng mặt', 'Allow faces')}
                     </button>
                   )}
+                  {/* rt765: the machine turned it away and the person looking at it knows better */}
+                  {a.status === 'rejected' && !isFaceWait(a) && !/^Trùng|^Video/.test(a.reason ?? '') && (
+                    <button type="button" style={{ ...btn('primary'), padding: '3px 8px', minHeight: 28, fontSize: 12 }} disabled={busy === `k-${a.id}`}
+                      onClick={() => act(`k-${a.id}`, () => apiFetch(`/autopilot/assets/${a.id}`, { token, method: 'PATCH', body: { keep: true } }))}>
+                      {L('Vẫn dùng', 'Use it')}
+                    </button>
+                  )}
                   <button type="button" aria-label={L('Xoá khỏi kho', 'Remove')} style={{ ...btn(), padding: '3px 8px', minHeight: 28, fontSize: 12 }} disabled={busy === `x-${a.id}`}
                     onClick={() => act(`x-${a.id}`, () => apiFetch(`/autopilot/assets/${a.id}`, { token, method: 'DELETE' }))}>
                     {L('Xoá', 'Remove')}

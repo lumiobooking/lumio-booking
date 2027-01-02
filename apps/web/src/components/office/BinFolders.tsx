@@ -96,6 +96,12 @@ export function BinFolders({ token, L, onAdd, reloadKey, busy }: {
     try { await apiFetch(`/autopilot/assets/${id}`, { token, method: 'PATCH', body: { faceOk: true } }); } catch { /* the list below says what is still held */ }
     await load();
   };
+  // rt765: turned away by the machine, good to the person looking at it
+  const keep = async (id: string) => {
+    if (!token) return;
+    try { await apiFetch(`/autopilot/assets/${id}`, { token, method: 'PATCH', body: { keep: true } }); } catch { /* the list below says what is still held */ }
+    await load();
+  };
   // rt643: a person puts a file where it belongs — another folder, or "taken before the service". Their choice stands.
   const move = async (id: string, to: string) => {
     if (!token || !to) return;
@@ -175,7 +181,7 @@ export function BinFolders({ token, L, onAdd, reloadKey, busy }: {
   if (loose.count > 0) jobs.push({ key: 'loose', n: String(loose.count), what: L('File chưa biết loại nào', 'Files in no box'), why: L('Tiệm gửi chung, máy chưa xếp được. Xếp vào đúng loại.', 'Sent in one go and not placed by the machine. Put each in its box.'), go: L('Xếp', 'Sort'), act: () => open(ANY), warn: true });
   if (view.others.faces > 0) jobs.push({ key: 'faces', n: String(view.others.faces), what: L('File chờ khách đồng ý', 'Waiting for the customer\'s OK'), why: L('Thấy mặt khách. Hỏi tiệm, khách đồng ý thì cho dùng.', 'A customer\'s face shows. Ask the shop; allow it once the customer agrees.'), go: faceBox ? L('Xem', 'See') : undefined, act: faceBox ? () => open(faceBox.key) : undefined, warn: true });
   for (const r of view.renew ?? []) jobs.push({ key: `renew-${r.day}`, n: dmy(r.day), what: L('Bài nháp có file mới đúng loại', 'A draft has new fitting files'), why: `${r.topic} · ${r.folderName}`, go: renewing === r.day ? L('Đang làm…', 'Working…') : L('Làm lại', 'Remake'), act: () => void renewDay(r.day) });
-  if (view.others.rejected > 0) jobs.push({ key: 'rejected', n: String(view.others.rejected), what: L('File bị loại', 'Rejected files'), why: L('Mờ, trùng, có tên tiệm khác. Xem lý do, xin tiệm file khác nếu cần.', 'Blurry, duplicate, another shop\'s name. See why; ask the shop for others if needed.'), go: heldBox && (heldBox.heldCount ?? 0) > 0 ? L('Xem', 'See') : undefined, act: heldBox && (heldBox.heldCount ?? 0) > 0 ? () => open(heldBox.key) : undefined });
+  if (view.others.rejected > 0) jobs.push({ key: 'rejected', n: String(view.others.rejected), what: L('File bị loại', 'Rejected files'), why: L('Mờ, trùng, có tên tiệm khác. Xem lý do; file nào vẫn đẹp thì bấm "Vẫn dùng file này".', 'Blurry, duplicate, another shop\'s name. See why; press "Use it anyway" on the good ones.'), go: heldBox && (heldBox.heldCount ?? 0) > 0 ? L('Xem', 'See') : undefined, act: heldBox && (heldBox.heldCount ?? 0) > 0 ? () => open(heldBox.key) : undefined });
   if (view.others.reading > 0) jobs.push({ key: 'reading', n: String(view.others.reading), what: L('File máy đang xếp', 'Files being sorted'), why: L('Không cần làm gì, vài phút nữa sẽ vào đúng loại.', 'Nothing to do; they are placed in a few minutes.') });
 
   const thumbs = (items: Item[], from: string | null, name: string) => (
@@ -234,6 +240,12 @@ export function BinFolders({ token, L, onAdd, reloadKey, busy }: {
                     <button type="button" disabled={busy} onClick={() => { if (window.confirm(L('Khách trong ảnh/clip này đã đồng ý cho đăng? Bấm OK để cho phép dùng.', 'Has the customer in this picture agreed to be shown? OK to allow it.'))) void allowFace(i.id); }}
                       style={{ fontFamily: 'inherit', minHeight: 36, padding: '0 10px', borderRadius: 8, border: '1px solid var(--c334155)', background: 'transparent', color: 'var(--ce2e8f0)', fontSize: 12, fontWeight: 600, cursor: busy ? 'default' : 'pointer' }}>
                       {L('Khách đã đồng ý · cho dùng', 'Customer agreed · allow')}
+                    </button>
+                  )}
+                  {!i.face && !/^Trùng|^Video/.test(i.reason) && (
+                    <button type="button" disabled={busy} onClick={() => void keep(i.id)}
+                      style={{ fontFamily: 'inherit', minHeight: 36, padding: '0 10px', borderRadius: 8, border: '1px solid var(--c334155)', background: 'transparent', color: 'var(--ce2e8f0)', fontSize: 12, fontWeight: 600, cursor: busy ? 'default' : 'pointer' }}>
+                      {L('Vẫn dùng file này', 'Use it anyway')}
                     </button>
                   )}
                 </span>

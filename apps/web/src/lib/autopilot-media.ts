@@ -125,7 +125,15 @@ export async function preparePhoto(picked: File): Promise<PreparedPhoto> {
   }
 }
 
-/** A clip: its length and size, and a still from a third of the way in (≤ 1.5 s). */
+/**
+ * rt765: the moments a clip's still is taken from. One frame at 1.5 s was whatever the hand was doing just then, and a
+ * good clip was turned away as "blurred"; the sharpest of a few along the clip stands for it. Pure.
+ */
+export function stillMoments(sec: number): number[] {
+  if (!(sec > 0)) return [0.1];
+  return [...new Set([Math.min(1.5, sec / 3), sec * 0.3, sec * 0.5, sec * 0.7].map((t) => Math.round(Math.max(0.1, Math.min(t, sec - 0.1)) * 10) / 10))];
+}
+/** A clip: its length and size, and the sharpest of a few stills. */
 export async function prepareVideo(file: File): Promise<PreparedVideo> {
   const url = URL.createObjectURL(file);
   try {
@@ -139,10 +147,12 @@ export async function prepareVideo(file: File): Promise<PreparedVideo> {
     const width = v.videoWidth; const height = v.videoHeight;
     let poster: Blob | null = null; let m: { sharpness: number | null; phash: string | null } = { sharpness: null, phash: null };
     try {
-      v.currentTime = Math.min(1.5, Math.max(0.1, durationSec / 3));
-      await new Promise<void>((res, rej) => { v.onseeked = () => res(); setTimeout(() => rej(new Error('seek')), 10_000); });
-      m = measures(v, width, height);
-      poster = (await canvasJpeg(v, width, height, 1280, 0.85))?.blob ?? null;
+      const at = async (t: number) => { await new Promise<void>((res, rej) => { const w = setTimeout(() => rej(new Error('seek')), 10_000); v.onseeked = () => { clearTimeout(w); res(); }; v.currentTime = t; }); };
+      for (const t of stillMoments(durationSec)) {
+        try { await at(t); } catch { if (poster) break; throw new Error('seek'); }
+        const now = measures(v, width, height); if (poster && (now.sharpness ?? 0) <= (m.sharpness ?? 0) * 1.15) continue;
+        const shot = (await canvasJpeg(v, width, height, 1280, 0.85))?.blob ?? null; if (shot) { poster = shot; m = { sharpness: now.sharpness, phash: m.phash ?? now.phash }; } // the fingerprint stays the first moment's, so the same clip sent twice is still known
+      }
     } catch { /* no still: the server judges the clip on its length */ }
     return { kind: 'video', file, poster, width, height, durationSec, ...m };
   } finally {

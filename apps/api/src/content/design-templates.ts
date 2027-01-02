@@ -113,7 +113,7 @@ export function useOf(e: { pillar?: string; topic?: string; detail?: string }): 
   if (/vệ sinh|sạch|clean|sanit|steril|dụng cụ/.test(t)) return 'clean';
   if (/quy trình|từng bước|process|how we|before|trước|hướng dẫn|mẹo|tip/.test(t)) return 'process';
   if (/không gian|giới thiệu|chủ tiệm|thợ|meet|team|about|tiệm mình/.test(t)) return 'intro';
-  if (/mẫu|màu|collection|new|mới|trend|bộ sưu tập|món|menu/.test(t)) return 'new';
+  if (/mẫu|màu|collection|new|mới|trend|bộ sưu tập|món(?!g)|menu/.test(t)) return 'new';
   return 'any';
 }
 

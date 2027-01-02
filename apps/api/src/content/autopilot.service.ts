@@ -42,12 +42,15 @@ import { isSizeKey, sizesWanted, slidesWanted, withSized, withSlide, type SizeKe
 import { download as driveDownload, driveRef, folderInfo as driveFolderInfo, isDriveRef, listFolder as driveList, readSa, saEmail, streamRef as driveStream, thumbnail as driveThumb } from './drive-sa';
 import {
   AUTOPILOT_KEY, CATEGORIES, CATEGORY_LABEL, DEFAULT_SETTINGS, type Asset, type AutopilotSettings, type PlannedPost,
-  BIN_MAX, READS_PER_DAY, DRIVE_REF_MAX, driveImportPlan, purgePlan, ownsFile, newCandidates, mediaTypeOf, type Candidate, QA_NEW_DAYS, designSpecFor, withCompose, fallbackHeadline, printedLink, splitHeadline, captionLanguage, vietnameseAllowed, captionProblems, cleanSettings, fallbackCaption, qaPicks, weekReadyPush, judgeAsset, parseAssetReading, planSlots, weekSlots, weeksAhead,
+  KEPT, READ_MARK, BIN_MAX, READS_PER_DAY, DRIVE_REF_MAX, driveImportPlan, purgePlan, ownsFile, newCandidates, mediaTypeOf, type Candidate, QA_NEW_DAYS, designSpecFor, withCompose, fallbackHeadline, printedLink, splitHeadline, captionLanguage, vietnameseAllowed, captionProblems, cleanSettings, fallbackCaption, qaPicks, weekReadyPush, judgeAsset, parseAssetReading, planSlots, weekSlots, weeksAhead,
   retirePlan, SHOWN_KEEP_DAYS,
 } from './autopilot';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Row = any;
+/** rt765: the refusals the older reading was wrong about */
+const SECOND_LOOK = ['Có tên hoặc logo', 'Ảnh chỉ có logo', 'Ảnh/clip bị mờ', 'Chất lượng thấp'];
+const SECOND_LOOK_A_PASS = 40;
 
 const MAX_ADD = 40;
 const HTTPS = /^https:\/\/[^\s]+$/i;
@@ -336,10 +339,16 @@ export class AutopilotService {
       const base = ((data.flags ?? cur.flags ?? []) as string[]).filter((f) => f !== 'before');
       data.flags = body.before === true ? [...base, 'before'] : base;
     }
+    // rt765: the team looked at a file the machine turned away and says it is good
+    if ('keep' in body) {
+      if (user.role !== UserRole.SUPER_ADMIN && !user.supportSession) throw new ForbiddenException('Chỉ đội Lumio cho dùng file bị loại.');
+      const base = ((data.flags ?? cur.flags ?? []) as string[]).filter((f) => f !== KEPT);
+      data.flags = body.keep === true ? [...base.filter((f) => !['other_shop', 'logo_only', 'blurry'].includes(f)), KEPT] : base;
+    }
     if (!Object.keys(data).length) throw new BadRequestException('Không có gì để đổi.');
     await this.db.autopilotAsset.updateMany({ where: { id: cur.id, tenantId }, data });
     await this.audit.log({
-      tenantId, userId: user.userId, action: 'faceOk' in data ? (data.faceOk ? 'autopilot.face_allowed' : 'autopilot.face_refused') : 'autopilot.asset_updated',
+      tenantId, userId: user.userId, action: 'faceOk' in data ? (data.faceOk ? 'autopilot.face_allowed' : 'autopilot.face_refused') : 'keep' in body ? 'autopilot.asset_kept' : 'autopilot.asset_updated',
       resourceType: 'autopilot_asset', resourceId: cur.id,
     });
     if (cur.readAt) await this.rejudge(tenantId, cur.id);
@@ -370,7 +379,7 @@ export class AutopilotService {
     const r: Row = await this.db.autopilotAsset.findFirst({ where: { id, tenantId } });
     if (!r || r.status === 'used') return;
     const others: Row[] = await this.db.autopilotAsset.findMany({
-      where: { tenantId, id: { not: id }, phash: { not: null } }, select: { id: true, phash: true, status: true, createdAt: true }, take: 2000,
+      where: { tenantId, id: { not: id }, phash: { not: null }, status: { not: 'removed' } }, select: { id: true, phash: true, status: true, createdAt: true }, take: 2000,
     }).catch(() => []);
     const v = judgeAsset(this.toAsset(r), others.map((o) => ({ id: o.id, phash: o.phash, status: o.status, createdAt: new Date(o.createdAt) })));
     // 'wait' (faces without consent) is not a rejection: it stays visible, asking.
@@ -409,7 +418,9 @@ export class AutopilotService {
           + '"team" (thợ, nhân viên), "product" (sản phẩm, chai lọ, màu sơn), "promo" (ảnh thiết kế có chữ khuyến mãi), "food" (món ăn), "other"; '
           + '"subject": mô tả ngắn tiếng Việt ≤ 10 từ điều thấy được (kiểu, màu, món…); '
           + '"quality": 1–10 (rõ nét, đủ sáng, bố cục gọn để đăng mạng xã hội; 10 là rất đẹp); '
-          + `"flags": mảng gồm "face" nếu thấy rõ khuôn mặt một người, "other_shop" nếu thấy tên/logo/số điện thoại của một doanh nghiệp KHÁC "${info.name}", "text" nếu ảnh có nhiều chữ, "blurry" nếu mờ/rung, "logo_only" nếu ảnh chủ yếu là logo, danh thiếp, bảng giá hay thông tin liên hệ (không cho thấy dịch vụ/sản phẩm), "before" nếu ảnh cho thấy tình trạng TRƯỚC khi làm dịch vụ (móng cũ/bong/chưa sơn, mi hay tóc chưa làm, da chưa chăm sóc, phòng chưa dọn…) chứ không phải thành phẩm; `
+          + (r.mediaType === 'video' ? 'Đây chỉ là MỘT khung hình cắt ra từ clip đang chuyển động: tay hoặc cảnh nhoè vì đang di chuyển là bình thường, chấm "quality" theo cảnh quay, ánh sáng và nội dung; ' : '')
+          + `"flags": mảng gồm "face" nếu thấy rõ khuôn mặt một người (nhìn nghiêng rõ nét cũng tính; sau đầu, mặt ở rất xa hoặc không nhận ra thì không), "text" nếu ảnh có nhiều chữ, "blurry" nếu cả tấm ảnh mờ hoặc rung tới mức không nhìn ra chủ thể (nền mờ xoá phông thì không), "logo_only" CHỈ khi ảnh là logo, danh thiếp, bảng giá hay thông tin liên hệ và KHÔNG cho thấy dịch vụ, sản phẩm, con người hay không gian nào (ảnh móng có đóng logo thì không), "before" nếu ảnh cho thấy tình trạng TRƯỚC khi làm dịch vụ (móng cũ/bong/chưa làm, tóc hoặc mi chưa làm, da trước khi chăm sóc); `
+          + `"other_name": tên của một TIỆM KHÁC cùng nghề mà bạn ĐỌC ĐƯỢC rõ trong ảnh (biển hiệu, chữ đóng dấu, tên tài khoản), ghi đúng như trong ảnh; để "" nếu không đọc được, nếu đó là tên "${info.name}" hay một phần của tên này, hoặc nếu chỉ là nhãn hiệu sản phẩm, chai sơn, máy móc, điện thoại, túi, áo; `
           + '"focus": [x, y] tâm của chủ thể chính (0–1, gốc ở góc trên trái); '
           + '"tone": "light" hoặc "dark" — vùng nền trống lớn nhất (nơi có thể đặt chữ) sáng hay tối; '
           + '"shot": một trong "closeup" (cận cảnh chi tiết), "wide" (toàn cảnh), "person" (người là chính), "flatlay" (chụp từ trên xuống), "before_after" (ảnh ghép trước/sau), "process" (đang làm), "ambience" (không khí, ánh sáng), "other"}. '
@@ -423,14 +434,14 @@ export class AutopilotService {
       model: out.ok ? out.reply.usage?.model ?? 'unknown' : 'unknown',
       input: out.ok ? out.reply.usage?.input ?? 0 : 0, output: out.ok ? out.reply.usage?.output ?? 0 : 0,
     });
-    const read = parseAssetReading(textOf(out));
+    const read = parseAssetReading(textOf(out), { video: r.mediaType === 'video', shop: info.name });
     if (!read) return;
     await this.db.autopilotAsset.updateMany({
       where: { id, tenantId },
       // rt594: the team's folder decides the kind of content when it names one; its hints stay on the item
       // rt643: a file left in a "Trước khi làm" folder is a before picture whatever the reading made of it
       // rt647: …and so is one the sender ticked as "before" when sending it
-      data: { category: hintOf(r.flags).category ?? read.category, subject: read.subject, quality: read.quality, flags: [...new Set([...read.flags, ...(isBeforeDir(hintOf(r.flags).label) || ((r.flags ?? []) as string[]).includes('before') ? ['before'] : [])]), ...((r.flags ?? []) as string[]).filter(isHintFlag)], framing: (read.framing ?? undefined) as never, readAt: new Date() },
+      data: { category: hintOf(r.flags).category ?? read.category, subject: read.subject, quality: read.quality, flags: [...new Set([...read.flags, ...(isBeforeDir(hintOf(r.flags).label) || ((r.flags ?? []) as string[]).includes('before') ? ['before'] : [])]), ...((r.flags ?? []) as string[]).filter((f) => isHintFlag(f) || f === KEPT), READ_MARK], framing: (read.framing ?? undefined) as never, readAt: new Date() },
     });
     await this.rejudge(tenantId, id);
   }
@@ -1596,6 +1607,30 @@ export class AutopilotService {
     for (const a of left ?? []) await this.readAsset(String(a.tenantId), String(a.id)).catch(() => undefined);
   }
 
+  /**
+   * rt765 — A SECOND LOOK AT WHAT WAS TURNED AWAY. Files refused for a logo, a blur or their marks by the older reading are
+   * read once more by today's rules, newest first, a few at a time; each costs one reading, in its shop's own daily number.
+   * What passes becomes ready, and the plan's empty days are made from it ten minutes later (fillFromLibrary).
+   */
+  async secondLook(now = new Date()): Promise<number> {
+    if (!process.env.ANTHROPIC_API_KEY && !process.env.OPENAI_API_KEY) return 0;
+    const rows: Row[] = await this.db.autopilotAsset.findMany({
+      where: { status: 'rejected', purgedAt: null, readAt: { not: null }, createdAt: { gte: new Date(now.getTime() - 30 * 86_400_000) }, tenant: { status: 'ACTIVE' }, NOT: { flags: { hasSome: [READ_MARK, KEPT] } }, OR: SECOND_LOOK.map((x) => ({ reason: { startsWith: x } })) },
+      select: { id: true, tenantId: true }, orderBy: { createdAt: 'desc' }, take: SECOND_LOOK_A_PASS,
+    }).catch(() => []);
+    let back = 0;
+    for (const a of rows ?? []) {
+      const tenantId = String(a.tenantId); const id = String(a.id);
+      const n = await this.db.autopilotAsset.updateMany({ where: { id, tenantId, status: 'rejected' }, data: { readAt: null } }).catch(() => null); if (!n?.count) continue;
+      await this.readAsset(tenantId, id).catch(() => undefined);
+      const r: Row = await this.db.autopilotAsset.findFirst({ where: { id, tenantId }, select: { status: true, readAt: true } }).catch(() => null);
+      // nobody answered: it keeps the answer it had and is asked about at a later pass
+      if (r && !r.readAt) await this.db.autopilotAsset.updateMany({ where: { id, tenantId, readAt: null }, data: { readAt: now } }).catch(() => undefined);
+      if (r?.status === 'ready') { back += 1; await this.audit.log({ tenantId, userId: null, action: 'autopilot.asset_second_look', resourceType: 'autopilot_asset', resourceId: id, metadata: { now: 'ready' } }).catch(() => undefined); }
+    }
+    return back;
+  }
+
   /** Every salon that turned the autopilot on: read what is unread, keep two weeks filled. */
   async sweep(now = new Date()): Promise<void> {
     // rt362: clear old files for every salon with a bin — on or off.
@@ -1611,6 +1646,8 @@ export class AutopilotService {
     const purgeList = [...new Set([...withBin, ...retired].map((t) => String(t.tenantId)))];
     for (const tenantId of purgeList) await this.purgeTenant(tenantId, now).catch((e) => this.log.warn(`autopilot purge ${tenantId}: ${String(e)}`));
     await this.readLeftovers(now);
+    const back = await this.secondLook(now).catch((e) => { this.log.warn(`second look: ${String(e)}`); return 0; });
+    if (back) this.log.log(`Second look: ${back} files the older reading had turned away are ready.`);
     const rows: Row[] = await this.db.setting.findMany({ where: { key: AUTOPILOT_KEY }, select: { tenantId: true, value: true } }).catch(() => []);
     await this.feedRouteShops(new Map(rows.map((r) => [String(r.tenantId), cleanSettings(r.value, DEFAULT_SETTINGS)])), now).catch((e) => this.log.warn(`feed route shops: ${String(e)}`));
     for (const r of rows) {
